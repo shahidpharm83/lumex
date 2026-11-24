@@ -1,0 +1,13 @@
+{
+  "name": "lumex-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lumex SDK & Language Complete Specification",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "cors": "^2.8.5"
+  }
+}

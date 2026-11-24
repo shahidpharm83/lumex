@@ -1,0 +1,5 @@
+{
+  "base_url": "http://127.0.0.1:8080/api/health",
+  "source": "shell_logs",
+  "observed_at": "2026-11-24T03:30:57.5397921Z"
+}

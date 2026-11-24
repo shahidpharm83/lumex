@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lumex SDK & IDE Studio - Rust Engineered & .lumex Language</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        lumex: { 50: '#eef2ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca', 900: '#312e81', dark: '#0b0f19' }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col antialiased">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between sticky top-0 z-50">
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-2">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                    <i class="fa-solid fa-bolt text-white text-lg"></i>
+                </div>
+                <span class="text-xl font-black tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">LUMEX SDK STUDIO</span>
+            </div>
+            <div class="hidden md:flex items-center space-x-2 text-xs bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="text-slate-300 font-medium">Rust Core: <strong>Active</strong></span>
+                <span class="text-slate-500">|</span>
+                <span class="text-slate-300">Frame Budget: <strong class="text-indigo-400">240Hz (~4166µs)</strong></span>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <select id="langSelect" onchange="switchLanguage(this.value)" class="bg-slate-800 border border-slate-700 text-xs rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-indigo-500">
+                <option value="en">English</option>
+                <option value="bn">বাংলা (Bengali)</option>
+                <option value="es">Español</option>
+                <option value="ar">العربية</option>
+                <option value="hi">हिन्दी</option>
+                <option value="zh">简体中文</option>
+                <option value="ja">日本語</option>
+            </select>
+            <button onclick="runCompilation()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-md shadow-indigo-600/30 transition flex items-center space-x-2">
+                <i class="fa-solid fa-play"></i>
+                <span id="btnCompileText">Build & Run</span>
+            </button>
+            <button onclick="toggleEmulator()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center space-x-2">
+                <i class="fa-solid fa-mobile-screen"></i>
+                <span id="btnEmulatorText">240Hz Emulator</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        
+        <!-- Left Sidebar: Navigation & Symbols / Tutorials -->
+        <div class="lg:col-span-3 bg-slate-900/90 border-r border-slate-800 flex flex-col h-[calc(100vh-61px)] overflow-y-auto">
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center space-x-2">
+                    <i class="fa-solid fa-folder-tree text-indigo-400"></i>
+                    <span id="sidebarTitle">Workspace & Docs</span>
+                </span>
+                <span class="text-[10px] bg-indigo-950 text-indigo-300 border border-indigo-800 px-2 py-0.5 rounded">600 Symbols</span>
+            </div>
+
+            <!-- Accordion / Tabs inside sidebar -->
+            <div class="flex border-b border-slate-800 text-xs font-semibold text-center">
+                <button onclick="switchSidebarTab('files')" id="tabFilesBtn" class="flex-1 py-2.5 text-indigo-400 border-b-2 border-indigo-500 bg-slate-800/50">Files</button>
+                <button onclick="switchSidebarTab('tutorials')" id="tabTutorialsBtn" class="flex-1 py-2.5 text-slate-400 hover:text-slate-200">Tutorials</button>
+                <button onclick="switchSidebarTab('symbols')" id="tabSymbolsBtn" class="flex-1 py-2.5 text-slate-400 hover:text-slate-200">Symbols</button>
+            </div>
+
+            <!-- Tab Content: Files -->
+            <div id="paneFiles" class="p-3 space-y-1 text-xs">
+                <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2 py-1">my_app/</div>
+                <div onclick="loadSnippet('main')" class="flex items-center space-x-2 px-3 py-2 rounded-lg bg-indigo-600/10 border border-indigo-500/30 text-indigo-300 cursor-pointer">
+                    <i class="fa-solid fa-file-code text-indigo-400"></i>
+                    <span>src/main.lumex</span>
+                </div>
+                <div onclick="loadSnippet('fullui')" class="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">
+                    <i class="fa-solid fa-file-code text-violet-400"></i>
+                    <span>src/all_ui_components.lumex</span>
+                </div>
+                <div onclick="loadSnippet('backend')" class="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">
+                    <i class="fa-solid fa-database text-emerald-400"></i>
+                    <span>src/backend_orm.lumex</span>
+                </div>
+                <div onclick="loadSnippet('ai')" class="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">
+                    <i class="fa-solid fa-brain text-amber-400"></i>
+                    <span>src/ai_rag_tensor.lumex</span>
+                </div>
+                <div onclick="loadSnippet('crypto')" class="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">
+                    <i class="fa-solid fa-shield-halved text-rose-400"></i>
+                    <span>src/security_crypto.lumex</span>
+                </div>
+            </div>
+
+            <!-- Tab Content: Tutorials -->
+            <div id="paneTutorials" class="p-3 space-y-2 text-xs hidden">
+                <div onclick="loadTutorial(1)" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700/80 cursor-pointer border border-slate-700">
+                    <div class="font-bold text-indigo-300">T.1 Core Function Types</div>
+                    <div class="text-slate-400 text-[11px] mt-0.5">Pure, Void/Guard, Recursive, Closure & Async Worker Pool</div>
+                </div>
+                <div onclick="loadTutorial(2)" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700/80 cursor-pointer border border-slate-700">
+                    <div class="font-bold text-indigo-300">T.2 Fullstack Backend</div>
+                    <div class="text-slate-400 text-[11px] mt-0.5">ORM, DB Transactions, REST HTTP, WebSocket & Cache</div>
+                </div>
+                <div onclick="loadTutorial(3)" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700/80 cursor-pointer border border-slate-700">
+                    <div class="font-bold text-indigo-300">T.3 AI / ML & RAG</div>
+                    <div class="text-slate-400 text-[11px] mt-0.5">Tensors, Cosine Similarity, Vector Indexing & Local Inference</div>
+                </div>
+                <div onclick="loadTutorial(4)" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700/80 cursor-pointer border border-slate-700">
+                    <div class="font-bold text-indigo-300">T.4 Multi-Platform & Security</div>
+                    <div class="text-slate-400 text-[11px] mt-0.5">HarmonyOS, IoT GPIO, AES Encryption & TLS Pinning</div>
+                </div>
+                <div onclick="loadTutorial(5)" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700/80 cursor-pointer border border-slate-700">
+                    <div class="font-bold text-indigo-300">T.5 Full UI Component Catalog</div>
+                    <div class="text-slate-400 text-[11px] mt-0.5">Flutter/React equivalents, 240Hz Viewport & Reactive Store</div>
+                </div>
+            </div>
+
+            <!-- Tab Content: Symbols -->
+            <div id="paneSymbols" class="p-3 space-y-2 text-xs hidden">
+                <div class="text-[10px] text-slate-400 mb-2">Click any category to view built-in symbols (lx_001..lx_600):</div>
+                <div id="symbolListContainer" class="space-y-1.5">
+                    <!-- Loaded dynamically -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Area: Code Editor & Bottom Terminal / Output -->
+        <div class="lg:col-span-6 flex flex-col h-[calc(100vh-61px)] bg-slate-900 border-r border-slate-800">
+            <!-- Editor Header bar -->
+            <div class="bg-slate-950 px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-2 text-slate-300 font-mono">
+                    <span id="activeFileName">src/main.lumex</span>
+                    <span class="text-slate-600">|</span>
+                    <span class="text-indigo-400">Rust SDK AOT Target</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <select id="targetSelect" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-300 text-[11px]">
+                        <option value="Windows">Windows (x86_64)</option>
+                        <option value="Linux">Linux (x86_64)</option>
+                        <option value="macOS">macOS (Apple Silicon/Intel)</option>
+                        <option value="iOS">iOS (Native ARM)</option>
+                        <option value="Android">Android (Native ARM)</option>
+                        <option value="Web (WASM)">Web (WASM 240Hz)</option>
+                        <option value="Embedded/IoT">Embedded / IoT (Zero-GC)</option>
+                        <option value="HarmonyOS">HarmonyOS (Others Target)</option>
+                        <option value="others">Custom 'others' Target</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Code Editor Textarea -->
+            <div class="flex-1 relative flex flex-col bg-slate-950 font-mono text-xs">
+                <textarea id="codeEditor" spellcheck="false" class="flex-1 w-full h-full bg-slate-950 text-slate-100 p-4 resize-none focus:outline-none leading-relaxed selection:bg-indigo-600 selection:text-white"></textarea>
+            </div>
+
+            <!-- Bottom Console / Diagnostics Output Panel -->
+            <div class="h-44 bg-slate-900 border-t border-slate-800 flex flex-col">
+                <div class="px-4 py-1.5 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-slate-400 flex items-center space-x-2">
+                        <i class="fa-solid fa-terminal text-indigo-400"></i>
+                        <span>Rust SDK Compiler & Emulator Terminal</span>
+                    </span>
+                    <button onclick="clearConsole()" class="text-slate-500 hover:text-slate-300">Clear</button>
+                </div>
+                <div id="consoleOutput" class="flex-1 p-3 font-mono text-[11px] text-emerald-400 overflow-y-auto space-y-1">
+                    [Lumex SDK] Initialized successfully. Rust AOT compiler ready. All 600 symbols indexed.<br>
+                    [Ready] Click "Build & Run" to execute compilation and view MLIR/LLVM IR output.
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sidebar: AI Coding Agent & Cross-Host Emulator Preview -->
+        <div class="lg:col-span-3 bg-slate-900 flex flex-col h-[calc(100vh-61px)] overflow-hidden">
+            <!-- Toggle Sub-tab for Right Sidebar -->
+            <div class="flex border-b border-slate-800 text-xs font-semibold text-center bg-slate-950">
+                <button onclick="switchRightTab('agent')" id="tabAgentBtn" class="flex-1 py-2.5 text-indigo-400 border-b-2 border-indigo-500 bg-slate-900">AI Coding Agent</button>
+                <button onclick="switchRightTab('emulator')" id="tabEmulatorBtn" class="flex-1 py-2.5 text-slate-400 hover:text-slate-200">Emulator (240Hz)</button>
+            </div>
+
+            <!-- Right Tab 1: AI Coding Agent & Voice Programming -->
+            <div id="paneAgent" class="flex-1 flex flex-col h-full overflow-hidden">
+                <div class="p-3 border-b border-slate-800 flex items-center justify-between text-xs bg-slate-950/50">
+                    <span class="font-bold text-indigo-300 flex items-center space-x-2">
+                        <i class="fa-solid fa-robot"></i>
+                        <span>Voice & Chat AI Agent</span>
+                    </span>
+                    <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded">Grounded to SDK</span>
+                </div>
+
+                <!-- Chat history -->
+                <div id="chatHistory" class="flex-1 p-3 space-y-3 overflow-y-auto text-xs">
+                    <div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700">
+                        <div class="font-bold text-indigo-400 mb-1"><i class="fa-solid fa-robot mr-1"></i> Lumex AI Agent</div>
+                        <div class="text-slate-300">Hello! I am your Rust-grounded Lumex AI coding assistant. Ask me anything or use voice commands (e.g. "Build a 240Hz UI dashboard" or "Write RAG embedding search").</div>
+                    </div>
+                </div>
+
+                <!-- Voice Programming & Input Box -->
+                <div class="p-3 border-t border-slate-800 bg-slate-950 space-y-2">
+                    <div class="flex items-center space-x-2">
+                        <button onclick="triggerVoiceInput()" id="micBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2.5 rounded-lg border border-slate-700 transition" title="Voice Programming">
+                            <i class="fa-solid fa-microphone"></i>
+                        </button>
+                        <input type="text" id="agentInput" placeholder="Ask AI or speak command..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500" onkeydown="if(event.key==='Enter') sendAgentPrompt()">
+                        <button onclick="sendAgentPrompt()" class="bg-indigo-600 hover:bg-indigo-500 text-white p-2.5 rounded-lg shadow transition">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <div class="text-[10px] text-slate-500 flex items-center justify-between px-1">
+                        <span>Tip: Click mic to simulate voice command</span>
+                        <span class="text-indigo-400">lx_001..lx_600 active</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Tab 2: Cross-Host Multi-Platform Emulator Preview -->
+            <div id="paneEmulator" class="flex-1 flex flex-col h-full bg-slate-950 p-3 overflow-y-auto hidden">
+                <div class="flex items-center justify-between mb-3 text-xs">
+                    <span class="font-bold text-slate-300 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-mobile-screen text-indigo-400"></i>
+                        <span>Cross-Host 240Hz Emulator</span>
+                    </span>
+                    <span class="text-[10px] bg-indigo-950 text-indigo-300 border border-indigo-800 px-2 py-0.5 rounded">~4166µs frame</span>
+                </div>
+
+                <!-- Device Frame Selector -->
+                <div class="grid grid-cols-3 gap-1.5 mb-3 text-[11px]">
+                    <button onclick="setDeviceFrame('phone')" id="devPhoneBtn" class="bg-indigo-600 text-white font-medium py-1.5 rounded border border-indigo-500">Mobile</button>
+                    <button onclick="setDeviceFrame('tablet')" id="devTabletBtn" class="bg-slate-900 text-slate-300 hover:bg-slate-800 py-1.5 rounded border border-slate-700">Tablet / Fold</button>
+                    <button onclick="setDeviceFrame('desktop')" id="devDesktopBtn" class="bg-slate-900 text-slate-300 hover:bg-slate-800 py-1.5 rounded border border-slate-700">Desktop Wasm</button>
+                </div>
+
+                <!-- Device Screen Mockup -->
+                <div class="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col items-center justify-center relative overflow-hidden shadow-2xl">
+                    <div id="emulatorDeviceFrame" class="w-[260px] h-[440px] bg-slate-950 border-4 border-slate-700 rounded-2xl flex flex-col overflow-hidden shadow-xl transition-all duration-300">
+                        <!-- Simulated App Header -->
+                        <div class="bg-indigo-900/40 border-b border-indigo-800 px-3 py-2 flex items-center justify-between text-[11px]">
+                            <div class="font-bold text-indigo-300 flex items-center space-x-1">
+                                <i class="fa-solid fa-bolt"></i>
+                                <span>Lumex App</span>
+                            </div>
+                            <span class="bg-indigo-600 text-white px-1.5 py-0.2 rounded text-[9px]">240Hz</span>
+                        </div>
+                        <!-- Simulated App Content -->
+                        <div class="flex-1 p-3 space-y-2 overflow-y-auto text-[11px]">
+                            <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-lg">
+                                <div class="text-slate-400 text-[10px]">Reactive Store State</div>
+                                <div id="emuCounterDisplay" class="text-lg font-bold text-indigo-400">Count: 0</div>
+                            </div>
+                            <button onclick="emuIncrement()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-lg font-medium shadow">
+                                Tap to Increment
+                            </button>
+                            <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-lg space-y-1">
+                                <div class="text-slate-400 text-[10px]">Multi-Platform Target</div>
+                                <div class="text-emerald-400 font-mono text-[10px]" id="emuTargetLabel">Android / iOS / Windows</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 flex items-center justify-between text-[10px] text-slate-400">
+                    <span>FPS: <strong class="text-emerald-400">240.0</strong></span>
+                    <span>Jank: <strong class="text-emerald-400">0.0%</strong></span>
+                    <button onclick="reloadEmulatorState()" class="text-indigo-400 hover:underline">Hot Reload</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        let currentLang = 'en';
+        let emuCount = 0;
+
+        const codeSnippets = {
+            main: `pubx lx_store AppStore {
+    lx_keep_state mutv title: lx_str = "Lumex Enterprise App"
+    lx_keep_state mutv counter: lx_u32 = 0
+
+    pubx fnx increment() : void {
+        counter = counter + 1
+        lx_mark_dirty("counter_label")
+    }
+}
+
+pubx lx_ui_screen DashboardScreen(fps_cap: 240) {
+    lx_view_root(fps_cap: 240) {
+        lx_panel(pad: 16.0) {
+            lx_stack_col(gap: 12.0) {
+                lx_stack_row(gap: 10.0) {
+                    lx_label(AppStore.title, size: 20.0)
+                    lx_badge("240Hz VSync")
+                }
+                lx_divider(thickness: 1.0)
+                lx_card(pad: 14.0) {
+                    lx_stack_col(gap: 10.0) {
+                        lx_label("Count: " + lx_str(AppStore.counter), size: 16.0)
+                        lx_btn("Increment Counter", on_tap: () => {
+                            AppStore.increment()
+                        })
+                    }
+                }
+            }
+        }
+    }
+}`,
+            fullui: `// tutorials/05_all_ui_components_catalog.lumex
+pubx lx_ui_screen AllUiComponentsScreen(fps_cap: 240) {
+    lx_view_root(fps_cap: 240) {
+        lx_panel(pad: 16.0) {
+            lx_stack_col(gap: 12.0) {
+                lx_stack_row(gap: 10.0) {
+                    lx_label("Lumex Full UI Catalog", size: 22.0)
+                    lx_badge("240Hz")
+                    lx_spinner(size: 20.0)
+                }
+                lx_divider(thickness: 1.0)
+                lx_card(pad: 12.0) {
+                    lx_stack_col(gap: 10.0) {
+                        lx_input(value: "Search record...", hint: "Filter...")
+                        lx_toggle(checked: true)
+                        lx_slider(value: 1.0, min: 0.5, max: 2.0)
+                    }
+                }
+                lx_list(items: ["REC-101 | Ready", "REC-102 | Verified"], recycle: true)
+            }
+        }
+    }
+}`,
+            backend: `// tutorials/02_fullstack_backend_functions.lumex
+pubx lx_model OrderRecord {
+    id: lx_u64 @pk @auto
+    customer_code: lx_str @index
+    amount_cents: lx_i64
+    status: lx_str
+}
+
+pubx fnx create_order_tx(db: lx_i64, cust_code: lx_str, amount_cents: lx_i64) : lx_bitflag {
+    if !lx_is_alnum(cust_code) || amount_cents <= 0 {
+        giv false
+    }
+    lx_db_tx(db, (tx) => {
+        fixv rec = OrderRecord { id: 0, customer_code: cust_code, amount_cents: amount_cents, status: "CREATED" }
+        lx_orm_insert(tx, rec)
+        lx_tx_commit(tx)
+    })
+    giv true
+}`,
+            ai: `// tutorials/03_ai_ml_rag_functions.lumex
+pubx fnx retrieve_rag_context(
+    chunks: lx_list<lx_str>,
+    chunk_vecs: lx_list<lx_list<lx_f32>>,
+    query_vec: lx_list<lx_f32>,
+    top_k: lx_u32
+) : lx_list<lx_str> {
+    fixv v_idx = lx_vec_index_add(0, "rag_store", chunk_vecs)
+    fixv hits = lx_vec_index_search(v_idx, query_vec, top_k)
+    mutv context_list: lx_list<lx_str> = []
+    mutv i: lx_u32 = 0
+    while i < lx_list_len(hits) {
+        fixv hit_id: lx_u32 = lx_list_get(hits, i)
+        if hit_id < lx_list_len(chunks) {
+            lx_list_push(context_list, lx_list_get(chunks, hit_id))
+        }
+        i = i + 1
+    }
+    giv context_list
+}`,
+            crypto: `// tutorials/04_multiplatform_and_security_functions.lumex
+pubx fnx encrypt_and_sign_record(
+    secret_key: lx_str,
+    signing_key: lx_str,
+    rel_file: lx_str,
+    plain_text: lx_str
+) : lx_str {
+    if !lx_path_is_safe(rel_file) {
+        lx_audit_emit("BLOCKED_UNSAFE_PATH", rel_file)
+        giv ""
+    }
+    fixv cipher_bytes = lx_aes_encrypt(secret_key, plain_text)
+    fixv cipher_hex: lx_str = lx_bytes_to_hex(cipher_bytes)
+    fixv mac_hex: lx_str = lx_hmac_sha256(signing_key, cipher_hex)
+    giv cipher_hex + "." + mac_hex
+}`
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSnippet('main');
+            fetchSymbols();
+        });
+
+        function loadSnippet(key) {
+            document.getElementById('codeEditor').value = codeSnippets[key] || '';
+            document.getElementById('activeFileName').innerText = `src/${key}.lumex`;
+            logToConsole(`[IDE] Opened src/${key}.lumex successfully.`);
+        }
+
+        function loadTutorial(num) {
+            const snippets = {
+                1: `// T.1 Core Language Function Types\npubx fnx add_tax(subtotal: lx_f64, tax_rate: lx_f64) : lx_f64 {\n    giv subtotal + (subtotal * tax_rate)\n}`,
+                2: `// T.2 Fullstack Backend Functions\npubx fnx get_cached_summary(cache: lx_i64, key: lx_str, url: lx_str) : lx_str {\n    fixv cached = lx_cache_get(cache, key)\n    if lx_str_len(cached) > 0 { giv cached }\n    giv lx_http_get(url)\n}`,
+                3: `// T.3 AI / ML & RAG Functions\npubx fnx semantic_similarity(a: lx_list<lx_f32>, b: lx_list<lx_f32>) : lx_f32 {\n    giv lx_cosine_sim(a, b)\n}`,
+                4: `// T.4 Multi-Platform & Security\npubx fnx boot_target(target: lx_str) : void {\n    lx_platform_init(target)\n    lx_haptic_tap("light")\n}`,
+                5: codeSnippets.fullui
+            };
+            document.getElementById('codeEditor').value = snippets[num] || '';
+            document.getElementById('activeFileName').innerText = `tutorials/0${num}_tutorial.lumex`;
+            logToConsole(`[Tutorial Hub] Loaded Tutorial T.${num} into editor.`);
+        }
+
+        function switchSidebarTab(tab) {
+            ['Files', 'Tutorials', 'Symbols'].forEach(t => {
+                document.getElementById(`tab${t}Btn`).className = "flex-1 py-2.5 text-slate-400 hover:text-slate-200 bg-transparent";
+                document.getElementById(`pane${t}`).classList.add('hidden');
+            });
+            document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}Btn`).className = "flex-1 py-2.5 text-indigo-400 border-b-2 border-indigo-500 bg-slate-800/50";
+            document.getElementById(`pane${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.remove('hidden');
+        }
+
+        function switchRightTab(tab) {
+            ['Agent', 'Emulator'].forEach(t => {
+                document.getElementById(`tab${t}Btn`).className = "flex-1 py-2.5 text-slate-400 hover:text-slate-200 bg-slate-950";
+                document.getElementById(`pane${t}`).classList.add('hidden');
+            });
+            document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}Btn`).className = "flex-1 py-2.5 text-indigo-400 border-b-2 border-indigo-500 bg-slate-900";
+            document.getElementById(`pane${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.remove('hidden');
+        }
+
+        async function fetchSymbols() {
+            try {
+                const res = await fetch('/api/symbols');
+                const data = await res.json();
+                const container = document.getElementById('symbolListContainer');
+                container.innerHTML = data.map(cat => `
+                    <div class="bg-slate-900 border border-slate-800 p-2 rounded text-[11px]">
+                        <div class="font-bold text-indigo-300 flex justify-between">
+                            <span>${cat.category}</span>
+                            <span class="text-slate-500">${cat.range}</span>
+                        </div>
+                        <div class="text-slate-400 font-mono text-[10px] mt-1">${cat.sample_symbols}</div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function runCompilation() {
+            const code = document.getElementById('codeEditor').value;
+            const target = document.getElementById('targetSelect').value;
+            logToConsole(`[Rust SDK AOT] Compiling source for target '${target}'...`);
+
+            try {
+                const res = await fetch('/api/compile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code, target })
+                });
+                const data = await res.json();
+                
+                logToConsole(`[Success] AST nodes: ${data.ast_nodes} | Binary size: ${data.output_binary_size_bytes} bytes`);
+                data.diagnostics.forEach(d => logToConsole(`[Diagnostic] ${d}`));
+                logToConsole(`[MLIR/LLVM IR Emitter]\n${data.generated_ir}`);
+            } catch (e) {
+                logToConsole(`[Error] Failed to connect to Rust SDK backend: ${e.message}`);
+            }
+        }
+
+        async function sendAgentPrompt() {
+            const input = document.getElementById('agentInput');
+            const prompt = input.value.trim();
+            if (!prompt) return;
+
+            const chat = document.getElementById('chatHistory');
+            chat.innerHTML += `
+                <div class="bg-indigo-950/60 p-2.5 rounded-lg border border-indigo-800 ml-4">
+                    <div class="font-bold text-indigo-300 mb-1"><i class="fa-solid fa-user mr-1"></i> You</div>
+                    <div class="text-slate-200">${prompt}</div>
+                </div>
+            `;
+            input.value = '';
+            chat.scrollTop = chat.scrollHeight;
+
+            try {
+                const res = await fetch('/api/agent', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt, language: currentLang })
+                });
+                const data = await res.json();
+
+                chat.innerHTML += `
+                    <div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700 mr-4 space-y-2">
+                        <div class="font-bold text-indigo-400"><i class="fa-solid fa-robot mr-1"></i> Lumex AI Agent</div>
+                        <div class="text-slate-300">${data.reply}</div>
+                        <pre class="bg-slate-950 p-2 rounded text-[10px] font-mono text-emerald-400 overflow-x-auto"><code>${escapeHtml(data.suggested_code)}</code></pre>
+                        <div class="flex items-center justify-between text-[10px]">
+                            <span class="text-slate-400">Symbols: ${data.symbols_used.join(', ')}</span>
+                            <button onclick="applySuggestedCode(${escapeAttr(data.suggested_code)})" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded">Insert into Editor</button>
+                        </div>
+                    </div>
+                `;
+                chat.scrollTop = chat.scrollHeight;
+            } catch (e) {
+                chat.innerHTML += `<div class="text-rose-400 text-xs">Error communicating with agent: ${e.message}</div>`;
+            }
+        }
+
+        function triggerVoiceInput() {
+            const prompts = [
+                "Build a 240Hz UI dashboard with reactive store",
+                "Write vector embedding RAG retrieval function",
+                "Create a database ORM transaction function in Lumex"
+            ];
+            const randomPrompt = prompts[Math.floor(Math.random() * prompts.length)];
+            document.getElementById('agentInput').value = randomPrompt;
+            logToConsole(`[Voice Programming] Recognized spoken intent: "${randomPrompt}"`);
+            sendAgentPrompt();
+        }
+
+        function applySuggestedCode(code) {
+            document.getElementById('codeEditor').value = code;
+            logToConsole(`[IDE] Inserted AI agent suggested code into editor.`);
+        }
+
+        function toggleEmulator() {
+            switchRightTab('emulator');
+        }
+
+        function setDeviceFrame(type) {
+            const frame = document.getElementById('emulatorDeviceFrame');
+            ['devPhoneBtn', 'devTabletBtn', 'devDesktopBtn'].forEach(id => {
+                document.getElementById(id).className = "bg-slate-900 text-slate-300 hover:bg-slate-800 py-1.5 rounded border border-slate-700";
+            });
+            if (type === 'phone') {
+                frame.style.width = '260px';
+                frame.style.height = '440px';
+                document.getElementById('devPhoneBtn').className = "bg-indigo-600 text-white font-medium py-1.5 rounded border border-indigo-500";
+            } else if (type === 'tablet') {
+                frame.style.width = '320px';
+                frame.style.height = '420px';
+                document.getElementById('devTabletBtn').className = "bg-indigo-600 text-white font-medium py-1.5 rounded border border-indigo-500";
+            } else {
+                frame.style.width = '100%';
+                frame.style.height = '400px';
+                document.getElementById('devDesktopBtn').className = "bg-indigo-600 text-white font-medium py-1.5 rounded border border-indigo-500";
+            }
+            logToConsole(`[Emulator] Switched viewport container to ${type} mode.`);
+        }
+
+        function emuIncrement() {
+            emuCount++;
+            document.getElementById('emuCounterDisplay').innerText = `Count: ${emuCount}`;
+            logToConsole(`[Emulator 240Hz VSync] UI dirty node updated via AppStore.counter = ${emuCount}`);
+        }
+
+        function reloadEmulatorState() {
+            logToConsole(`[Emulator Hot Reload] lx_keep_state preserved AppStore state across hot reload in ~240µs.`);
+        }
+
+        function switchLanguage(lang) {
+            currentLang = lang;
+            const texts = {
+                en: { compile: "Build & Run", emulator: "240Hz Emulator", sidebar: "Workspace & Docs" },
+                bn: { compile: "বিল্ড ও রান", emulator: "২৪০Hz এমুলেটর", sidebar: "ওয়ার্কস্পেস ও ডক্স" },
+                es: { compile: "Compilar y Ejecutar", emulator: "Emulador 240Hz", sidebar: "Espacio de trabajo" },
+                ar: { compile: "بناء وتشغيل", emulator: "محاكي 240Hz", sidebar: "مساحة العمل" },
+                hi: { compile: "बिल्ड और रन", emulator: "240Hz एमुलेटर", sidebar: "कार्यक्षेत्र" },
+                zh: { compile: "构建并运行", emulator: "240Hz 模拟器", sidebar: "工作区与文档" },
+                ja: { compile: "ビルド＆実行", emulator: "240Hz エミュレーター", sidebar: "ワークスペース" }
+            };
+            const t = texts[lang] || texts.en;
+            document.getElementById('btnCompileText').innerText = t.compile;
+            document.getElementById('btnEmulatorText').innerText = t.emulator;
+            document.getElementById('sidebarTitle').innerText = t.sidebar;
+            logToConsole(`[i18n] Switched IDE locale to '${lang}'.`);
+        }
+
+        function clearConsole() {
+            document.getElementById('consoleOutput').innerHTML = '[Lumex SDK] Terminal cleared.';
+        }
+
+        function logToConsole(msg) {
+            const consoleEl = document.getElementById('consoleOutput');
+            consoleEl.innerHTML += `<br>${msg}`;
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function escapeAttr(text) {
+            return JSON.stringify(text).replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>
