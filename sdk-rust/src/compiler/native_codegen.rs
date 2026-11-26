@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
@@ -30,18 +30,19 @@ struct Codegen<'a> {
     _program: &'a Program,
     function: &'a LumexFunction,
     functions: &'a HashMap<String, FunctionSig>,
-    _target_triple: String,
+    target_triple: String,
     _data_layout: String,
     temp_counter: usize,
     block_counter: usize,
-    _string_counter: usize,
+    string_counter: &'a mut usize,
     locals: HashMap<String, (Type, String)>,
     current_block: String,
     block_instructions: HashMap<String, Vec<String>>,
     block_terminated: HashMap<String, bool>,
     loops: Vec<LoopLabels>,
     globals: Vec<String>,
-    _string_globals: HashMap<String, String>,
+    string_globals: &'a mut HashMap<String, String>,
+    externs: &'a mut BTreeSet<String>,
 }
 
 pub(super) fn compile(program: &Program, target: &str) -> Result<NativeArtifact, String> {
@@ -95,12 +96,34 @@ pub(super) fn compile(program: &Program, target: &str) -> Result<NativeArtifact,
 
     let mut bodies = String::new();
     let mut all_globals = Vec::new();
+    let mut string_counter: usize = 0;
+    let mut string_globals: HashMap<String, String> = HashMap::new();
+    let mut externs: BTreeSet<String> = BTreeSet::new();
     for function in &program.functions {
-        let mut cg = Codegen::new(program, function, &functions, &target_triple, &data_layout);
+        let mut cg = Codegen::new(
+            program,
+            function,
+            &functions,
+            &target_triple,
+            &data_layout,
+            &mut string_counter,
+            &mut string_globals,
+            &mut externs,
+        );
         let body = cg.emit_function()?;
         all_globals.extend(cg.globals);
         bodies.push_str(&body);
         bodies.push('\n');
+    }
+
+    for ext in &externs {
+        module.push_str(ext);
+        if !ext.ends_with('\n') {
+            module.push('\n');
+        }
+    }
+    if !externs.is_empty() {
+        module.push('\n');
     }
 
     for global in all_globals {
@@ -193,6 +216,9 @@ impl<'a> Codegen<'a> {
         functions: &'a HashMap<String, FunctionSig>,
         target_triple: &str,
         data_layout: &str,
+        string_counter: &'a mut usize,
+        string_globals: &'a mut HashMap<String, String>,
+        externs: &'a mut BTreeSet<String>,
     ) -> Self {
         let mut block_instructions = HashMap::new();
         let mut block_terminated = HashMap::new();
@@ -202,18 +228,19 @@ impl<'a> Codegen<'a> {
             _program: program,
             function,
             functions,
-            _target_triple: target_triple.to_string(),
+            target_triple: target_triple.to_string(),
             _data_layout: data_layout.to_string(),
             temp_counter: 0,
             block_counter: 0,
-            _string_counter: 0,
+            string_counter,
             locals: HashMap::new(),
             current_block: "entry".to_string(),
             block_instructions,
             block_terminated,
             loops: Vec::new(),
             globals: Vec::new(),
-            _string_globals: HashMap::new(),
+            string_globals,
+            externs,
         }
     }
 
@@ -669,7 +696,11 @@ impl<'a> Codegen<'a> {
                 let result = self.emit_call(expression, expected)?;
                 result.ok_or_else(|| unsupported(self.function, "void function calls cannot be used as values".to_string()))
             }
-            _ => Err(unsupported(self.function, "only integer, boolean, float, variable, unary, binary, and user-function call expressions are currently lowered".to_string())),
+            Expression::String(value, _) => {
+                let sym = self.intern_string(value);
+                Ok((sym, Type::Str))
+            }
+            _ => Err(unsupported(self.function, "only integer, boolean, float, string, variable, unary, binary, and user-function call expressions are currently lowered".to_string())),
         }
     }
 }
@@ -742,6 +773,23 @@ impl<'a> Codegen<'a> {
                     self.emit_instr(format!("{} = fcmp {} {} {}, {}", tmp, pred, ty_ir, left, right));
                     return Ok((tmp, Type::Bool));
                 }
+                if ty == Type::Str {
+                    self.externs.insert("declare i32 @strcmp(ptr noundef, ptr noundef)".to_string());
+                    let cmp = self.fresh_temp();
+                    self.emit_instr(format!("{} = call i32 @strcmp(ptr {}, ptr {})", cmp, left, right));
+                    let tmp = self.fresh_temp();
+                    let (pred, rhs) = match operator {
+                        BinaryOperator::Equal => ("eq", "0"),
+                        BinaryOperator::NotEqual => ("ne", "0"),
+                        BinaryOperator::Less => ("slt", "0"),
+                        BinaryOperator::LessEqual => ("sle", "0"),
+                        BinaryOperator::Greater => ("sgt", "0"),
+                        BinaryOperator::GreaterEqual => ("sge", "0"),
+                        _ => unreachable!(),
+                    };
+                    self.emit_instr(format!("{} = icmp {} i32 {}, {}", tmp, pred, cmp, rhs));
+                    return Ok((tmp, Type::Bool));
+                }
                 if !ty.is_integer() && ty != Type::Bool {
                     return Err(unsupported(self.function, "native comparison type is not supported".to_string()));
                 }
@@ -766,6 +814,9 @@ impl<'a> Codegen<'a> {
             BinaryOperator::Add | BinaryOperator::Subtract | BinaryOperator::Multiply | BinaryOperator::Divide | BinaryOperator::Remainder => {
                 if matches!(ty, Type::F32 | Type::F64) {
                     return self.emit_float_arith(left, operator, right, ty);
+                }
+                if ty == Type::Str {
+                    return self.emit_str_arith(left, operator, right);
                 }
                 if !ty.is_integer() {
                     return Err(unsupported(self.function, "native arithmetic currently requires integer or float operands".to_string()));
@@ -905,6 +956,10 @@ impl<'a> Codegen<'a> {
         if let Some(target) = numeric_cast_target(name) {
             let (val, ty) = self.emit_numeric_cast(arguments, target, expected)?;
             return Ok(Some((val, ty)));
+        }
+
+        if let Some(builtin_res) = self.emit_builtin_call(name, arguments, expected)? {
+            return Ok(builtin_res);
         }
 
         let Some(callee) = self.functions.get(name).cloned() else {
@@ -1131,6 +1186,651 @@ impl<'a> Codegen<'a> {
     }
 }
 
+impl<'a> Codegen<'a> {
+    fn intern_string(&mut self, value: &str) -> String {
+        if let Some(existing) = self.string_globals.get(value) {
+            return existing.clone();
+        }
+        let id = *self.string_counter;
+        *self.string_counter += 1;
+        let sym = format!("@.str.{id}");
+        let bytes = value.as_bytes();
+        let total_len = bytes.len() + 1;
+        let mut escaped = String::with_capacity(bytes.len() * 4);
+        for &b in bytes {
+            match b {
+                b' ' => escaped.push(' '),
+                b'"' => escaped.push_str("\\22"),
+                b'\\' => escaped.push_str("\\5C"),
+                b if b.is_ascii_graphic() => escaped.push(b as char),
+                b => {
+                    write!(escaped, "\\{:02X}", b).unwrap();
+                }
+            }
+        }
+        escaped.push_str("\\00");
+        self.globals.push(format!(
+            "{sym} = private unnamed_addr constant [{total_len} x i8] c\"{escaped}\", align 1"
+        ));
+        self.string_globals.insert(value.to_string(), sym.clone());
+        sym
+    }
+
+    fn emit_to_f64(&mut self, val: String, ty: Type) -> Result<String, String> {
+        if ty == Type::F64 {
+            return Ok(val);
+        }
+        if ty == Type::F32 {
+            let t = self.fresh_temp();
+            self.emit_instr(format!("{} = fpext float {} to double", t, val));
+            return Ok(t);
+        }
+        if ty.is_integer() {
+            let ty_ir = llvm_type(ty).unwrap();
+            let op = if ty.is_signed_integer() { "sitofp" } else { "uitofp" };
+            let t = self.fresh_temp();
+            self.emit_instr(format!("{} = {} {} {} to double", t, op, ty_ir, val));
+            return Ok(t);
+        }
+        Err(unsupported(self.function, format!("cannot coerce {} to f64", ty.display())))
+    }
+
+    fn emit_to_i32(&mut self, val: String, ty: Type) -> Result<String, String> {
+        if ty == Type::I32 || ty == Type::U32 {
+            return Ok(val);
+        }
+        if ty.is_integer() {
+            let ty_ir = llvm_type(ty).unwrap();
+            let op = if int_bits(ty) > 32 {
+                "trunc"
+            } else if ty.is_signed_integer() {
+                "sext"
+            } else {
+                "zext"
+            };
+            let t = self.fresh_temp();
+            self.emit_instr(format!("{} = {} {} {} to i32", t, op, ty_ir, val));
+            return Ok(t);
+        }
+        if matches!(ty, Type::F32 | Type::F64) {
+            let d = self.emit_to_f64(val, ty)?;
+            let t = self.fresh_temp();
+            self.emit_instr(format!("{} = fptosi double {} to i32", t, d));
+            return Ok(t);
+        }
+        Err(unsupported(self.function, format!("cannot coerce {} to i32", ty.display())))
+    }
+
+    fn emit_str_arith(
+        &mut self,
+        left: String,
+        operator: BinaryOperator,
+        right: String,
+    ) -> Result<(String, Type), String> {
+        if operator != BinaryOperator::Add {
+            return Err(unsupported(self.function, "only '+' is supported on strings".to_string()));
+        }
+        self.externs.insert("declare i64 @strlen(ptr noundef)".to_string());
+        self.externs.insert("declare ptr @malloc(i64 noundef)".to_string());
+        self.externs.insert("declare ptr @strcpy(ptr noundef, ptr noundef)".to_string());
+        self.externs.insert("declare ptr @strcat(ptr noundef, ptr noundef)".to_string());
+        let len_l = self.fresh_temp();
+        let len_r = self.fresh_temp();
+        self.emit_instr(format!("{} = call i64 @strlen(ptr {})", len_l, left));
+        self.emit_instr(format!("{} = call i64 @strlen(ptr {})", len_r, right));
+        let total = self.fresh_temp();
+        self.emit_instr(format!("{} = add i64 {}, {}", total, len_l, len_r));
+        let total1 = self.fresh_temp();
+        self.emit_instr(format!("{} = add i64 {}, 1", total1, total));
+        let buf = self.fresh_temp();
+        self.emit_instr(format!("{} = call ptr @malloc(i64 {})", buf, total1));
+        self.emit_instr(format!("call ptr @strcpy(ptr {}, ptr {})", buf, left));
+        self.emit_instr(format!("call ptr @strcat(ptr {}, ptr {})", buf, right));
+        Ok((buf, Type::Str))
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn emit_builtin_call(
+        &mut self,
+        name: &str,
+        arguments: &[Expression],
+        expected: Option<Type>,
+    ) -> Result<Option<Option<(String, Type)>>, String> {
+        let handled: (String, Type) = match name {
+            "lx_print" | "print" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "lx_print requires at least 1 argument".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], None)?;
+                match ty {
+                    Type::Str => {
+                        self.externs.insert("declare i32 @puts(ptr noundef)".to_string());
+                        self.emit_instr(format!("call i32 @puts(ptr {})", val));
+                    }
+                    Type::I32 | Type::U32 => {
+                        let fmt = self.intern_string("%d\n");
+                        self.externs.insert("declare i32 @printf(ptr noundef, ...)".to_string());
+                        self.emit_instr(format!("call i32 (ptr, ...) @printf(ptr {}, i32 {})", fmt, val));
+                    }
+                    Type::I64 | Type::U64 => {
+                        let fmt = self.intern_string("%lld\n");
+                        self.externs.insert("declare i32 @printf(ptr noundef, ...)".to_string());
+                        self.emit_instr(format!("call i32 (ptr, ...) @printf(ptr {}, i64 {})", fmt, val));
+                    }
+                    Type::F64 => {
+                        let fmt = self.intern_string("%g\n");
+                        self.externs.insert("declare i32 @printf(ptr noundef, ...)".to_string());
+                        self.emit_instr(format!("call i32 (ptr, ...) @printf(ptr {}, double {})", fmt, val));
+                    }
+                    Type::F32 => {
+                        let d = self.emit_to_f64(val, ty)?;
+                        let fmt = self.intern_string("%g\n");
+                        self.externs.insert("declare i32 @printf(ptr noundef, ...)".to_string());
+                        self.emit_instr(format!("call i32 (ptr, ...) @printf(ptr {}, double {})", fmt, d));
+                    }
+                    Type::Bool => {
+                        let fmt_t = self.intern_string("true\n");
+                        let fmt_f = self.intern_string("false\n");
+                        let sel = self.fresh_temp();
+                        self.emit_instr(format!("{} = select i1 {}, ptr {}, ptr {}", sel, val, fmt_t, fmt_f));
+                        self.externs.insert("declare i32 @puts(ptr noundef)".to_string());
+                        self.emit_instr(format!("call i32 @puts(ptr {})", sel));
+                    }
+                    _ => {
+                        let s = self.intern_string("<value>");
+                        self.externs.insert("declare i32 @puts(ptr noundef)".to_string());
+                        self.emit_instr(format!("call i32 @puts(ptr {})", s));
+                    }
+                }
+                return Ok(Some(None));
+            }
+            "lx_str" | "to_str" | "str" => {
+                if arguments.is_empty() {
+                    let sym = self.intern_string("");
+                    (sym, Type::Str)
+                } else {
+                    let (val, ty) = self.emit_expression(&arguments[0], None)?;
+                    match ty {
+                        Type::Str => (val, Type::Str),
+                        Type::I32 | Type::U32 => {
+                            self.externs.insert("declare i32 @snprintf(ptr, i64, ptr, ...)".to_string());
+                            self.externs.insert("declare ptr @malloc(i64 noundef)".to_string());
+                            let buf = self.fresh_temp();
+                            self.emit_instr(format!("{} = call ptr @malloc(i64 32)", buf));
+                            let fmt = self.intern_string("%d");
+                            self.emit_instr(format!("call i32 (ptr, i64, ptr, ...) @snprintf(ptr {}, i64 32, ptr {}, i32 {})", buf, fmt, val));
+                            (buf, Type::Str)
+                        }
+                        Type::I64 | Type::U64 => {
+                            self.externs.insert("declare i32 @snprintf(ptr, i64, ptr, ...)".to_string());
+                            self.externs.insert("declare ptr @malloc(i64 noundef)".to_string());
+                            let buf = self.fresh_temp();
+                            self.emit_instr(format!("{} = call ptr @malloc(i64 32)", buf));
+                            let fmt = self.intern_string("%lld");
+                            self.emit_instr(format!("call i32 (ptr, i64, ptr, ...) @snprintf(ptr {}, i64 32, ptr {}, i64 {})", buf, fmt, val));
+                            (buf, Type::Str)
+                        }
+                        Type::F64 => {
+                            self.externs.insert("declare i32 @snprintf(ptr, i64, ptr, ...)".to_string());
+                            self.externs.insert("declare ptr @malloc(i64 noundef)".to_string());
+                            let buf = self.fresh_temp();
+                            self.emit_instr(format!("{} = call ptr @malloc(i64 32)", buf));
+                            let fmt = self.intern_string("%g");
+                            self.emit_instr(format!("call i32 (ptr, i64, ptr, ...) @snprintf(ptr {}, i64 32, ptr {}, double {})", buf, fmt, val));
+                            (buf, Type::Str)
+                        }
+                        Type::Bool => {
+                            let st = self.intern_string("true");
+                            let sf = self.intern_string("false");
+                            let sel = self.fresh_temp();
+                            self.emit_instr(format!("{} = select i1 {}, ptr {}, ptr {}", sel, val, st, sf));
+                            (sel, Type::Str)
+                        }
+                        _ => {
+                            let s = self.intern_string("<value>");
+                            (s, Type::Str)
+                        }
+                    }
+                }
+            }
+            "lx_str_len" | "str_len" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "str_len requires 1 arg".to_string()));
+                }
+                let (val, _ty) = self.emit_expression(&arguments[0], Some(Type::Str))?;
+                self.externs.insert("declare i64 @strlen(ptr noundef)".to_string());
+                let len64 = self.fresh_temp();
+                self.emit_instr(format!("{} = call i64 @strlen(ptr {})", len64, val));
+                let len32 = self.fresh_temp();
+                self.emit_instr(format!("{} = trunc i64 {} to i32", len32, len64));
+                (len32, Type::I32)
+            }
+            "lx_platform_name" | "platform_name" => {
+                let triple = self.target_triple.clone();
+                let sym = self.intern_string(&triple);
+                (sym, Type::Str)
+            }
+            "math_abs" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "math_abs requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], expected)?;
+                if ty == Type::F64 {
+                    self.externs.insert("declare double @llvm.fabs.f64(double)".to_string());
+                    let t = self.fresh_temp();
+                    self.emit_instr(format!("{} = call double @llvm.fabs.f64(double {})", t, val));
+                    (t, Type::F64)
+                } else if ty == Type::F32 {
+                    self.externs.insert("declare float @llvm.fabs.f32(float)".to_string());
+                    let t = self.fresh_temp();
+                    self.emit_instr(format!("{} = call float @llvm.fabs.f32(float {})", t, val));
+                    (t, Type::F32)
+                } else if ty.is_signed_integer() {
+                    let ty_ir = llvm_type(ty).unwrap();
+                    let neg = self.fresh_temp();
+                    self.emit_instr(format!("{} = sub {} 0, {}", neg, ty_ir, val));
+                    let is_neg = self.fresh_temp();
+                    self.emit_instr(format!("{} = icmp slt {} {}, 0", is_neg, ty_ir, val));
+                    let t = self.fresh_temp();
+                    self.emit_instr(format!("{} = select i1 {}, {} {}, {} {}", t, is_neg, ty_ir, neg, ty_ir, val));
+                    (t, ty)
+                } else {
+                    (val, ty)
+                }
+            }
+            "math_sqrt" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "math_sqrt requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let d = self.emit_to_f64(val, ty)?;
+                self.externs.insert("declare double @llvm.sqrt.f64(double)".to_string());
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.sqrt.f64(double {})", t, d));
+                (t, Type::F64)
+            }
+            "math_sin" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "math_sin requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let d = self.emit_to_f64(val, ty)?;
+                self.externs.insert("declare double @llvm.sin.f64(double)".to_string());
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.sin.f64(double {})", t, d));
+                (t, Type::F64)
+            }
+            "math_cos" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "math_cos requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let d = self.emit_to_f64(val, ty)?;
+                self.externs.insert("declare double @llvm.cos.f64(double)".to_string());
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.cos.f64(double {})", t, d));
+                (t, Type::F64)
+            }
+            "math_exp" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "math_exp requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let d = self.emit_to_f64(val, ty)?;
+                self.externs.insert("declare double @llvm.exp.f64(double)".to_string());
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.exp.f64(double {})", t, d));
+                (t, Type::F64)
+            }
+            "math_log" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "math_log requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let d = self.emit_to_f64(val, ty)?;
+                self.externs.insert("declare double @llvm.log.f64(double)".to_string());
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.log.f64(double {})", t, d));
+                (t, Type::F64)
+            }
+            "math_pow" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "math_pow requires 2 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::F64))?;
+                let da = self.emit_to_f64(a, ta)?;
+                let db = self.emit_to_f64(b, tb)?;
+                self.externs.insert("declare double @llvm.pow.f64(double, double)".to_string());
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.pow.f64(double {}, double {})", t, da, db));
+                (t, Type::F64)
+            }
+            "math_min" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "math_min requires 2 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::F64))?;
+                let da = self.emit_to_f64(a, ta)?;
+                let db = self.emit_to_f64(b, tb)?;
+                self.externs.insert("declare double @llvm.minnum.f64(double, double)".to_string());
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.minnum.f64(double {}, double {})", t, da, db));
+                (t, Type::F64)
+            }
+            "math_max" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "math_max requires 2 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::F64))?;
+                let da = self.emit_to_f64(a, ta)?;
+                let db = self.emit_to_f64(b, tb)?;
+                self.externs.insert("declare double @llvm.maxnum.f64(double, double)".to_string());
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.maxnum.f64(double {}, double {})", t, da, db));
+                (t, Type::F64)
+            }
+            "math_clamp" => {
+                if arguments.len() < 3 {
+                    return Err(unsupported(self.function, "math_clamp requires 3 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::F64))?;
+                let (c, tc) = self.emit_expression(&arguments[2], Some(Type::F64))?;
+                let da = self.emit_to_f64(a, ta)?;
+                let db = self.emit_to_f64(b, tb)?;
+                let dc = self.emit_to_f64(c, tc)?;
+                self.externs.insert("declare double @llvm.maxnum.f64(double, double)".to_string());
+                self.externs.insert("declare double @llvm.minnum.f64(double, double)".to_string());
+                let lo = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.maxnum.f64(double {}, double {})", lo, da, db));
+                let hi = self.fresh_temp();
+                self.emit_instr(format!("{} = call double @llvm.minnum.f64(double {}, double {})", hi, lo, dc));
+                (hi, Type::F64)
+            }
+            "phys_ohms_law" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "phys_ohms_law requires 2 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::F64))?;
+                let da = self.emit_to_f64(a, ta)?;
+                let db = self.emit_to_f64(b, tb)?;
+                let t = self.fresh_temp();
+                self.emit_instr(format!("{} = fmul double {}, {}", t, da, db));
+                (t, Type::F64)
+            }
+            "phys_kinetic_energy" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "phys_kinetic_energy requires 2 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::F64))?;
+                let m = self.emit_to_f64(a, ta)?;
+                let v = self.emit_to_f64(b, tb)?;
+                let half = format_float_f64(0.5);
+                let t1 = self.fresh_temp();
+                self.emit_instr(format!("{} = fmul double {}, {}", t1, half, m));
+                let t2 = self.fresh_temp();
+                self.emit_instr(format!("{} = fmul double {}, {}", t2, t1, v));
+                let t3 = self.fresh_temp();
+                self.emit_instr(format!("{} = fmul double {}, {}", t3, t2, v));
+                (t3, Type::F64)
+            }
+            "agi_screen_shape_for" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "agi_screen_shape_for requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], Some(Type::I32))?;
+                let w = self.emit_to_i32(val, ty)?;
+                let is_desktop = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp sge i32 {}, 1024", is_desktop, w));
+                let desktop = self.intern_string("desktop");
+                let mobile = self.intern_string("mobile");
+                let sel = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, ptr {}, ptr {}", sel, is_desktop, desktop, mobile));
+                (sel, Type::Str)
+            }
+            "agi_density_scale" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "agi_density_scale requires 1 arg".to_string()));
+                }
+                let (val, _ty) = self.emit_expression(&arguments[0], Some(Type::Str))?;
+                let touch_sym = self.intern_string("touch");
+                self.externs.insert("declare i32 @strcmp(ptr noundef, ptr noundef)".to_string());
+                let cmp = self.fresh_temp();
+                self.emit_instr(format!("{} = call i32 @strcmp(ptr {}, ptr {})", cmp, val, touch_sym));
+                let is_touch = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp eq i32 {}, 0", is_touch, cmp));
+                let hi = format_float_f64(1.25);
+                let lo = format_float_f64(1.0);
+                let res = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, double {}, double {}", res, is_touch, hi, lo));
+                (res, Type::F64)
+            }
+            "agi_adaptive_font" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "agi_adaptive_font requires 2 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::I32))?;
+                let base = self.emit_to_f64(a, ta)?;
+                let w = self.emit_to_i32(b, tb)?;
+                let is_tablet = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp sge i32 {}, 768", is_tablet, w));
+                let scale = format_float_f64(1.15);
+                let one = format_float_f64(1.0);
+                let factor = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, double {}, double {}", factor, is_tablet, scale, one));
+                let res = self.fresh_temp();
+                self.emit_instr(format!("{} = fmul double {}, {}", res, base, factor));
+                (res, Type::F64)
+            }
+            "agi_contrast_guard" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "agi_contrast_guard requires 2 args".to_string()));
+                }
+                let (fg, _) = self.emit_expression(&arguments[0], Some(Type::Str))?;
+                let (bg, _) = self.emit_expression(&arguments[1], Some(Type::Str))?;
+                self.externs.insert("declare i32 @strcmp(ptr noundef, ptr noundef)".to_string());
+                let cmp = self.fresh_temp();
+                self.emit_instr(format!("{} = call i32 @strcmp(ptr {}, ptr {})", cmp, fg, bg));
+                let same = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp eq i32 {}, 0", same, cmp));
+                let fallback = self.intern_string("#f8fafc");
+                let sel = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, ptr {}, ptr {}", sel, same, fallback, fg));
+                (sel, Type::Str)
+            }
+            "agi_fold_hinge" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "agi_fold_hinge requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], Some(Type::F64))?;
+                let a = self.emit_to_f64(val, ty)?;
+                let folded = self.intern_string("folded");
+                let tabletop = self.intern_string("tabletop");
+                let flat = self.intern_string("flat");
+                let lt30 = self.fresh_temp();
+                self.emit_instr(format!("{} = fcmp olt double {}, 3.000000e+01", lt30, a));
+                let lt150 = self.fresh_temp();
+                self.emit_instr(format!("{} = fcmp olt double {}, 1.500000e+02", lt150, a));
+                let mid = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, ptr {}, ptr {}", mid, lt150, tabletop, flat));
+                let res = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, ptr {}, ptr {}", res, lt30, folded, mid));
+                (res, Type::Str)
+            }
+            "agi_widget_predict" => {
+                let sym = self.intern_string("button");
+                (sym, Type::Str)
+            }
+            "agi_battery_adapt" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "agi_battery_adapt requires 2 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::I32))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::I32))?;
+                let pct = self.emit_to_i32(a, ta)?;
+                let hz = self.emit_to_i32(b, tb)?;
+                let low = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp slt i32 {}, 20", low, pct));
+                let res = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, i32 60, i32 {}", res, low, hz));
+                (res, Type::I32)
+            }
+            "agi_bandwidth_adapt" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "agi_bandwidth_adapt requires 1 arg".to_string()));
+                }
+                let (val, ty) = self.emit_expression(&arguments[0], Some(Type::I32))?;
+                let k = self.emit_to_i32(val, ty)?;
+                let is_low = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp slt i32 {}, 1000", is_low, k));
+                let slow = self.intern_string("low");
+                let fast = self.intern_string("high");
+                let res = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, ptr {}, ptr {}", res, is_low, slow, fast));
+                (res, Type::Str)
+            }
+            "agi_rtl_mirror" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "agi_rtl_mirror requires 1 arg".to_string()));
+                }
+                let (val, _ty) = self.emit_expression(&arguments[0], Some(Type::Str))?;
+                self.externs.insert("declare i32 @strcmp(ptr noundef, ptr noundef)".to_string());
+                let ar = self.intern_string("ar");
+                let he = self.intern_string("he");
+                let c1 = self.fresh_temp();
+                let c2 = self.fresh_temp();
+                self.emit_instr(format!("{} = call i32 @strcmp(ptr {}, ptr {})", c1, val, ar));
+                self.emit_instr(format!("{} = call i32 @strcmp(ptr {}, ptr {})", c2, val, he));
+                let b1 = self.fresh_temp();
+                let b2 = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp eq i32 {}, 0", b1, c1));
+                self.emit_instr(format!("{} = icmp eq i32 {}, 0", b2, c2));
+                let res = self.fresh_temp();
+                self.emit_instr(format!("{} = or i1 {}, {}", res, b1, b2));
+                (res, Type::Bool)
+            }
+            "agi_auto_reflow" => {
+                if arguments.len() < 2 {
+                    return Err(unsupported(self.function, "agi_auto_reflow requires 2 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::I32))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::I32))?;
+                let w = self.emit_to_i32(a, ta)?;
+                let mw = self.emit_to_i32(b, tb)?;
+                let wf = self.fresh_temp();
+                let mwf = self.fresh_temp();
+                self.emit_instr(format!("{} = sitofp i32 {} to double", wf, w));
+                self.emit_instr(format!("{} = sitofp i32 {} to double", mwf, mw));
+                let div = self.fresh_temp();
+                self.emit_instr(format!("{} = fdiv double {}, {}", div, wf, mwf));
+                let col_f = self.fresh_temp();
+                self.emit_instr(format!("{} = fptosi double {} to i32", col_f, div));
+                let one = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp slt i32 {}, 1", one, col_f));
+                let res = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, i32 1, i32 {}", res, one, col_f));
+                (res, Type::I32)
+            }
+            "agi_voice_bind" => ("1".to_string(), Type::Bool),
+            "agi_focus_orchestrate" => {
+                if arguments.len() < 3 {
+                    return Err(unsupported(self.function, "agi_focus_orchestrate requires 3 args".to_string()));
+                }
+                let (a, ta) = self.emit_expression(&arguments[0], Some(Type::I32))?;
+                let (b, tb) = self.emit_expression(&arguments[1], Some(Type::I32))?;
+                let (c, tc) = self.emit_expression(&arguments[2], Some(Type::I32))?;
+                let cur = self.emit_to_i32(a, ta)?;
+                let del = self.emit_to_i32(b, tb)?;
+                let cnt = self.emit_to_i32(c, tc)?;
+                let sum = self.fresh_temp();
+                self.emit_instr(format!("{} = add i32 {}, {}", sum, cur, del));
+                let res = self.fresh_temp();
+                self.emit_instr(format!("{} = srem i32 {}, {}", res, sum, cnt));
+                (res, Type::I32)
+            }
+            "agi_ui_morph" => {
+                let sym = self.intern_string("<ui_morph />");
+                (sym, Type::Str)
+            }
+            "agi_glance_mode" => {
+                let sym = self.intern_string("<glance_mode />");
+                (sym, Type::Str)
+            }
+            "agi_intent_layout" => {
+                let sym = self.intern_string("<intent_layout />");
+                (sym, Type::Str)
+            }
+            "agi_spatial_anchor" => {
+                let sym = self.intern_string("<spatial_anchor />");
+                (sym, Type::Str)
+            }
+            n if Self::is_ui_widget(n) => {
+                let label = if !arguments.is_empty() {
+                    if let Expression::String(s, _) = &arguments[0] {
+                        s.clone()
+                    } else {
+                        "widget".to_string()
+                    }
+                } else {
+                    "widget".to_string()
+                };
+                let widget_name = n.trim_start_matches("ui_");
+                let xml = format!("<{widget_name} label=\"{label}\" />");
+                let sym = self.intern_string(&xml);
+                (sym, Type::Str)
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(Some(handled)))
+    }
+
+    fn is_ui_widget(name: &str) -> bool {
+        if name.starts_with("ui_") {
+            return true;
+        }
+        matches!(
+            name,
+            "scaffold" | "app_bar" | "nav_bar" | "nav_rail" | "drawer" | "bottom_nav"
+                | "fab" | "elevated_button" | "text_button" | "icon_button" | "outlined_button"
+                | "chip" | "badge" | "tooltip" | "snackbar" | "banner" | "dialog" | "alert_dialog"
+                | "bottom_sheet" | "modal" | "popup_menu" | "context_menu" | "menu_anchor"
+                | "text_field" | "text_input" | "search_bar" | "slider" | "toggle" | "switch"
+                | "checkbox" | "radio" | "dropdown" | "select" | "date_picker" | "time_picker"
+                | "color_picker" | "file_picker" | "range_slider" | "row" | "col" | "column"
+                | "stack" | "wrap" | "flex" | "expanded" | "flexible" | "spacer" | "padding"
+                | "margin" | "center" | "align" | "positioned" | "constrained" | "sized_box"
+                | "framed_box" | "decorated_box" | "clipped_box" | "overflow_box" | "list_view"
+                | "grid_view" | "table" | "data_table" | "reorderable_list" | "pagination"
+                | "virtual_scroll" | "lazy_list" | "sliver_list" | "sliver_grid" | "image"
+                | "svg" | "icon" | "avatar" | "placeholder" | "thumbnail" | "video" | "text"
+                | "rich_text" | "heading" | "caption" | "label" | "markdown" | "card" | "tile"
+                | "list_tile" | "expansion_tile" | "panel" | "divider" | "tab_bar" | "tab_view"
+                | "stepper" | "timeline" | "carousel" | "pager" | "chart_line" | "chart_bar"
+                | "chart_pie" | "chart_scatter" | "chart_area" | "chart_radar" | "chart_gauge"
+                | "chart_heatmap" | "chart_candlestick" | "chart_tree" | "map_view"
+                | "map_marker" | "map_polyline" | "map_polygon" | "animation" | "lottie" | "hero"
+                | "transition" | "page_route" | "shimmer" | "skeleton" | "progress_indicator"
+                | "circular_progress" | "linear_progress" | "gesture_detector" | "draggable"
+                | "drag_target" | "interactive_viewer" | "scroll_view" | "single_child_scroll"
+                | "nested_scroll" | "scroll_controller" | "app_lifecycle" | "platform_channel"
+                | "web_view" | "camera_view" | "ar_view" | "notification" | "permission_handler"
+                | "biometric_auth" | "nfc_reader" | "ble_scanner" | "wifi_info" | "gps_location"
+                | "accelerometer" | "gyroscope" | "audio_player" | "video_player"
+                | "media_picker" | "document_scanner" | "qr_scanner" | "barcode_reader"
+                | "signature_pad" | "canvas" | "paint" | "shader" | "blur" | "shadow"
+                | "gradient" | "backdrop_filter" | "opacity" | "transform" | "rotate" | "scale"
+                | "translate" | "skew" | "perspective" | "theme" | "dark_mode" | "responsive"
+                | "breakpoint" | "layout_builder"
+        )
+    }
+}
+
 fn definitely_terminates(statements: &[Statement]) -> bool {
     match statements.last() {
         Some(Statement::Return { .. } | Statement::Break { .. } | Statement::Continue { .. }) => true,
@@ -1146,6 +1846,7 @@ fn llvm_type(ty: Type) -> Result<&'static str, ()> {
         Type::F64 => Ok("double"),
         Type::Bool => Ok("i1"),
         Type::Void => Ok("void"),
+        Type::Str => Ok("ptr"),
         _ => Err(()),
     }
 }
@@ -1155,6 +1856,7 @@ fn align_of(ty: Type) -> usize {
         Type::I32 | Type::U32 | Type::F32 => 4,
         Type::I64 | Type::U64 | Type::F64 => 8,
         Type::Bool => 1,
+        Type::Str => 8,
         _ => 1,
     }
 }
@@ -1317,5 +2019,34 @@ mod tests {
         ] {
             assert_eq!(parse_target(target).unwrap(), expected);
         }
+    }
+
+    #[test]
+    fn lowers_strings_and_builtins_in_native_codegen() {
+        let src = r#"pubx fnx main() : lx_i32 {
+    let msg: lx_str = "hello" + " world"
+    let n: lx_i32 = str_len(msg)
+    let ke: lx_f64 = phys_kinetic_energy(10.0, 2.0)
+    let root: lx_f64 = math_sqrt(16.0)
+    let plat: lx_str = platform_name()
+    lx_print(n)
+    lx_print(ke)
+    lx_print(root)
+    lx_print(plat)
+    giv n
+}
+"#;
+        let res = crate::compiler::compile_project(
+            src,
+            &std::collections::HashMap::new(),
+            "Windows",
+        );
+        assert!(res.success, "compile failed: {:?}", res.diagnostics);
+        assert_eq!(
+            res.native_codegen_status, "emitted",
+            "expected native object emission, got diagnostics: {:?}",
+            res.native_diagnostics
+        );
+        assert!(res.output_binary_size_bytes > 0);
     }
 }

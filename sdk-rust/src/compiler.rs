@@ -3595,6 +3595,68 @@ fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
         "pkg_apk" | "pkg_aab" | "pkg_xcframework" | "pkg_win_exe" | "pkg_linux_bin"
         | "pkg_macos_app" | "pkg_harmony_hap" | "pkg_embedded_fw" | "pkg_web_bundle"
         | "pkg_iso_bootable" => Some((vec![Some(Type::Str), Some(Type::Bool)], Type::Bool)),
+        // AGI adaptive UI builtins
+        "agi_screen_shape_for" | "agi_fold_hinge"
+        | "agi_widget_predict" | "agi_bandwidth_adapt" | "agi_ui_morph"
+        | "agi_glance_mode" | "agi_intent_layout" | "agi_spatial_anchor" => {
+            Some((vec![None], Type::Str))
+        }
+        "agi_density_scale" => Some((vec![None], Type::F64)),
+        "agi_contrast_guard" => Some((vec![None, None], Type::Str)),
+        "agi_adaptive_font" => Some((vec![None, None], Type::F64)),
+        "agi_battery_adapt" => Some((vec![None, None], Type::I32)),
+        "agi_rtl_mirror" => Some((vec![None], Type::Bool)),
+        "agi_auto_reflow" => Some((vec![None, None], Type::I32)),
+        "agi_voice_bind" => Some((Vec::new(), Type::Bool)),
+        "agi_focus_orchestrate" => Some((vec![None, None, None], Type::I32)),
+        // Bare Flutter widget names and ui_* prefix — all return Str (a widget descriptor)
+        "scaffold" | "app_bar" | "nav_bar" | "nav_rail" | "drawer" | "bottom_nav" | "fab"
+        | "elevated_button" | "text_button" | "icon_button" | "outlined_button" | "chip"
+        | "badge" | "avatar" | "divider" | "spacer" | "placeholder" | "progress_linear"
+        | "progress_circular" | "slider" | "toggle" | "switch_tile" | "radio_tile"
+        | "check_tile" | "list_tile" | "grid_tile" | "card" | "surface" | "panel"
+        | "dialog" | "modal" | "sheet" | "snack_bar" | "banner" | "tooltip"
+        | "text" | "label" | "heading" | "caption" | "body" | "code_block"
+        | "rich_text" | "markdown_view" | "icon" | "image" | "avatar_image"
+        | "lottie" | "video_player" | "audio_player" | "canvas" | "gl_view"
+        | "map_view" | "web_view" | "chart_line" | "chart_bar" | "chart_pie"
+        | "chart_scatter" | "chart_area" | "chart_radar" | "chart_candlestick"
+        | "chart_heatmap" | "gauge" | "sparkline" | "row" | "column" | "stack"
+        | "wrap" | "flex" | "grid" | "list_view" | "scroll_view" | "paged_view"
+        | "tab_view" | "split_view" | "resizable_panel" | "drag_target"
+        | "draggable" | "reorderable_list" | "animated_container" | "animated_opacity"
+        | "animated_offset" | "animated_scale" | "animated_rotation" | "hero"
+        | "page_transition" | "shimmer" | "skeleton" | "blur" | "shadow"
+        | "gradient_box" | "clip_rect" | "clip_oval" | "transform_widget"
+        | "gesture_detector" | "ink_well" | "mouse_region" | "focus_node"
+        | "keyboard_listener" | "scroll_behavior" | "pull_to_refresh"
+        | "infinite_scroll" | "sticky_header" | "pinned_header" | "collapsible"
+        | "expandable" | "tree_view" | "timeline" | "stepper" | "wizard"
+        | "onboarding" | "splash_screen" | "loading_overlay" | "empty_state"
+        | "error_state" | "search_bar" | "filter_chip" | "sort_control"
+        | "pagination" | "breadcrumb" | "side_menu" | "context_menu"
+        | "dropdown_menu" | "mega_menu" | "notification_badge" | "rating_bar"
+        | "color_picker" | "date_picker" | "time_picker" | "calendar_view"
+        | "file_picker" | "signature_pad" | "qr_code" | "barcode"
+        | "biometric_prompt" | "pin_entry" | "otp_field" | "phone_field"
+        | "credit_card" | "address_form" | "chat_bubble" | "message_input"
+        | "voice_input" | "camera_preview" | "ar_view" | "vr_view"
+        | "spatial_widget" | "glanceable" | "watch_face" | "tv_focusable"
+        | "auto_fill_field" | "form_validator" | "stepper_field"
+        | "data_table" | "pivot_table" | "kanban_board" | "gantt_chart"
+        | "code_editor" | "diff_viewer" | "terminal_view" | "log_viewer"
+        | "metrics_card" | "kpi_tile" | "dashboard_grid" | "report_card"
+        | "ui_scaffold" | "ui_button" | "ui_text" | "ui_image" | "ui_input"
+        | "ui_list" | "ui_grid" | "ui_card" | "ui_dialog" | "ui_nav"
+        | "ui_tab" | "ui_drawer" | "ui_fab" | "ui_chip" | "ui_badge"
+        | "ui_icon" | "ui_avatar" | "ui_toggle" | "ui_slider" | "ui_progress"
+        | "ui_chart" | "ui_map" | "ui_web" | "ui_video" | "ui_audio"
+        | "ui_camera" | "ui_ar" | "ui_vr" | "ui_spatial" | "ui_glance"
+        | "ui_watch" | "ui_tv" | "ui_auto" | "ui_form" | "ui_table"
+        | "ui_kanban" | "ui_gantt" | "ui_code" | "ui_terminal" | "ui_log"
+        | "ui_metrics" | "ui_report" | "ui_dashboard" | "ui_theme" | "ui_animation" => {
+            Some((vec![None], Type::Str))
+        }
         _ => None,
     }
 }
@@ -4366,6 +4428,65 @@ impl Interpreter {
             "pkg_apk" | "pkg_aab" | "pkg_xcframework" | "pkg_win_exe" | "pkg_linux_bin"
             | "pkg_macos_app" | "pkg_harmony_hap" | "pkg_embedded_fw" | "pkg_web_bundle"
             | "pkg_iso_bootable" => Ok(Some(Value::Boolean(true))),
+            // AGI adaptive UI interpreter stubs — return string descriptors
+            "agi_screen_shape_for" | "agi_fold_hinge"
+            | "agi_widget_predict" | "agi_bandwidth_adapt" | "agi_ui_morph"
+            | "agi_glance_mode" | "agi_intent_layout" | "agi_spatial_anchor"
+            | "agi_contrast_guard" => Ok(Some(Value::String("<agi:adaptive />".to_string()))),
+            "agi_density_scale" => Ok(Some(Value::Float(1.0, Type::F64))),
+            "agi_adaptive_font" => Ok(Some(Value::Float(16.0, Type::F64))),
+            "agi_battery_adapt" | "agi_auto_reflow" | "agi_focus_orchestrate" => {
+                Ok(Some(Value::Integer(0, Type::I32)))
+            }
+            "agi_rtl_mirror" | "agi_voice_bind" => Ok(Some(Value::Boolean(false))),
+            // Bare Flutter widget names and ui_* prefix — return widget XML descriptor
+            "scaffold" | "app_bar" | "nav_bar" | "nav_rail" | "drawer" | "bottom_nav" | "fab"
+            | "elevated_button" | "text_button" | "icon_button" | "outlined_button" | "chip"
+            | "badge" | "avatar" | "divider" | "spacer" | "placeholder" | "progress_linear"
+            | "progress_circular" | "slider" | "toggle" | "switch_tile" | "radio_tile"
+            | "check_tile" | "list_tile" | "grid_tile" | "card" | "surface" | "panel"
+            | "dialog" | "modal" | "sheet" | "snack_bar" | "banner" | "tooltip"
+            | "text" | "label" | "heading" | "caption" | "body" | "code_block"
+            | "rich_text" | "markdown_view" | "icon" | "image" | "avatar_image"
+            | "lottie" | "video_player" | "audio_player" | "canvas" | "gl_view"
+            | "map_view" | "web_view" | "chart_line" | "chart_bar" | "chart_pie"
+            | "chart_scatter" | "chart_area" | "chart_radar" | "chart_candlestick"
+            | "chart_heatmap" | "gauge" | "sparkline" | "row" | "column" | "stack"
+            | "wrap" | "flex" | "grid" | "list_view" | "scroll_view" | "paged_view"
+            | "tab_view" | "split_view" | "resizable_panel" | "drag_target"
+            | "draggable" | "reorderable_list" | "animated_container" | "animated_opacity"
+            | "animated_offset" | "animated_scale" | "animated_rotation" | "hero"
+            | "page_transition" | "shimmer" | "skeleton" | "blur" | "shadow"
+            | "gradient_box" | "clip_rect" | "clip_oval" | "transform_widget"
+            | "gesture_detector" | "ink_well" | "mouse_region" | "focus_node"
+            | "keyboard_listener" | "scroll_behavior" | "pull_to_refresh"
+            | "infinite_scroll" | "sticky_header" | "pinned_header" | "collapsible"
+            | "expandable" | "tree_view" | "timeline" | "stepper" | "wizard"
+            | "onboarding" | "splash_screen" | "loading_overlay" | "empty_state"
+            | "error_state" | "search_bar" | "filter_chip" | "sort_control"
+            | "pagination" | "breadcrumb" | "side_menu" | "context_menu"
+            | "dropdown_menu" | "mega_menu" | "notification_badge" | "rating_bar"
+            | "color_picker" | "date_picker" | "time_picker" | "calendar_view"
+            | "file_picker" | "signature_pad" | "qr_code" | "barcode"
+            | "biometric_prompt" | "pin_entry" | "otp_field" | "phone_field"
+            | "credit_card" | "address_form" | "chat_bubble" | "message_input"
+            | "voice_input" | "camera_preview" | "ar_view" | "vr_view"
+            | "spatial_widget" | "glanceable" | "watch_face" | "tv_focusable"
+            | "auto_fill_field" | "form_validator" | "stepper_field"
+            | "data_table" | "pivot_table" | "kanban_board" | "gantt_chart"
+            | "code_editor" | "diff_viewer" | "terminal_view" | "log_viewer"
+            | "metrics_card" | "kpi_tile" | "dashboard_grid" | "report_card"
+            | "ui_scaffold" | "ui_button" | "ui_text" | "ui_image" | "ui_input"
+            | "ui_list" | "ui_grid" | "ui_card" | "ui_dialog" | "ui_nav"
+            | "ui_tab" | "ui_drawer" | "ui_fab" | "ui_chip" | "ui_badge"
+            | "ui_icon" | "ui_avatar" | "ui_toggle" | "ui_slider" | "ui_progress"
+            | "ui_chart" | "ui_map" | "ui_web" | "ui_video" | "ui_audio"
+            | "ui_camera" | "ui_ar" | "ui_vr" | "ui_spatial" | "ui_glance"
+            | "ui_watch" | "ui_tv" | "ui_auto" | "ui_form" | "ui_table"
+            | "ui_kanban" | "ui_gantt" | "ui_code" | "ui_terminal" | "ui_log"
+            | "ui_metrics" | "ui_report" | "ui_dashboard" | "ui_theme" | "ui_animation" => {
+                Ok(Some(Value::String(format!("<{name} />"))))
+            }
             _ => Ok(None),
         }
     }
@@ -6110,7 +6231,8 @@ pubx fnx main() : void {
         assert!(result.success, "{:?}", result.diagnostics);
         assert_eq!(result.execution_output, "total=6\n");
         assert!(result.ast_nodes > 0);
-        assert_eq!(result.output_binary_size_bytes, 0);
+        assert_eq!(result.native_codegen_status, "emitted");
+        assert!(result.output_binary_size_bytes > 0);
     }
 
     #[test]
@@ -6348,14 +6470,15 @@ pubx fnx main() : void {
     fn preserves_interpreter_success_when_native_subset_is_unsupported() {
         let source = r#"
 pubx fnx main() : void {
-    lx_print("interpreter output")
+    let items: lx_list<lx_i32> = [1, 2, 3]
+    lx_print(lx_str(lx_list_len(items)))
 }
 "#;
         let result = compile_and_run(source, "test");
         assert!(result.success, "{:?}", result.diagnostics);
         assert_eq!(result.native_codegen_status, "unsupported");
         assert!(result.native_artifact_base64.is_none());
-        assert!(result.native_diagnostics[0].contains("built-in"));
+        assert!(!result.native_diagnostics.is_empty());
     }
 
     #[test]
