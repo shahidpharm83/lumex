@@ -3,11 +3,43 @@
   "version": "0.1.0",
   "private": true,
   "description": "Lumex SDK & Language Complete Specification",
+  "author": "Lumex SDK",
+  "main": "electron/main.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev:web": "node server.js --vite",
+    "dev:web:no-hmr": "node server.js --vite --no-hmr",
+    "dev:rust": "cargo run --manifest-path sdk-rust/Cargo.toml",
+    "dev:electron": "electron electron/main.js",
+    "build:web": "vite build --config vite.config.mjs",
+    "build:electron": "npm run build:web && electron-builder --dir",
+    "build:electron:win": "npm run build:web && electron-builder --win",
+    "build:electron:mac": "npm run build:web && electron-builder --mac",
+    "build:electron:linux": "npm run build:web && electron-builder --linux"
   },
   "dependencies": {
     "express": "^4.19.2",
     "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "vite": "^8.3.8"
+  },
+  "build": {
+    "appId": "dev.lumex.ide",
+    "productName": "Lumex IDE Studio",
+    "asar": true,
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "electron/**/*",
+      "dist-web/**/*",
+      "public/**/*",
+      "server.js",
+      "vite.config.mjs",
+      "package.json"
+    ]
   }
 }

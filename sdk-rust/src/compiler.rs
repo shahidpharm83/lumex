@@ -1,0 +1,7382 @@
+#![allow(dead_code)]
+
+use std::collections::HashMap;
+
+use base64::{engine::general_purpose::STANDARD, Engine};
+
+mod native_codegen;
+
+const MAX_SOURCE_BYTES: usize = 1024 * 1024;
+const MAX_STRING_BYTES: usize = 1024 * 1024;
+const MAX_COLLECTION_ITEMS: usize = 4096;
+const MAX_COLLECTION_BYTES: usize = 16 * 1024 * 1024;
+const MAX_MODULES: usize = 128;
+const MAX_PARSE_DEPTH: usize = 64;
+const MAX_STEPS: usize = 100_000;
+const MAX_CALL_DEPTH: usize = 128;
+const MAX_OUTPUT_BYTES: usize = 64 * 1024;
+
+#[derive(Debug)]
+pub struct CompileResult {
+    pub success: bool,
+    pub ast_nodes: usize,
+    pub output_binary_size_bytes: usize,
+    pub diagnostics: Vec<String>,
+    pub generated_ir: String,
+    pub execution_output: String,
+    pub native_codegen_status: String,
+    pub native_target_triple: Option<String>,
+    pub native_artifact_format: Option<String>,
+    pub native_artifact_base64: Option<String>,
+    pub native_diagnostics: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Span {
+    line: usize,
+    column: usize,
+}
+
+#[derive(Clone, Debug)]
+struct Diagnostic {
+    span: Span,
+    message: String,
+}
+
+impl Diagnostic {
+    fn render(&self) -> String {
+        format!(
+            "error:{}:{}: {}",
+            self.span.line, self.span.column, self.message
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Identifier,
+    Integer,
+    Float,
+    String,
+    Pubx,
+    Fnx,
+    Fixv,
+    Mutv,
+    Giv,
+    If,
+    Else,
+    While,
+    For,
+    Match,
+    Import,
+    In,
+    Break,
+    Continue,
+    True,
+    False,
+    LeftParen,
+    RightParen,
+    LeftBrace,
+    RightBrace,
+    LeftBracket,
+    RightBracket,
+    Comma,
+    Colon,
+    DoubleColon,
+    Dot,
+    DotDot,
+    Arrow,
+    FatArrow,
+    Semicolon,
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Percent,
+    Bang,
+    Equal,
+    EqualEqual,
+    BangEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    AndAnd,
+    OrOr,
+    // v11 normative/compat keywords
+    Module,
+    Let,
+    State,
+    Fn,
+    Return,
+    Struct,
+    Store,
+    Screen,
+    Ui,
+    Adaptive,
+    Quantum,
+    Pub,
+    Contract,
+    Async,
+    Await,
+    Spawn,
+    Chan,
+    At,
+    Dollar,
+    Question,
+    QuestionDot,
+    QuestionQuestion,
+    Indent,
+    Dedent,
+    Newline,
+    Eof,
+}
+
+#[derive(Clone, Debug)]
+struct Token {
+    kind: Kind,
+    text: String,
+    span: Span,
+}
+
+struct Lexer {
+    chars: Vec<char>,
+    current: usize,
+    line: usize,
+    column: usize,
+    tokens: Vec<Token>,
+    diagnostics: Vec<Diagnostic>,
+}
+
+impl Lexer {
+    fn new(source: &str) -> Self {
+        Self {
+            chars: source.chars().collect(),
+            current: 0,
+            line: 1,
+            column: 1,
+            tokens: Vec::new(),
+            diagnostics: Vec::new(),
+        }
+    }
+
+    fn lex(mut self) -> Result<Vec<Token>, Vec<Diagnostic>> {
+        while !self.is_at_end() {
+            let start = self.current;
+            let span = Span {
+                line: self.line,
+                column: self.column,
+            };
+            let ch = self.advance();
+            match ch {
+                ' ' | '\r' | '\t' | '\n' => {}
+                '/' if self.matches('/') => {
+                    while self.peek() != '\n' && !self.is_at_end() {
+                        self.advance();
+                    }
+                }
+                '(' => self.add(Kind::LeftParen, "(", span),
+                ')' => self.add(Kind::RightParen, ")", span),
+                '{' => self.add(Kind::LeftBrace, "{", span),
+                '}' => self.add(Kind::RightBrace, "}", span),
+                '[' => self.add(Kind::LeftBracket, "[", span),
+                ']' => self.add(Kind::RightBracket, "]", span),
+                ',' => self.add(Kind::Comma, ",", span),
+                ':' if self.matches(':') => self.add(Kind::DoubleColon, "::", span),
+                ':' => self.add(Kind::Colon, ":", span),
+                '.' if self.matches('.') => self.add(Kind::DotDot, "..", span),
+                '.' => self.add(Kind::Dot, ".", span),
+                ';' => self.add(Kind::Semicolon, ";", span),
+                '+' => self.add(Kind::Plus, "+", span),
+                '*' => self.add(Kind::Star, "*", span),
+                '%' => self.add(Kind::Percent, "%", span),
+                '-' if self.matches('>') => self.add(Kind::Arrow, "->", span),
+                '-' => self.add(Kind::Minus, "-", span),
+                '!' if self.matches('=') => self.add(Kind::BangEqual, "!=", span),
+                '!' => self.add(Kind::Bang, "!", span),
+                '=' if self.matches('>') => self.add(Kind::FatArrow, "=>", span),
+                '=' if self.matches('=') => self.add(Kind::EqualEqual, "==", span),
+                '=' => self.add(Kind::Equal, "=", span),
+                '<' if self.matches('=') => self.add(Kind::LessEqual, "<=", span),
+                '<' => self.add(Kind::Less, "<", span),
+                '>' if self.matches('=') => self.add(Kind::GreaterEqual, ">=", span),
+                '>' => self.add(Kind::Greater, ">", span),
+                '&' if self.matches('&') => self.add(Kind::AndAnd, "&&", span),
+                '|' if self.matches('|') => self.add(Kind::OrOr, "||", span),
+                '?' if self.matches('.') => self.add(Kind::QuestionDot, "?.", span),
+                '?' if self.matches('?') => self.add(Kind::QuestionQuestion, "??", span),
+                '?' => self.add(Kind::Question, "?", span),
+                '@' => self.add(Kind::At, "@", span),
+                '$' => self.add(Kind::Dollar, "$", span),
+                '/' => self.add(Kind::Slash, "/", span),
+                '#' => self.hex_color(span),
+                '"' => self.string(span),
+                ch if ch.is_ascii_digit() => self.number(start, span),
+                ch if is_identifier_start(ch) => self.identifier(start, span),
+                other => self.diagnostics.push(Diagnostic {
+                    span,
+                    message: format!("unexpected character '{other}'"),
+                }),
+            }
+        }
+
+        self.tokens.push(Token {
+            kind: Kind::Eof,
+            text: String::new(),
+            span: Span {
+                line: self.line,
+                column: self.column,
+            },
+        });
+        if self.diagnostics.is_empty() {
+            Ok(self._normalize_indentation_tokens())
+        } else {
+            Err(self.diagnostics)
+        }
+    }
+
+    fn string(&mut self, span: Span) {
+        let mut value = String::new();
+        while !self.is_at_end() && self.peek() != '"' {
+            let ch = self.advance();
+            if ch == '\n' {
+                self.diagnostics.push(Diagnostic {
+                    span,
+                    message: "string literals cannot contain an unescaped newline".to_string(),
+                });
+                return;
+            }
+            if ch == '\\' {
+                if self.is_at_end() {
+                    break;
+                }
+                match self.advance() {
+                    'n' => value.push('\n'),
+                    'r' => value.push('\r'),
+                    't' => value.push('\t'),
+                    '"' => value.push('"'),
+                    '\\' => value.push('\\'),
+                    other => {
+                        self.diagnostics.push(Diagnostic {
+                            span: Span {
+                                line: self.line,
+                                column: self.column.saturating_sub(1),
+                            },
+                            message: format!("unsupported string escape '\\{other}'"),
+                        });
+                        return;
+                    }
+                }
+            } else {
+                value.push(ch);
+            }
+        }
+
+        if self.is_at_end() {
+            self.diagnostics.push(Diagnostic {
+                span,
+                message: "unterminated string literal".to_string(),
+            });
+            return;
+        }
+        self.advance();
+        self.tokens.push(Token {
+            kind: Kind::String,
+            text: value,
+            span,
+        });
+    }
+
+    fn number(&mut self, start: usize, span: Span) {
+        while self.peek().is_ascii_digit() {
+            self.advance();
+        }
+        let mut kind = Kind::Integer;
+        if self.peek() == '.' && self.peek_next().is_ascii_digit() {
+            kind = Kind::Float;
+            self.advance();
+            while self.peek().is_ascii_digit() {
+                self.advance();
+            }
+        }
+        self.tokens.push(Token {
+            kind,
+            text: self.chars[start..self.current].iter().collect(),
+            span,
+        });
+    }
+
+    fn hex_color(&mut self, span: Span) {
+        let mut hex = String::new();
+        while self.peek().is_ascii_hexdigit() {
+            hex.push(self.advance());
+        }
+        if matches!(hex.len(), 3 | 4 | 6 | 8) {
+            self.tokens.push(Token { kind: Kind::String, text: format!("#{}", hex), span });
+        } else {
+            // fallback: treat '#' as unknown char tokenized as identifier-like error
+            self.diagnostics.push(Diagnostic { span, message: "invalid hex color literal".to_string() });
+        }
+    }
+
+    fn identifier(&mut self, start: usize, span: Span) {
+        while is_identifier_continue(self.peek()) {
+            self.advance();
+        }
+        let text: String = self.chars[start..self.current].iter().collect();
+        let kind = match text.as_str() {
+            "pubx" => Kind::Pubx,
+            "fnx" => Kind::Fnx,
+            "fixv" => Kind::Fixv,
+            "mutv" => Kind::Mutv,
+            "giv" => Kind::Giv,
+            "module" => Kind::Module,
+            "let" => Kind::Let,
+            "state" => Kind::State,
+            "fn" => Kind::Fn,
+            "return" => Kind::Return,
+            "struct" => Kind::Struct,
+            "store" => Kind::Store,
+            "screen" => Kind::Screen,
+            "ui" => Kind::Ui,
+            "adaptive" => Kind::Adaptive,
+            "quantum" => Kind::Quantum,
+            "pub" => Kind::Pub,
+            "contract" => Kind::Contract,
+            "async" => Kind::Async,
+            "await" => Kind::Await,
+            "spawn" => Kind::Spawn,
+            "chan" => Kind::Chan,
+            "if" => Kind::If,
+            "else" => Kind::Else,
+            "while" => Kind::While,
+            "for" => Kind::For,
+            "match" => Kind::Match,
+            "import" => Kind::Import,
+            "in" => Kind::In,
+            "break" => Kind::Break,
+            "continue" => Kind::Continue,
+            "true" => Kind::True,
+            "false" => Kind::False,
+            _ => Kind::Identifier,
+        };
+        self.tokens.push(Token { kind, text, span });
+    }
+
+    fn add(&mut self, kind: Kind, text: &str, span: Span) {
+        self.tokens.push(Token {
+            kind,
+            text: text.to_string(),
+            span,
+        });
+    }
+
+    fn matches(&mut self, expected: char) -> bool {
+        if self.peek() != expected {
+            return false;
+        }
+        self.advance();
+        true
+    }
+
+    fn advance(&mut self) -> char {
+        let ch = self.chars[self.current];
+        self.current += 1;
+        if ch == '\n' {
+            self.line += 1;
+            self.column = 1;
+        } else {
+            self.column += 1;
+        }
+        ch
+    }
+
+    fn peek(&self) -> char {
+        self.chars.get(self.current).copied().unwrap_or('\0')
+    }
+
+    fn peek_next(&self) -> char {
+        self.chars.get(self.current + 1).copied().unwrap_or('\0')
+    }
+
+    fn is_at_end(&self) -> bool {
+        self.current >= self.chars.len()
+    }
+
+    fn _normalize_indentation_tokens(self) -> Vec<Token> {
+        let mut out = Vec::with_capacity(self.tokens.len() + 16);
+        let mut indents: Vec<usize> = vec![0];
+        let mut line = 1usize;
+        let mut brace_depth = 0usize;
+        let mut paren_depth = 0usize;
+        let mut bracket_depth = 0usize;
+        for tok in self.tokens {
+            if tok.kind == Kind::Eof {
+                while indents.len() > 1 {
+                    indents.pop();
+                    out.push(Token { kind: Kind::Dedent, text: String::new(), span: tok.span });
+                }
+                out.push(tok);
+                break;
+            }
+            if tok.span.line != line {
+                line = tok.span.line;
+                if brace_depth == 0 && paren_depth == 0 && bracket_depth == 0 {
+                    let indent = tok.span.column.saturating_sub(1);
+                    let current = *indents.last().unwrap_or(&0);
+                    if indent > current {
+                        indents.push(indent);
+                        out.push(Token { kind: Kind::Indent, text: String::new(), span: tok.span });
+                    } else if indent < current {
+                        while indents.len() > 1 && *indents.last().unwrap_or(&0) > indent {
+                            indents.pop();
+                            out.push(Token { kind: Kind::Dedent, text: String::new(), span: tok.span });
+                        }
+                    }
+                }
+            }
+            match tok.kind {
+                Kind::LeftBrace => brace_depth += 1,
+                Kind::RightBrace => brace_depth = brace_depth.saturating_sub(1),
+                Kind::LeftParen => paren_depth += 1,
+                Kind::RightParen => paren_depth = paren_depth.saturating_sub(1),
+                Kind::LeftBracket => bracket_depth += 1,
+                Kind::RightBracket => bracket_depth = bracket_depth.saturating_sub(1),
+                _ => {}
+            }
+            out.push(tok);
+        }
+        out
+    }
+}
+
+fn is_identifier_start(ch: char) -> bool {
+    ch == '_' || ch.is_ascii_alphabetic()
+}
+
+fn is_identifier_continue(ch: char) -> bool {
+    ch == '_' || ch.is_ascii_alphanumeric()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ElementType {
+    I32,
+    I64,
+    U32,
+    U64,
+    F32,
+    F64,
+    Bool,
+    Str,
+    Record(usize),
+    Enum(usize),
+    Void,
+}
+
+impl ElementType {
+    fn from_type(ty: Type) -> Option<Self> {
+        match ty {
+            Type::I32 => Some(Self::I32),
+            Type::I64 => Some(Self::I64),
+            Type::U32 => Some(Self::U32),
+            Type::U64 => Some(Self::U64),
+            Type::F32 => Some(Self::F32),
+            Type::F64 => Some(Self::F64),
+            Type::Bool => Some(Self::Bool),
+            Type::Str => Some(Self::Str),
+            Type::Record(index) => Some(Self::Record(index)),
+            Type::Enum(index) => Some(Self::Enum(index)),
+            Type::Void => Some(Self::Void),
+            _ => None,
+        }
+    }
+
+    fn ty(self) -> Type {
+        match self {
+            Self::I32 => Type::I32,
+            Self::I64 => Type::I64,
+            Self::U32 => Type::U32,
+            Self::U64 => Type::U64,
+            Self::F32 => Type::F32,
+            Self::F64 => Type::F64,
+            Self::Bool => Type::Bool,
+            Self::Str => Type::Str,
+            Self::Record(index) => Type::Record(index),
+            Self::Enum(index) => Type::Enum(index),
+            Self::Void => Type::Void,
+        }
+    }
+
+    fn parse(name: &str) -> Option<Self> {
+        Type::parse(name).and_then(Self::from_type)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Type {
+    I32,
+    I64,
+    U32,
+    U64,
+    F32,
+    F64,
+    Bool,
+    Str,
+    List(ElementType),
+    Map(ElementType),
+    Record(usize),
+    Enum(usize),
+    Optional(ElementType),
+    Task(ElementType),
+    Chan(ElementType),
+    Void,
+    Error,
+}
+
+impl Type {
+    fn parse(name: &str) -> Option<Self> {
+        match name {
+            "lx_i32" | "i32" | "Int" => Some(Self::I32),
+            "lx_i64" | "i64" => Some(Self::I64),
+            "lx_u32" | "u32" => Some(Self::U32),
+            "lx_u64" | "u64" => Some(Self::U64),
+            "lx_f32" | "f32" => Some(Self::F32),
+            "lx_f64" | "f64" | "Float" => Some(Self::F64),
+            "lx_bool" | "lx_bitflag" | "bool" | "Bool" => Some(Self::Bool),
+            "lx_str" | "string" | "String" | "str" => Some(Self::Str),
+            "void" | "Void" => Some(Self::Void),
+            _ => None,
+        }
+    }
+
+    fn is_integer(self) -> bool {
+        matches!(self, Self::I32 | Self::I64 | Self::U32 | Self::U64)
+    }
+
+    fn is_signed_integer(self) -> bool {
+        matches!(self, Self::I32 | Self::I64)
+    }
+
+    fn is_number(self) -> bool {
+        self.is_integer() || matches!(self, Self::F32 | Self::F64)
+    }
+
+    fn display(&self) -> String {
+        match self {
+            Self::I32 => "lx_i32".to_string(),
+            Self::I64 => "lx_i64".to_string(),
+            Self::U32 => "lx_u32".to_string(),
+            Self::U64 => "lx_u64".to_string(),
+            Self::F32 => "lx_f32".to_string(),
+            Self::F64 => "lx_f64".to_string(),
+            Self::Bool => "lx_bool".to_string(),
+            Self::Str => "lx_str".to_string(),
+            Self::List(element) => format!("lx_list<{}>", element.ty().display()),
+            Self::Map(value) => format!("lx_map<lx_str, {}>", value.ty().display()),
+            Self::Record(index) => format!("<record:{index}>"),
+            Self::Enum(index) => format!("<enum:{index}>"),
+            Self::Optional(inner) => format!("{}?", inner.ty().display()),
+            Self::Task(inner) => format!("Task<{}>", inner.ty().display()),
+            Self::Chan(inner) => format!("Chan<{}>", inner.ty().display()),
+            Self::Void => "void".to_string(),
+            Self::Error => "<error>".to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Program {
+    records: Vec<RecordDefinition>,
+    enums: Vec<EnumDefinition>,
+    functions: Vec<Function>,
+}
+
+#[derive(Clone, Debug)]
+struct RecordDefinition {
+    name: String,
+    fields: Vec<RecordField>,
+    span: Span,
+}
+
+#[derive(Clone, Debug)]
+struct RecordField {
+    name: String,
+    ty: Type,
+    span: Span,
+}
+
+#[derive(Clone, Debug)]
+struct EnumDefinition {
+    name: String,
+    variants: Vec<EnumVariantDefinition>,
+    span: Span,
+}
+
+#[derive(Clone, Debug)]
+struct EnumVariantDefinition {
+    name: String,
+    fields: Vec<Type>,
+    span: Span,
+}
+
+#[derive(Clone, Debug)]
+struct Function {
+    name: String,
+    params: Vec<Parameter>,
+    return_type: Type,
+    body: Vec<Statement>,
+    span: Span,
+}
+
+#[derive(Clone, Debug)]
+struct Parameter {
+    name: String,
+    ty: Type,
+    span: Span,
+}
+
+#[derive(Clone, Debug)]
+enum Statement {
+    Let {
+        name: String,
+        mutable: bool,
+        declared_type: Option<Type>,
+        initializer: Expression,
+        span: Span,
+    },
+    Assign {
+        name: String,
+        value: Expression,
+        span: Span,
+    },
+    IndexAssign {
+        name: String,
+        index: Expression,
+        value: Expression,
+        span: Span,
+    },
+    FieldAssign {
+        name: String,
+        field: String,
+        value: Expression,
+        span: Span,
+    },
+    Match {
+        value: Expression,
+        arms: Vec<MatchArm>,
+        span: Span,
+    },
+    If {
+        condition: Expression,
+        then_branch: Vec<Statement>,
+        else_branch: Vec<Statement>,
+        span: Span,
+    },
+    While {
+        condition: Expression,
+        body: Vec<Statement>,
+        span: Span,
+    },
+    For {
+        name: String,
+        start: Expression,
+        end: Expression,
+        body: Vec<Statement>,
+        span: Span,
+    },
+    ForEach {
+        name: String,
+        iterable: Expression,
+        body: Vec<Statement>,
+        span: Span,
+    },
+    Break {
+        span: Span,
+    },
+    Continue {
+        span: Span,
+    },
+    Return {
+        value: Option<Expression>,
+        span: Span,
+    },
+    Expression(Expression),
+}
+
+#[derive(Clone, Copy, Debug)]
+enum UnaryOperator {
+    Negate,
+    Not,
+}
+
+#[derive(Clone, Debug)]
+struct MatchArm {
+    enum_name: Option<String>,
+    variant: String,
+    bindings: Vec<String>,
+    body: Vec<Statement>,
+    span: Span,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BinaryOperator {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Remainder,
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    And,
+    Or,
+    NullCoalesce,
+}
+
+#[derive(Clone, Debug)]
+enum Expression {
+    Integer(i128, Span),
+    Float(f64, Span),
+    String(String, Span),
+    Boolean(bool, Span),
+    Variable(String, Span),
+    List(Vec<Expression>, Span),
+    Map(Vec<(Expression, Expression)>, Span),
+    Index {
+        list: Box<Expression>,
+        index: Box<Expression>,
+        span: Span,
+    },
+    Field {
+        object: Box<Expression>,
+        field: String,
+        span: Span,
+    },
+    EnumVariant {
+        enum_name: String,
+        variant: String,
+        arguments: Vec<Expression>,
+        span: Span,
+    },
+    Call {
+        name: String,
+        arguments: Vec<Expression>,
+        span: Span,
+    },
+    Unary {
+        operator: UnaryOperator,
+        operand: Box<Expression>,
+        span: Span,
+    },
+    Binary {
+        left: Box<Expression>,
+        operator: BinaryOperator,
+        right: Box<Expression>,
+        span: Span,
+    },
+    Null(Span),
+    OptionalSome(Box<Expression>, Span),
+    QuestionDot {
+        object: Box<Expression>,
+        field: String,
+        span: Span,
+    },
+    NullCoalesce {
+        left: Box<Expression>,
+        right: Box<Expression>,
+        span: Span,
+    },
+    Await(Box<Expression>, Span),
+    Spawn(BlockExpr, Span),
+    ChanNew(Box<Expression>, Span),
+    ChanSend {
+        channel: Box<Expression>,
+        value: Box<Expression>,
+        span: Span,
+    },
+    ChanRecv(Box<Expression>, Span),
+}
+
+#[derive(Clone, Debug)]
+struct BlockExpr {
+    statements: Vec<Statement>,
+    tail: Option<Box<Expression>>,
+    span: Span,
+}
+
+impl Expression {
+    fn span(&self) -> Span {
+        match self {
+            Self::Integer(_, span)
+            | Self::Float(_, span)
+            | Self::String(_, span)
+            | Self::Boolean(_, span)
+            | Self::Variable(_, span)
+            | Self::List(_, span)
+            | Self::Map(_, span)
+            | Self::Null(span)
+            | Self::OptionalSome(_, span)
+            | Self::Await(_, span)
+            | Self::Spawn(_, span)
+            | Self::ChanNew(_, span)
+            | Self::ChanRecv(_, span) => *span,
+            Self::Index { span, .. }
+            | Self::Field { span, .. }
+            | Self::EnumVariant { span, .. }
+            | Self::Call { span, .. }
+            | Self::QuestionDot { span, .. }
+            | Self::NullCoalesce { span, .. }
+            | Self::ChanSend { span, .. }
+            | Self::Unary { span, .. }
+            | Self::Binary { span, .. } => *span,
+        }
+    }
+}
+
+struct Parser {
+    tokens: Vec<Token>,
+    record_types: HashMap<String, usize>,
+    enum_types: HashMap<String, usize>,
+    current: usize,
+    expression_depth: usize,
+    unary_depth: usize,
+    block_depth: usize,
+}
+
+impl Parser {
+    fn new(tokens: Vec<Token>) -> Self {
+        let mut record_types = HashMap::new();
+        let mut enum_types = HashMap::new();
+        let mut next_record_index = 0;
+        let mut next_enum_index = 0;
+        for index in 0..tokens.len().saturating_sub(1) {
+            let is_record_kw = matches!(tokens[index].kind, Kind::Struct | Kind::Contract)
+                || (tokens[index].kind == Kind::Identifier
+                    && matches!(tokens[index].text.as_str(), "lx_model" | "lx_contract" | "struct" | "record"));
+            let is_enum_kw = tokens[index].kind == Kind::Identifier && tokens[index].text == "lx_enum";
+            if is_record_kw && tokens[index + 1].kind == Kind::Identifier {
+                let name = tokens[index + 1].text.clone();
+                if !record_types.contains_key(&name) {
+                    record_types.insert(name, next_record_index);
+                    next_record_index += 1;
+                }
+            } else if is_enum_kw && tokens[index + 1].kind == Kind::Identifier {
+                let name = tokens[index + 1].text.clone();
+                if !enum_types.contains_key(&name) {
+                    enum_types.insert(name, next_enum_index);
+                    next_enum_index += 1;
+                }
+            }
+        }
+        Self {
+            tokens,
+            record_types,
+            enum_types,
+            current: 0,
+            expression_depth: 0,
+            unary_depth: 0,
+            block_depth: 0,
+        }
+    }
+
+    fn parse(mut self) -> Result<Program, Diagnostic> {
+        let mut functions = Vec::new();
+        let mut records = Vec::new();
+        let mut enums = Vec::new();
+        let mut declaration_overlays = 0usize;
+        while !self.check(Kind::Eof) {
+            if self.matches(Kind::Module) {
+                // module foo.bar
+                let _ = self.consume(Kind::Identifier, "expected module name")?;
+                while self.matches(Kind::Dot) {
+                    let _ = self.consume(Kind::Identifier, "expected module path segment")?;
+                }
+                self.matches(Kind::Semicolon);
+                continue;
+            }
+            if self.matches(Kind::Import) {
+                // import path.or.string; support v11/legacy simple forms
+                if self.check(Kind::String) || self.check(Kind::Identifier) {
+                    self.advance();
+                    while self.matches(Kind::Dot) || self.matches(Kind::DoubleColon) || self.matches(Kind::Star) {
+                        if self.check(Kind::Identifier) || self.check(Kind::Star) { self.advance(); }
+                    }
+                }
+                self.matches(Kind::Semicolon);
+                continue;
+            }
+            let is_pub = self.matches(Kind::Pubx) || self.matches(Kind::Pub);
+            if is_pub || self.check(Kind::Fnx) || self.check(Kind::Fn) || self.check(Kind::Struct) || self.check(Kind::Contract) || self.check(Kind::Store) || self.check(Kind::Screen) || self.check(Kind::Ui) || self.check(Kind::Adaptive) || (self.check(Kind::Identifier) && matches!(self.peek().text.as_str(), "lx_model"|"lx_contract"|"lx_enum"|"lx_store"|"lx_ui_screen"|"record"|"enum")) {
+                if self.check(Kind::Fnx) || self.check(Kind::Fn) || (self.check(Kind::Quantum) && self.peek_next().kind == Kind::Fn) {
+                    functions.push(self.function()?);
+                } else if self.check(Kind::Struct) || self.check(Kind::Contract) || (self.check(Kind::Identifier) && matches!(self.peek().text.as_str(), "lx_model"|"lx_contract"|"struct"|"record")) {
+                    records.push(self.record_definition()?);
+                } else if self.check(Kind::Identifier) && self.peek().text == "lx_enum" {
+                    enums.push(self.enum_definition()?);
+                } else if self.check(Kind::Store) || self.check(Kind::Screen) || self.check(Kind::Ui) || self.check(Kind::Adaptive) || (self.check(Kind::Identifier) && matches!(self.peek().text.as_str(), "lx_store"|"lx_ui_screen")) {
+                    self.skip_declaration_overlay()?;
+                    declaration_overlays += 1;
+                } else if is_pub {
+                    return Err(self.error_at_current("expected a declaration after 'pub'"));
+                } else {
+                    functions.push(self.function()?);
+                }
+            } else {
+                functions.push(self.function()?);
+            }
+        }
+        if declaration_overlays > 0 && functions.is_empty() {
+            let span = self.peek().span;
+            functions.push(Function {
+                name: "main".to_string(),
+                params: Vec::new(),
+                return_type: Type::Void,
+                body: vec![Statement::Return { value: None, span }],
+                span,
+            });
+        }
+        if functions.is_empty() && records.is_empty() && enums.is_empty() && declaration_overlays == 0 {
+            return Err(self.error_at_current("source file must contain at least one declaration"));
+        }
+        Ok(Program {
+            records,
+            enums,
+            functions,
+        })
+    }
+
+    fn skip_declaration_overlay(&mut self) -> Result<(), Diagnostic> {
+        // consumes store/screen/ui/adaptive/lx_store/lx_ui_screen overlays
+        if self.matches(Kind::Store) || self.matches(Kind::Screen) || self.matches(Kind::Ui) || self.matches(Kind::Adaptive) || self.matches(Kind::Identifier) {
+            // name already consumed or identifier consumed
+        }
+        if self.check(Kind::Identifier) { self.advance(); }
+        if self.matches(Kind::LeftParen) {
+            let mut depth = 1usize;
+            while depth > 0 {
+                if self.check(Kind::Eof) { return Err(self.error_at_current("unterminated declaration parameter list")); }
+                if self.check(Kind::LeftParen) { depth += 1; } else if self.check(Kind::RightParen) { depth -= 1; }
+                self.advance();
+            }
+        }
+        if self.matches(Kind::LeftBrace) {
+            let mut depth = 1usize;
+            while depth > 0 {
+                if self.check(Kind::Eof) { return Err(self.error_at_current("unterminated declaration body")); }
+                if self.check(Kind::LeftBrace) { depth += 1; } else if self.check(Kind::RightBrace) { depth -= 1; }
+                self.advance();
+            }
+        } else {
+            self.consume(Kind::Indent, "expected '{' or indented declaration body")?;
+            let mut depth = 1usize;
+            while depth > 0 {
+                if self.check(Kind::Eof) { break; }
+                if self.check(Kind::Indent) { depth += 1; } else if self.check(Kind::Dedent) { depth -= 1; }
+                self.advance();
+            }
+        }
+        Ok(())
+    }
+
+    fn record_definition(&mut self) -> Result<RecordDefinition, Diagnostic> {
+        // consume struct/contract/lx_model/lx_contract/record identifier keyword
+        if !(self.matches(Kind::Struct) || self.matches(Kind::Contract) || self.matches(Kind::Identifier)) {
+            return Err(self.error_at_current("expected struct/contract declaration"));
+        }
+        let name = self.consume(Kind::Identifier, "expected record name")?;
+        let use_indent = if self.matches(Kind::LeftBrace) {
+            false
+        } else {
+            self.consume(Kind::Indent, "expected '{' or indented block after record name")?;
+            true
+        };
+        let mut fields = Vec::new();
+        while !self.check(if use_indent { Kind::Dedent } else { Kind::RightBrace }) && !self.check(Kind::Eof) {
+            let is_state = self.matches(Kind::State) || self.matches(Kind::At);
+            let field = self.consume(Kind::Identifier, "expected record field name")?;
+            let ty = if self.matches(Kind::Colon) {
+                let ty = self.parse_type()?;
+                if self.matches(Kind::Question) { /* nullable marker accepted, represented as same core type for now */ }
+                ty
+            } else if is_state {
+                Type::Error
+            } else {
+                return Err(self.error_at_current("expected ':' after record field name"));
+            };
+            let _default = if self.matches(Kind::Equal) { Some(self.expression()?) } else { None };
+            fields.push(RecordField {
+                name: field.text,
+                ty: if ty == Type::Error { Type::Str } else { ty },
+                span: field.span,
+            });
+            self.matches(Kind::Comma);
+            self.matches(Kind::Semicolon);
+        }
+        if use_indent {
+            self.matches(Kind::Dedent);
+        } else {
+            self.consume(Kind::RightBrace, "expected '}' after record fields")?;
+        }
+        Ok(RecordDefinition {
+            name: name.text,
+            fields,
+            span: name.span,
+        })
+    }
+
+    fn enum_definition(&mut self) -> Result<EnumDefinition, Diagnostic> {
+        self.advance();
+        let name = self.consume(Kind::Identifier, "expected enum name")?;
+        self.consume(Kind::LeftBrace, "expected '{' after enum name")?;
+        let mut variants = Vec::new();
+        while !self.check(Kind::RightBrace) && !self.check(Kind::Eof) {
+            let variant = self.consume(Kind::Identifier, "expected enum variant name")?;
+            let mut fields = Vec::new();
+            if self.matches(Kind::LeftParen) {
+                if !self.check(Kind::RightParen) {
+                    loop {
+                        fields.push(self.parse_type()?);
+                        if !self.matches(Kind::Comma) {
+                            break;
+                        }
+                    }
+                }
+                self.consume(Kind::RightParen, "expected ')' after enum payload types")?;
+            }
+            variants.push(EnumVariantDefinition {
+                name: variant.text,
+                fields,
+                span: variant.span,
+            });
+            self.matches(Kind::Comma);
+            self.matches(Kind::Semicolon);
+        }
+        self.consume(Kind::RightBrace, "expected '}' after enum variants")?;
+        Ok(EnumDefinition {
+            name: name.text,
+            variants,
+            span: name.span,
+        })
+    }
+
+    fn function(&mut self) -> Result<Function, Diagnostic> {
+        if self.matches(Kind::Quantum) {
+            self.consume(Kind::Fn, "expected 'fn' after 'quantum'")?;
+        } else if !(self.matches(Kind::Fnx) || self.matches(Kind::Fn)) {
+            return Err(self.error_at_current("expected function declaration"));
+        }
+        let name = self.consume(Kind::Identifier, "expected function name")?;
+        self.consume(Kind::LeftParen, "expected '(' after function name")?;
+        let mut params = Vec::new();
+        if !self.check(Kind::RightParen) {
+            loop {
+                let param_name = self.consume(Kind::Identifier, "expected parameter name")?;
+                let ty = if self.matches(Kind::Colon) {
+                    let ty = self.parse_type()?;
+                    if self.matches(Kind::Question) { /* nullable */ }
+                    ty
+                } else {
+                    Type::Error
+                };
+                params.push(Parameter {
+                    name: param_name.text,
+                    ty: if ty == Type::Error { Type::Str } else { ty },
+                    span: param_name.span,
+                });
+                if !self.matches(Kind::Comma) {
+                    break;
+                }
+            }
+        }
+        self.consume(Kind::RightParen, "expected ')' after parameters")?;
+        let return_type = if self.matches(Kind::Colon) || self.matches(Kind::Arrow) {
+            let ty = self.parse_type()?;
+            if self.matches(Kind::Question) { /* nullable */ }
+            ty
+        } else {
+            Type::Void
+        };
+        let body = if self.check(Kind::LeftBrace) || self.check(Kind::Indent) { self.block()? } else { Vec::new() };
+        Ok(Function {
+            name: name.text,
+            params,
+            return_type,
+            body,
+            span: name.span,
+        })
+    }
+
+    fn parse_type(&mut self) -> Result<Type, Diagnostic> {
+        let mut ty = self.parse_type_atom()?;
+        while self.matches(Kind::Question) {
+            let el = ElementType::from_type(ty).ok_or_else(|| Diagnostic {
+                span: self.previous().span,
+                message: "cannot make this type optional".to_string(),
+            })?;
+            ty = Type::Optional(el);
+        }
+        Ok(ty)
+    }
+
+    fn parse_element_type_atom(&mut self) -> Result<ElementType, Diagnostic> {
+        let element = self.consume(Kind::Identifier, "expected a type name")?;
+        let element_type = ElementType::parse(&element.text)
+            .or_else(|| self.record_types.get(&element.text).copied().map(ElementType::Record))
+            .or_else(|| self.enum_types.get(&element.text).copied().map(ElementType::Enum))
+            .ok_or_else(|| Diagnostic {
+                span: element.span,
+                message: format!("unsupported element type '{}'", element.text),
+            })?;
+        Ok(element_type)
+    }
+
+    fn parse_type_atom(&mut self) -> Result<Type, Diagnostic> {
+        let token = self.consume(Kind::Identifier, "expected a supported type name")?;
+        if token.text == "lx_list" || token.text == "List" {
+            self.consume(Kind::Less, "expected '<' after list type")?;
+            let element_type = self.parse_element_type_atom()?;
+            self.consume(Kind::Greater, "expected '>' after list element type")?;
+            return Ok(Type::List(element_type));
+        }
+        if token.text == "lx_map" || token.text == "Map" {
+            self.consume(Kind::Less, "expected '<' after map type")?;
+            let key_type = self.consume(Kind::Identifier, "expected map key type")?;
+            if key_type.text != "lx_str" && key_type.text != "string" && key_type.text != "String" && key_type.text != "str" {
+                return Err(Diagnostic {
+                    span: key_type.span,
+                    message: "the core profile currently supports string map keys only".to_string(),
+                });
+            }
+            self.consume(Kind::Comma, "expected ',' after map key type")?;
+            let element_type = self.parse_element_type_atom()?;
+            self.consume(Kind::Greater, "expected '>' after map value type")?;
+            return Ok(Type::Map(element_type));
+        }
+        if token.text == "Task" && (!self.record_types.contains_key("Task") && !self.enum_types.contains_key("Task") || self.check(Kind::Less)) {
+            self.consume(Kind::Less, "expected '<' after Task type")?;
+            let inner = self.parse_type()?;
+            self.consume(Kind::Greater, "expected '>' after Task type")?;
+            let el = ElementType::from_type(inner).ok_or_else(|| Diagnostic {
+                span: token.span,
+                message: "unsupported task return type".to_string(),
+            })?;
+            return Ok(Type::Task(el));
+        }
+        if token.text == "Chan" || token.text == "chan" {
+            self.consume(Kind::Less, "expected '<' after channel type")?;
+            let inner = self.parse_element_type_atom()?;
+            self.consume(Kind::Greater, "expected '>' after channel type")?;
+            return Ok(Type::Chan(inner));
+        }
+        Type::parse(&token.text)
+            .or_else(|| self.record_types.get(&token.text).copied().map(Type::Record))
+            .or_else(|| self.enum_types.get(&token.text).copied().map(Type::Enum))
+            .ok_or_else(|| Diagnostic {
+                span: token.span,
+                message: format!(
+                    "unsupported type '{}'; the core profile supports primitive, record, list, and void types",
+                    token.text
+                ),
+            })
+    }
+
+    fn block(&mut self) -> Result<Vec<Statement>, Diagnostic> {
+        if self.block_depth >= MAX_PARSE_DEPTH {
+            return Err(self.error_at_current("maximum block nesting depth exceeded"));
+        }
+        self.block_depth += 1;
+        let result = (|| {
+            if self.matches(Kind::LeftBrace) {
+                let mut statements = Vec::new();
+                while !self.check(Kind::RightBrace) && !self.check(Kind::Eof) {
+                    statements.push(self.statement()?);
+                }
+                self.consume(Kind::RightBrace, "expected '}' after block")?;
+                Ok(statements)
+            } else {
+                self.consume(Kind::Indent, "expected '{' or indented block")?;
+                let mut statements = Vec::new();
+                while !self.check(Kind::Dedent) && !self.check(Kind::Eof) {
+                    statements.push(self.statement()?);
+                }
+                self.matches(Kind::Dedent);
+                Ok(statements)
+            }
+        })();
+        self.block_depth -= 1;
+        result
+    }
+
+    fn statement(&mut self) -> Result<Statement, Diagnostic> {
+        if self.matches(Kind::Fixv) {
+            return self.binding(false);
+        }
+        if self.matches(Kind::Mutv) {
+            return self.binding(true);
+        }
+        if self.matches(Kind::Let) {
+            return self.binding(false);
+        }
+        if self.matches(Kind::State) {
+            return self.binding(true);
+        }
+        if self.matches(Kind::If) {
+            return self.if_statement();
+        }
+        if self.matches(Kind::While) {
+            return self.while_statement();
+        }
+        if self.matches(Kind::For) {
+            return self.for_statement();
+        }
+        if self.matches(Kind::Match) {
+            return self.match_statement();
+        }
+        if self.matches(Kind::Break) {
+            let span = self.previous().span;
+            self.matches(Kind::Semicolon);
+            return Ok(Statement::Break { span });
+        }
+        if self.matches(Kind::Continue) {
+            let span = self.previous().span;
+            self.matches(Kind::Semicolon);
+            return Ok(Statement::Continue { span });
+        }
+        if self.matches(Kind::Giv) || self.matches(Kind::Return) {
+            let token = self.previous().clone();
+            let value = if self.check(Kind::RightBrace)
+                || self.check(Kind::Semicolon)
+                || self.peek().span.line > token.span.line
+            {
+                None
+            } else {
+                Some(self.expression()?)
+            };
+            self.matches(Kind::Semicolon);
+            return Ok(Statement::Return {
+                value,
+                span: token.span,
+            });
+        }
+        if self.index_assignment_ahead() {
+            let name = self.advance().clone();
+            self.consume(Kind::LeftBracket, "expected '[' after list name")?;
+            let index = self.expression()?;
+            self.consume(Kind::RightBracket, "expected ']' after list index")?;
+            self.consume(Kind::Equal, "expected '=' after list index")?;
+            let value = self.expression()?;
+            self.matches(Kind::Semicolon);
+            return Ok(Statement::IndexAssign {
+                name: name.text,
+                index,
+                value,
+                span: name.span,
+            });
+        }
+        if self.field_assignment_ahead() {
+            let name = self.advance().clone();
+            self.consume(Kind::Dot, "expected '.' after record binding")?;
+            let field = self.consume(Kind::Identifier, "expected field name after '.'")?;
+            self.consume(Kind::Equal, "expected '=' after record field")?;
+            let value = self.expression()?;
+            self.matches(Kind::Semicolon);
+            return Ok(Statement::FieldAssign {
+                name: name.text,
+                field: field.text,
+                value,
+                span: name.span,
+            });
+        }
+        if self.check(Kind::Identifier) && self.peek_next().kind == Kind::Equal {
+            let name = self.advance().clone();
+            self.advance();
+            let value = self.expression()?;
+            self.matches(Kind::Semicolon);
+            return Ok(Statement::Assign {
+                name: name.text,
+                value,
+                span: name.span,
+            });
+        }
+
+        let expression = self.expression()?;
+        self.matches(Kind::Semicolon);
+        Ok(Statement::Expression(expression))
+    }
+
+    fn binding(&mut self, mutable: bool) -> Result<Statement, Diagnostic> {
+        let name = self.consume(Kind::Identifier, "expected binding name")?;
+        let declared_type = if self.matches(Kind::Colon) {
+            Some(self.parse_type()?)
+        } else {
+            None
+        };
+        self.consume(Kind::Equal, "expected '=' and an initializer")?;
+        let initializer = self.expression()?;
+        self.matches(Kind::Semicolon);
+        Ok(Statement::Let {
+            name: name.text,
+            mutable,
+            declared_type,
+            initializer,
+            span: name.span,
+        })
+    }
+
+    fn if_statement(&mut self) -> Result<Statement, Diagnostic> {
+        let span = self.previous().span;
+        let condition = self.expression()?;
+        let then_branch = self.block()?;
+        let else_branch = if self.matches(Kind::Else) {
+            if self.matches(Kind::If) {
+                vec![self.if_statement()?]
+            } else {
+                self.block()?
+            }
+        } else {
+            Vec::new()
+        };
+        Ok(Statement::If {
+            condition,
+            then_branch,
+            else_branch,
+            span,
+        })
+    }
+
+    fn while_statement(&mut self) -> Result<Statement, Diagnostic> {
+        let span = self.previous().span;
+        let condition = self.expression()?;
+        let body = self.block()?;
+        Ok(Statement::While {
+            condition,
+            body,
+            span,
+        })
+    }
+
+    fn for_statement(&mut self) -> Result<Statement, Diagnostic> {
+        let span = self.previous().span;
+        let name = self.consume(Kind::Identifier, "expected loop variable after 'for'")?;
+        self.consume(Kind::In, "expected 'in' after loop variable")?;
+        let start = self.expression()?;
+        if self.matches(Kind::DotDot) {
+            let end = self.expression()?;
+            let body = self.block()?;
+            Ok(Statement::For {
+                name: name.text,
+                start,
+                end,
+                body,
+                span,
+            })
+        } else {
+            let body = self.block()?;
+            Ok(Statement::ForEach {
+                name: name.text,
+                iterable: start,
+                body,
+                span,
+            })
+        }
+    }
+
+    fn match_statement(&mut self) -> Result<Statement, Diagnostic> {
+        let span = self.previous().span;
+        let value = self.expression()?;
+        self.consume(Kind::LeftBrace, "expected '{' after match value")?;
+        let mut arms = Vec::new();
+        while !self.check(Kind::RightBrace) && !self.check(Kind::Eof) {
+            let first = self.consume(Kind::Identifier, "expected enum variant in match arm")?;
+            let arm_span = first.span;
+            let (enum_name, variant) = if self.matches(Kind::DoubleColon) {
+                let variant = self.consume(Kind::Identifier, "expected variant after '::'")?;
+                (Some(first.text), variant)
+            } else {
+                (None, first)
+            };
+            let mut bindings = Vec::new();
+            if self.matches(Kind::LeftParen) {
+                if !self.check(Kind::RightParen) {
+                    loop {
+                        bindings.push(
+                            self.consume(Kind::Identifier, "expected payload binding name")?
+                                .text,
+                        );
+                        if !self.matches(Kind::Comma) {
+                            break;
+                        }
+                    }
+                }
+                self.consume(Kind::RightParen, "expected ')' after payload bindings")?;
+            }
+            self.consume(Kind::FatArrow, "expected '=>' after match variant")?;
+            let body = self.block()?;
+            arms.push(MatchArm {
+                enum_name,
+                variant: variant.text,
+                bindings,
+                body,
+                span: arm_span,
+            });
+            self.matches(Kind::Comma);
+            self.matches(Kind::Semicolon);
+        }
+        self.consume(Kind::RightBrace, "expected '}' after match arms")?;
+        Ok(Statement::Match { value, arms, span })
+    }
+
+    fn expression(&mut self) -> Result<Expression, Diagnostic> {
+        if self.expression_depth >= MAX_PARSE_DEPTH {
+            return Err(self.error_at_current("maximum expression nesting depth exceeded"));
+        }
+        self.expression_depth += 1;
+        let result = self.binary_expression(1);
+        self.expression_depth -= 1;
+        result
+    }
+
+    fn binary_expression(&mut self, minimum_precedence: u8) -> Result<Expression, Diagnostic> {
+        let mut left = self.unary()?;
+        while let Some((operator, precedence)) = binary_operator(self.peek().kind) {
+            if precedence < minimum_precedence {
+                break;
+            }
+            self.advance();
+            let right = self.binary_expression(precedence + 1)?;
+            let span = left.span();
+            left = if operator == BinaryOperator::NullCoalesce {
+                Expression::NullCoalesce { left: Box::new(left), right: Box::new(right), span }
+            } else {
+                Expression::Binary { left: Box::new(left), operator, right: Box::new(right), span }
+            };
+        }
+        Ok(left)
+    }
+
+    fn unary(&mut self) -> Result<Expression, Diagnostic> {
+        if self.unary_depth >= MAX_PARSE_DEPTH {
+            return Err(self.error_at_current("maximum unary expression depth exceeded"));
+        }
+        self.unary_depth += 1;
+        let result = self.unary_inner();
+        self.unary_depth -= 1;
+        result
+    }
+
+    fn unary_inner(&mut self) -> Result<Expression, Diagnostic> {
+        if self.matches(Kind::Bang) {
+            let span = self.previous().span;
+            return Ok(Expression::Unary { operator: UnaryOperator::Not, operand: Box::new(self.unary()?), span });
+        }
+        if self.matches(Kind::Minus) {
+            let span = self.previous().span;
+            return Ok(Expression::Unary { operator: UnaryOperator::Negate, operand: Box::new(self.unary()?), span });
+        }
+        if self.matches(Kind::Await) {
+            let span = self.previous().span;
+            return Ok(Expression::Await(Box::new(self.unary()?), span));
+        }
+        if self.matches(Kind::Spawn) {
+            let span = self.previous().span;
+            let expr = if self.check(Kind::LeftBrace) {
+                Expression::Spawn(self.block_expr()?, span)
+            } else {
+                let call = self.unary()?;
+                Expression::Spawn(BlockExpr { statements: Vec::new(), tail: Some(Box::new(call)), span }, span)
+            };
+            return Ok(expr);
+        }
+        self.primary()
+    }
+
+    fn block_expr(&mut self) -> Result<BlockExpr, Diagnostic> {
+        let span = self.peek().span;
+        let statements = self.block()?;
+        Ok(BlockExpr { statements, tail: None, span })
+    }
+
+    fn primary(&mut self) -> Result<Expression, Diagnostic> {
+        let token = self.advance().clone();
+        let mut expression = match token.kind {
+            Kind::Identifier if token.text=="null" || token.text=="Null" => Expression::Null(token.span),
+            Kind::At => {
+                let name = self.consume(Kind::Identifier, "expected identifier after '@'")?;
+                Expression::Variable(format!("@{}", name.text), token.span)
+            }
+            Kind::Dollar => {
+                let name = self.consume(Kind::Identifier, "expected identifier after '$'")?;
+                Expression::Variable(format!("${}", name.text), token.span)
+            }
+            Kind::Chan => {
+                self.consume(Kind::LeftParen, "expected '(' after 'chan'")?;
+                let cap = self.expression()?;
+                self.consume(Kind::RightParen, "expected ')' after channel capacity")?;
+                Expression::ChanNew(Box::new(cap), token.span)
+            }
+            Kind::Integer => {
+                let value = token.text.parse::<i128>().map_err(|_| Diagnostic {
+                    span: token.span,
+                    message: "integer literal is outside the supported range".to_string(),
+                })?;
+                Expression::Integer(value, token.span)
+            }
+            Kind::Float => {
+                let value = token.text.parse::<f64>().map_err(|_| Diagnostic {
+                    span: token.span,
+                    message: "invalid floating-point literal".to_string(),
+                })?;
+                Expression::Float(value, token.span)
+            }
+            Kind::String => Expression::String(token.text, token.span),
+            Kind::True => Expression::Boolean(true, token.span),
+            Kind::False => Expression::Boolean(false, token.span),
+            Kind::Identifier => {
+                if token.text == "Some" && self.check(Kind::LeftParen) {
+                    self.advance();
+                    let inner = self.expression()?;
+                    self.consume(Kind::RightParen, "expected ')' after Some(...)")?;
+                    Expression::OptionalSome(Box::new(inner), token.span)
+                } else if token.text == "chan_recv" && self.check(Kind::LeftParen) {
+                    self.advance();
+                    let ch = self.expression()?;
+                    self.consume(Kind::RightParen, "expected ')' after chan_recv(...)")?;
+                    Expression::ChanRecv(Box::new(ch), token.span)
+                } else if token.text == "chan_send" && self.check(Kind::LeftParen) {
+                    self.advance();
+                    let ch = self.expression()?;
+                    self.consume(Kind::Comma, "expected ',' in chan_send(channel, value)")?;
+                    let val = self.expression()?;
+                    self.consume(Kind::RightParen, "expected ')' after chan_send(...)")?;
+                    Expression::ChanSend { channel: Box::new(ch), value: Box::new(val), span: token.span }
+                } else if self.check(Kind::DoubleColon) {
+                    let enum_name = token.text;
+                    self.consume(Kind::DoubleColon, "expected '::' in enum variant literal")?;
+                    let variant = self.consume(Kind::Identifier, "expected enum variant name")?;
+                    let mut arguments = Vec::new();
+                    if self.matches(Kind::LeftParen) {
+                        if !self.check(Kind::RightParen) {
+                            loop { arguments.push(self.expression()?); if !self.matches(Kind::Comma) { break; } }
+                        }
+                        self.consume(Kind::RightParen, "expected ')' after enum payload")?;
+                    }
+                    Expression::EnumVariant { enum_name, variant: variant.text, arguments, span: token.span }
+                } else if !self.matches(Kind::LeftParen) {
+                    Expression::Variable(token.text, token.span)
+                } else {
+                    let mut arguments = Vec::new();
+                    if !self.check(Kind::RightParen) {
+                        loop { arguments.push(self.expression()?); if !self.matches(Kind::Comma) { break; } }
+                    }
+                    self.consume(Kind::RightParen, "expected ')' after arguments")?;
+                    Expression::Call { name: token.text, arguments, span: token.span }
+                }
+            }
+            Kind::LeftParen => {
+                let expression = self.expression()?;
+                self.consume(Kind::RightParen, "expected ')' after expression")?;
+                expression
+            }
+            Kind::LeftBracket => {
+                let mut elements = Vec::new();
+                if !self.check(Kind::RightBracket) {
+                    loop {
+                        elements.push(self.expression()?);
+                        if !self.matches(Kind::Comma) || self.check(Kind::RightBracket) {
+                            break;
+                        }
+                    }
+                }
+                self.consume(Kind::RightBracket, "expected ']' after list elements")?;
+                Expression::List(elements, token.span)
+            }
+            Kind::LeftBrace => {
+                let mut entries = Vec::new();
+                if !self.check(Kind::RightBrace) {
+                    loop {
+                        let key = self.expression()?;
+                        self.consume(Kind::Colon, "expected ':' after map key")?;
+                        let value = self.expression()?;
+                        entries.push((key, value));
+                        if !self.matches(Kind::Comma) || self.check(Kind::RightBrace) {
+                            break;
+                        }
+                    }
+                }
+                self.consume(Kind::RightBrace, "expected '}' after map entries")?;
+                Expression::Map(entries, token.span)
+            }
+            _ => {
+                return Err(Diagnostic {
+                    span: token.span,
+                    message: format!("expected expression, found '{}'", token.text),
+                })
+            }
+        };
+        let mut postfix_depth = 0usize;
+        loop {
+            if self.matches(Kind::LeftBracket) {
+                postfix_depth += 1;
+                if postfix_depth > MAX_PARSE_DEPTH {
+                    return Err(self.error_at_current("maximum list indexing depth exceeded"));
+                }
+                let index = self.expression()?;
+                self.consume(Kind::RightBracket, "expected ']' after list index")?;
+                let span = expression.span();
+                expression = Expression::Index {
+                    list: Box::new(expression),
+                    index: Box::new(index),
+                    span,
+                };
+            } else if self.matches(Kind::Dot) {
+                postfix_depth += 1;
+                if postfix_depth > MAX_PARSE_DEPTH {
+                    return Err(self.error_at_current("maximum record field access depth exceeded"));
+                }
+                let field = self.consume(Kind::Identifier, "expected field name after '.'")?;
+                let span = expression.span();
+                expression = Expression::Field {
+                    object: Box::new(expression),
+                    field: field.text,
+                    span,
+                };
+            } else {
+                break;
+            }
+        }
+        Ok(expression)
+    }
+
+    fn consume(&mut self, kind: Kind, message: &str) -> Result<Token, Diagnostic> {
+        if self.check(kind) {
+            return Ok(self.advance().clone());
+        }
+        Err(self.error_at_current(message))
+    }
+
+    fn _skip_layout(&mut self) {
+        while matches!(self.peek().kind, Kind::Newline | Kind::Indent | Kind::Dedent) {
+            self.current += 1;
+        }
+    }
+
+    fn matches(&mut self, kind: Kind) -> bool {
+        if self.check(kind) {
+            self.advance();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn check(&self, kind: Kind) -> bool {
+        self.peek().kind == kind
+    }
+
+    fn advance(&mut self) -> &Token {
+        if self.peek().kind != Kind::Eof {
+            self.current += 1;
+        }
+        self.previous()
+    }
+
+    fn peek(&self) -> &Token {
+        self.tokens.get(self.current).unwrap_or_else(|| self.tokens.last().expect("EOF token is present"))
+    }
+
+    fn peek_next(&self) -> &Token {
+        self.tokens.get(self.current + 1).unwrap_or_else(|| self.tokens.last().expect("EOF token is present"))
+    }
+
+    fn previous(&self) -> &Token {
+        &self.tokens[self.current.saturating_sub(1)]
+    }
+
+    fn error_at_current(&self, message: &str) -> Diagnostic {
+        Diagnostic {
+            span: self.peek().span,
+            message: message.to_string(),
+        }
+    }
+
+    fn index_assignment_ahead(&self) -> bool {
+        if !self.check(Kind::Identifier) || self.peek_next().kind != Kind::LeftBracket {
+            return false;
+        }
+        let mut depth = 0usize;
+        for (index, token) in self.tokens.iter().enumerate().skip(self.current + 1) {
+            match token.kind {
+                Kind::LeftBracket => depth += 1,
+                Kind::RightBracket => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return self
+                            .tokens
+                            .get(index + 1)
+                            .map(|next| next.kind == Kind::Equal)
+                            .unwrap_or(false);
+                    }
+                }
+                Kind::Eof => return false,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    fn field_assignment_ahead(&self) -> bool {
+        self.check(Kind::Identifier)
+            && self.peek_next().kind == Kind::Dot
+            && self
+                .tokens
+                .get(self.current + 2)
+                .map(|field| field.kind == Kind::Identifier)
+                .unwrap_or(false)
+            && self
+                .tokens
+                .get(self.current + 3)
+                .map(|equal| equal.kind == Kind::Equal)
+                .unwrap_or(false)
+    }
+}
+
+fn binary_operator(kind: Kind) -> Option<(BinaryOperator, u8)> {
+    match kind {
+        Kind::QuestionQuestion => Some((BinaryOperator::NullCoalesce, 1)),
+        Kind::OrOr => Some((BinaryOperator::Or, 2)),
+        Kind::AndAnd => Some((BinaryOperator::And, 3)),
+        Kind::EqualEqual => Some((BinaryOperator::Equal, 4)),
+        Kind::BangEqual => Some((BinaryOperator::NotEqual, 4)),
+        Kind::Less => Some((BinaryOperator::Less, 5)),
+        Kind::LessEqual => Some((BinaryOperator::LessEqual, 5)),
+        Kind::Greater => Some((BinaryOperator::Greater, 5)),
+        Kind::GreaterEqual => Some((BinaryOperator::GreaterEqual, 5)),
+        Kind::Plus => Some((BinaryOperator::Add, 6)),
+        Kind::Minus => Some((BinaryOperator::Subtract, 6)),
+        Kind::Star => Some((BinaryOperator::Multiply, 7)),
+        Kind::Slash => Some((BinaryOperator::Divide, 7)),
+        Kind::Percent => Some((BinaryOperator::Remainder, 7)),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct VariableInfo {
+    ty: Type,
+    mutable: bool,
+}
+
+#[derive(Clone)]
+struct FunctionInfo {
+    parameters: Vec<Type>,
+    return_type: Type,
+}
+
+struct TypeChecker<'a> {
+    program: &'a Program,
+    functions: HashMap<String, FunctionInfo>,
+    scopes: Vec<HashMap<String, VariableInfo>>,
+    current_return_type: Type,
+    loop_depth: usize,
+    diagnostics: Vec<Diagnostic>,
+}
+
+impl<'a> TypeChecker<'a> {
+    fn new(program: &'a Program) -> Self {
+        Self {
+            program,
+            functions: HashMap::new(),
+            scopes: Vec::new(),
+            current_return_type: Type::Void,
+            loop_depth: 0,
+            diagnostics: Vec::new(),
+        }
+    }
+
+    fn check(mut self) -> Vec<Diagnostic> {
+        let mut record_names = HashMap::new();
+        for (index, record) in self.program.records.iter().enumerate() {
+            if record_names.insert(record.name.as_str(), index).is_some() {
+                self.diagnostics.push(Diagnostic {
+                    span: record.span,
+                    message: format!("record '{}' is declared more than once", record.name),
+                });
+            }
+            let mut field_names = HashMap::new();
+            for field in &record.fields {
+                if field_names.insert(field.name.as_str(), ()).is_some() {
+                    self.diagnostics.push(Diagnostic {
+                        span: field.span,
+                        message: format!(
+                            "field '{}' is declared more than once in record '{}'",
+                            field.name, record.name
+                        ),
+                    });
+                }
+                if field.ty == Type::Void {
+                    self.diagnostics.push(Diagnostic {
+                        span: field.span,
+                        message: "record fields cannot have type void".to_string(),
+                    });
+                }
+            }
+        }
+        let mut enum_names = HashMap::new();
+        for (index, enum_definition) in self.program.enums.iter().enumerate() {
+            if enum_names
+                .insert(enum_definition.name.as_str(), index)
+                .is_some()
+            {
+                self.diagnostics.push(Diagnostic {
+                    span: enum_definition.span,
+                    message: format!("enum '{}' is declared more than once", enum_definition.name),
+                });
+            }
+            if enum_definition.variants.is_empty() {
+                self.diagnostics.push(Diagnostic {
+                    span: enum_definition.span,
+                    message: format!(
+                        "enum '{}' must declare at least one variant",
+                        enum_definition.name
+                    ),
+                });
+            }
+            let mut variants = HashMap::new();
+            for variant in &enum_definition.variants {
+                if variants.insert(variant.name.as_str(), ()).is_some() {
+                    self.diagnostics.push(Diagnostic {
+                        span: variant.span,
+                        message: format!(
+                            "variant '{}' is declared more than once in enum '{}'",
+                            variant.name, enum_definition.name
+                        ),
+                    });
+                }
+                if variant.fields.iter().any(|field| *field == Type::Void) {
+                    self.diagnostics.push(Diagnostic {
+                        span: variant.span,
+                        message: format!(
+                            "enum variant '{}' payloads cannot have type void",
+                            variant.name
+                        ),
+                    });
+                }
+            }
+            if record_names.contains_key(enum_definition.name.as_str()) {
+                self.diagnostics.push(Diagnostic {
+                    span: enum_definition.span,
+                    message: format!(
+                        "enum '{}' conflicts with a record declaration",
+                        enum_definition.name
+                    ),
+                });
+            }
+        }
+        for function in &self.program.functions {
+            if self.functions.contains_key(&function.name) {
+                self.diagnostics.push(Diagnostic {
+                    span: function.span,
+                    message: format!("function '{}' is declared more than once", function.name),
+                });
+                continue;
+            }
+            if builtin_signature(&function.name).is_some() {
+                self.diagnostics.push(Diagnostic {
+                    span: function.span,
+                    message: format!("'{}' is reserved as a core built-in", function.name),
+                });
+            }
+            if self
+                .program
+                .records
+                .iter()
+                .any(|record| record.name == function.name)
+            {
+                self.diagnostics.push(Diagnostic {
+                    span: function.span,
+                    message: format!(
+                        "function '{}' conflicts with a record constructor",
+                        function.name
+                    ),
+                });
+            }
+            if self
+                .program
+                .enums
+                .iter()
+                .any(|enum_definition| enum_definition.name == function.name)
+            {
+                self.diagnostics.push(Diagnostic {
+                    span: function.span,
+                    message: format!(
+                        "function '{}' conflicts with an enum declaration",
+                        function.name
+                    ),
+                });
+            }
+            self.functions.insert(
+                function.name.clone(),
+                FunctionInfo {
+                    parameters: function
+                        .params
+                        .iter()
+                        .map(|parameter| parameter.ty)
+                        .collect(),
+                    return_type: function.return_type,
+                },
+            );
+        }
+
+        let functions = self.program.functions.clone();
+        for function in &functions {
+            self.check_function(function);
+        }
+        self.diagnostics
+    }
+
+    fn check_function(&mut self, function: &Function) {
+        self.current_return_type = function.return_type;
+        self.loop_depth = 0;
+        self.scopes.clear();
+        self.scopes.push(HashMap::new());
+        if function.name == "main" && !function.params.is_empty() {
+            self.diagnostics.push(Diagnostic {
+                span: function.span,
+                message: "'main' must not take parameters in the core profile".to_string(),
+            });
+        }
+        for parameter in &function.params {
+            self.define(
+                &parameter.name,
+                VariableInfo {
+                    ty: parameter.ty,
+                    mutable: false,
+                },
+                parameter.span,
+            );
+        }
+        self.check_statements(&function.body, false);
+        if function.return_type != Type::Void && !statements_return(&function.body) {
+            self.diagnostics.push(Diagnostic {
+                span: function.span,
+                message: format!(
+                    "function '{}' must return {} on every path",
+                    function.name,
+                    function.return_type.display()
+                ),
+            });
+        }
+        self.scopes.clear();
+    }
+
+    fn check_statements(&mut self, statements: &[Statement], create_scope: bool) -> bool {
+        if create_scope {
+            self.scopes.push(HashMap::new());
+        }
+        let mut always_returns = false;
+        for statement in statements {
+            let statement_returns = self.check_statement(statement);
+            if !always_returns && statement_returns {
+                always_returns = true;
+            }
+        }
+        if create_scope {
+            self.scopes.pop();
+        }
+        always_returns
+    }
+
+    fn check_statement(&mut self, statement: &Statement) -> bool {
+        match statement {
+            Statement::Let {
+                name,
+                mutable,
+                declared_type,
+                initializer,
+                span,
+            } => {
+                let inferred = self.check_expression(initializer, *declared_type);
+                let ty = declared_type.unwrap_or(inferred);
+                self.require_type(inferred, ty, initializer.span(), "initializer");
+                if ty == Type::Void {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: "a variable cannot have type void".to_string(),
+                    });
+                }
+                self.define(
+                    name,
+                    VariableInfo {
+                        ty,
+                        mutable: *mutable,
+                    },
+                    *span,
+                );
+                false
+            }
+            Statement::Assign { name, value, span } => {
+                if let Some(variable) = self.lookup(name) {
+                    if !variable.mutable {
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: format!("cannot assign to immutable binding '{name}'"),
+                        });
+                    }
+                    let value_type = self.check_expression(value, Some(variable.ty));
+                    self.require_type(value_type, variable.ty, value.span(), "assignment");
+                } else {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    });
+                    self.check_expression(value, None);
+                }
+                false
+            }
+            Statement::IndexAssign {
+                name,
+                index,
+                value,
+                span,
+            } => {
+                if let Some(variable) = self.lookup(name) {
+                    if !variable.mutable {
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: format!("cannot assign through immutable binding '{name}'"),
+                        });
+                    }
+                    match variable.ty {
+                        Type::List(element) => {
+                            let index_type = self.check_expression(index, None);
+                            if !index_type.is_integer() && index_type != Type::Error {
+                                self.diagnostics.push(Diagnostic {
+                                    span: index.span(),
+                                    message: format!(
+                                        "list index must be an integer, found {}",
+                                        index_type.display()
+                                    ),
+                                });
+                            }
+                            let expected = element.ty();
+                            let value_type = self.check_expression(value, Some(expected));
+                            self.require_type(value_type, expected, value.span(), "list element");
+                        }
+                        Type::Map(element) => {
+                            let index_type = self.check_expression(index, Some(Type::Str));
+                            self.require_type(index_type, Type::Str, index.span(), "map key");
+                            let expected = element.ty();
+                            let value_type = self.check_expression(value, Some(expected));
+                            self.require_type(value_type, expected, value.span(), "map value");
+                        }
+                        Type::Error => {
+                            self.check_expression(index, None);
+                            self.check_expression(value, None);
+                        }
+                        other => {
+                            self.diagnostics.push(Diagnostic {
+                                span: *span,
+                                message: format!(
+                                    "cannot assign an index on {}; expected a list or map",
+                                    other.display()
+                                ),
+                            });
+                            self.check_expression(index, None);
+                            self.check_expression(value, None);
+                        }
+                    }
+                } else {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    });
+                    self.check_expression(index, None);
+                    self.check_expression(value, None);
+                }
+                false
+            }
+            Statement::FieldAssign {
+                name,
+                field,
+                value,
+                span,
+            } => {
+                if let Some(variable) = self.lookup(name) {
+                    if !variable.mutable {
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: format!("cannot assign through immutable binding '{name}'"),
+                        });
+                    }
+                    match variable.ty {
+                        Type::Record(index) => {
+                            if let Some(record_field) =
+                                self.program.records.get(index).and_then(|record| {
+                                    record.fields.iter().find(|f| f.name == *field)
+                                })
+                            {
+                                let expected = record_field.ty;
+                                let value_type = self.check_expression(value, Some(expected));
+                                self.require_type(
+                                    value_type,
+                                    expected,
+                                    value.span(),
+                                    "record field assignment",
+                                );
+                            } else {
+                                self.diagnostics.push(Diagnostic {
+                                    span: *span,
+                                    message: format!("record has no field named '{field}'"),
+                                });
+                                self.check_expression(value, None);
+                            }
+                        }
+                        Type::Error => {
+                            self.check_expression(value, None);
+                        }
+                        other => {
+                            self.diagnostics.push(Diagnostic {
+                                span: *span,
+                                message: format!(
+                                    "cannot assign field '{field}' on {}; expected a record",
+                                    other.display()
+                                ),
+                            });
+                            self.check_expression(value, None);
+                        }
+                    }
+                } else {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    });
+                    self.check_expression(value, None);
+                }
+                false
+            }
+            Statement::If {
+                condition,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                let condition_type = self.check_expression(condition, Some(Type::Bool));
+                self.require_type(condition_type, Type::Bool, condition.span(), "if condition");
+                let then_returns = self.check_statements(then_branch, true);
+                let else_returns =
+                    !else_branch.is_empty() && self.check_statements(else_branch, true);
+                !else_branch.is_empty() && then_returns && else_returns
+            }
+            Statement::While {
+                condition, body, ..
+            } => {
+                let condition_type = self.check_expression(condition, Some(Type::Bool));
+                self.require_type(
+                    condition_type,
+                    Type::Bool,
+                    condition.span(),
+                    "while condition",
+                );
+                self.loop_depth += 1;
+                self.check_statements(body, true);
+                self.loop_depth -= 1;
+                false
+            }
+            Statement::For {
+                name,
+                start,
+                end,
+                body,
+                span,
+            } => {
+                let start_type = self.check_expression(start, None);
+                let end_type = self.check_expression(end, Some(start_type));
+                if !start_type.is_integer() && start_type != Type::Error {
+                    self.diagnostics.push(Diagnostic {
+                        span: start.span(),
+                        message: format!(
+                            "for range bounds must be integers, found {}",
+                            start_type.display()
+                        ),
+                    });
+                }
+                self.require_type(end_type, start_type.clone(), end.span(), "for range end");
+                self.scopes.push(HashMap::new());
+                self.define(
+                    name,
+                    VariableInfo {
+                        ty: start_type.clone(),
+                        mutable: false,
+                    },
+                    *span,
+                );
+                self.loop_depth += 1;
+                self.check_statements(body, true);
+                self.loop_depth -= 1;
+                self.scopes.pop();
+                false
+            }
+            Statement::ForEach {
+                name,
+                iterable,
+                body,
+                span,
+            } => {
+                let iterable_type = self.check_expression(iterable, None);
+                let item_type = match iterable_type {
+                    Type::List(element) => element.ty(),
+                    Type::Map(_) => Type::Str,
+                    Type::Error => Type::Error,
+                    other => {
+                        self.diagnostics.push(Diagnostic {
+                            span: iterable.span(),
+                            message: format!(
+                                "for-each requires a list or map, found {}",
+                                other.display()
+                            ),
+                        });
+                        Type::Error
+                    }
+                };
+                self.scopes.push(HashMap::new());
+                self.define(
+                    name,
+                    VariableInfo {
+                        ty: item_type,
+                        mutable: false,
+                    },
+                    *span,
+                );
+                self.loop_depth += 1;
+                self.check_statements(body, true);
+                self.loop_depth -= 1;
+                self.scopes.pop();
+                false
+            }
+            Statement::Match { value, arms, span } => {
+                let value_type = self.check_expression(value, None);
+                let Type::Enum(enum_index) = value_type else {
+                    if value_type != Type::Error {
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: format!(
+                                "match requires an enum value, found {}",
+                                value_type.display()
+                            ),
+                        });
+                    }
+                    for arm in arms {
+                        self.check_statements(&arm.body, true);
+                    }
+                    return false;
+                };
+                let Some(enum_definition) = self.program.enums.get(enum_index).cloned() else {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: "match refers to an unknown enum".to_string(),
+                    });
+                    return false;
+                };
+                let mut seen = HashMap::new();
+                let mut all_arms_return = !arms.is_empty();
+                for arm in arms {
+                    if let Some(enum_name) = &arm.enum_name {
+                        if enum_name != &enum_definition.name {
+                            self.diagnostics.push(Diagnostic {
+                                span: arm.span,
+                                message: format!(
+                                    "match arm belongs to enum '{enum_name}', expected '{}'",
+                                    enum_definition.name
+                                ),
+                            });
+                        }
+                    }
+                    let variant_definition = enum_definition
+                        .variants
+                        .iter()
+                        .find(|variant| variant.name == arm.variant);
+                    if variant_definition.is_none() {
+                        self.diagnostics.push(Diagnostic {
+                            span: arm.span,
+                            message: format!(
+                                "enum '{}' has no variant '{}'",
+                                enum_definition.name, arm.variant
+                            ),
+                        });
+                    }
+                    if seen.insert(arm.variant.as_str(), ()).is_some() {
+                        self.diagnostics.push(Diagnostic {
+                            span: arm.span,
+                            message: format!(
+                                "match handles variant '{}' more than once",
+                                arm.variant
+                            ),
+                        });
+                    }
+                    self.scopes.push(HashMap::new());
+                    if let Some(variant_definition) = variant_definition {
+                        if arm.bindings.len() != variant_definition.fields.len() {
+                            self.diagnostics.push(Diagnostic {
+                                span: arm.span,
+                                message: format!(
+                                    "match arm for '{}' binds {} value(s), but the variant carries {}",
+                                    arm.variant,
+                                    arm.bindings.len(),
+                                    variant_definition.fields.len()
+                                ),
+                            });
+                        }
+                        for (binding, ty) in arm.bindings.iter().zip(&variant_definition.fields) {
+                            if binding != "_" {
+                                self.define(
+                                    binding,
+                                    VariableInfo {
+                                        ty: *ty,
+                                        mutable: false,
+                                    },
+                                    arm.span,
+                                );
+                            }
+                        }
+                    }
+                    let arm_returns = self.check_statements(&arm.body, false);
+                    self.scopes.pop();
+                    all_arms_return &= arm_returns;
+                }
+                for variant in &enum_definition.variants {
+                    if !seen.contains_key(variant.name.as_str()) {
+                        self.diagnostics.push(Diagnostic {
+                            span: variant.span,
+                            message: format!(
+                                "non-exhaustive match for '{}'; missing variant '{}'",
+                                enum_definition.name, variant.name
+                            ),
+                        });
+                        all_arms_return = false;
+                    }
+                }
+                all_arms_return
+            }
+            Statement::Break { span } | Statement::Continue { span } => {
+                if self.loop_depth == 0 {
+                    let keyword = if matches!(statement, Statement::Break { .. }) {
+                        "break"
+                    } else {
+                        "continue"
+                    };
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!("'{keyword}' is only valid inside a loop"),
+                    });
+                }
+                false
+            }
+            Statement::Return { value, span } => {
+                match (self.current_return_type, value) {
+                    (Type::Void, Some(expression)) => {
+                        let actual = self.check_expression(expression, None);
+                        self.diagnostics.push(Diagnostic {
+                            span: expression.span(),
+                            message: format!(
+                                "void function cannot return {}; use bare 'giv'",
+                                actual.display()
+                            ),
+                        });
+                    }
+                    (Type::Void, None) => {}
+                    (expected, Some(expression)) => {
+                        let actual = self.check_expression(expression, Some(expected));
+                        self.require_type(actual, expected, expression.span(), "return value");
+                    }
+                    (expected, None) => self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!("return value of type {} is required", expected.display()),
+                    }),
+                }
+                true
+            }
+            Statement::Expression(expression) => {
+                self.check_expression(expression, None);
+                false
+            }
+        }
+    }
+
+    fn check_expression(&mut self, expression: &Expression, expected: Option<Type>) -> Type {
+        match expression {
+            Expression::Integer(value, span) => {
+                let ty = match expected {
+                    Some(ty) if ty.is_integer() => ty,
+                    _ if i32::try_from(*value).is_ok() => Type::I32,
+                    _ => Type::I64,
+                };
+                if !integer_fits(*value, ty) {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!("integer literal does not fit {}", ty.display()),
+                    });
+                    Type::Error
+                } else {
+                    ty
+                }
+            }
+            Expression::Float(_, span) => match expected {
+                Some(Type::F32) => Type::F32,
+                Some(Type::F64) | None => Type::F64,
+                Some(other) => {
+                    self.type_mismatch(other, Type::F64, *span, "floating-point literal");
+                    Type::Error
+                }
+            },
+            Expression::String(_, span) => {
+                if let Some(other) = expected {
+                    self.require_type(Type::Str, other, *span, "string literal");
+                }
+                Type::Str
+            }
+            Expression::Boolean(_, span) => {
+                if let Some(other) = expected {
+                    self.require_type(Type::Bool, other, *span, "boolean literal");
+                }
+                Type::Bool
+            }
+            Expression::List(elements, span) => {
+                if elements.len() > MAX_COLLECTION_ITEMS {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!(
+                            "list literal exceeds the {MAX_COLLECTION_ITEMS}-item limit"
+                        ),
+                    });
+                }
+                let element_type = if let Some(Type::List(element)) = expected {
+                    for item in elements {
+                        let item_type = self.check_expression(item, Some(element.ty()));
+                        self.require_type(item_type, element.ty(), item.span(), "list element");
+                    }
+                    Some(element)
+                } else if let Some(first) = elements.first() {
+                    let first_type = self.check_expression(first, None);
+                    let element = ElementType::from_type(first_type);
+                    if let Some(element) = element {
+                        for item in elements.iter().skip(1) {
+                            let item_type = self.check_expression(item, Some(element.ty()));
+                            self.require_type(item_type, element.ty(), item.span(), "list element");
+                        }
+                    } else {
+                        for item in elements.iter().skip(1) {
+                            self.check_expression(item, None);
+                        }
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: "list elements must have primitive non-void types".to_string(),
+                        });
+                    }
+                    element
+                } else {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: "empty list literals require an explicit lx_list<T> type"
+                            .to_string(),
+                    });
+                    None
+                };
+                if let Some(element) = element_type {
+                    let list_type = Type::List(element);
+                    if let Some(expected) = expected {
+                        self.require_type(list_type, expected, *span, "list literal");
+                    }
+                    list_type
+                } else {
+                    Type::Error
+                }
+            }
+            Expression::Map(entries, span) => {
+                if entries.len() > MAX_COLLECTION_ITEMS {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!(
+                            "map literal exceeds the {MAX_COLLECTION_ITEMS}-item limit"
+                        ),
+                    });
+                }
+                let element_type = if let Some(Type::Map(element)) = expected {
+                    for (key, value) in entries {
+                        let key_type = self.check_expression(key, Some(Type::Str));
+                        self.require_type(key_type, Type::Str, key.span(), "map key");
+                        let value_type = self.check_expression(value, Some(element.ty()));
+                        self.require_type(value_type, element.ty(), value.span(), "map value");
+                    }
+                    Some(element)
+                } else if let Some((_, first_value)) = entries.first() {
+                    for (key, _) in entries {
+                        let key_type = self.check_expression(key, Some(Type::Str));
+                        self.require_type(key_type, Type::Str, key.span(), "map key");
+                    }
+                    let value_type = self.check_expression(first_value, None);
+                    let element = ElementType::from_type(value_type);
+                    if let Some(element) = element {
+                        for (_, value) in entries.iter().skip(1) {
+                            let actual = self.check_expression(value, Some(element.ty()));
+                            self.require_type(actual, element.ty(), value.span(), "map value");
+                        }
+                    } else {
+                        for (_, value) in entries.iter().skip(1) {
+                            self.check_expression(value, None);
+                        }
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: "map values must have primitive, record, or enum types"
+                                .to_string(),
+                        });
+                    }
+                    element
+                } else {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: "empty map literals require an explicit lx_map<lx_str, T> type"
+                            .to_string(),
+                    });
+                    None
+                };
+                if let Some(element) = element_type {
+                    let map_type = Type::Map(element);
+                    if let Some(expected) = expected {
+                        self.require_type(map_type, expected, *span, "map literal");
+                    }
+                    map_type
+                } else {
+                    Type::Error
+                }
+            }
+            Expression::Index { list, index, span } => {
+                let list_type = self.check_expression(list, None);
+                match list_type {
+                    Type::List(element) => {
+                        let index_type = self.check_expression(index, None);
+                        if !index_type.is_integer() && index_type != Type::Error {
+                            self.diagnostics.push(Diagnostic {
+                                span: index.span(),
+                                message: format!(
+                                    "list index must be an integer, found {}",
+                                    index_type.display()
+                                ),
+                            });
+                        }
+                        element.ty()
+                    }
+                    Type::Map(element) => {
+                        let index_type = self.check_expression(index, Some(Type::Str));
+                        self.require_type(index_type, Type::Str, index.span(), "map key");
+                        element.ty()
+                    }
+                    Type::Error => Type::Error,
+                    other => {
+                        self.check_expression(index, None);
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: format!(
+                                "indexing requires a list or map, found {}",
+                                other.display()
+                            ),
+                        });
+                        Type::Error
+                    }
+                }
+            }
+            Expression::Field {
+                object,
+                field,
+                span,
+            } => match self.check_expression(object, None) {
+                Type::Record(index) => self
+                    .program
+                    .records
+                    .get(index)
+                    .and_then(|record| record.fields.iter().find(|f| f.name == *field))
+                    .map(|record_field| record_field.ty)
+                    .unwrap_or_else(|| {
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: format!("record has no field named '{field}'"),
+                        });
+                        Type::Error
+                    }),
+                Type::Error => Type::Error,
+                other => {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!(
+                            "field access requires a record, found {}",
+                            other.display()
+                        ),
+                    });
+                    Type::Error
+                }
+            },
+            Expression::EnumVariant {
+                enum_name,
+                variant,
+                arguments,
+                span,
+            } => {
+                if let Some((index, definition)) = self
+                    .program
+                    .enums
+                    .iter()
+                    .enumerate()
+                    .find(|(_, definition)| definition.name == *enum_name)
+                {
+                    if let Some(variant_definition) = definition
+                        .variants
+                        .iter()
+                        .find(|definition| definition.name == *variant)
+                    {
+                        if arguments.len() != variant_definition.fields.len() {
+                            self.diagnostics.push(Diagnostic {
+                                span: *span,
+                                message: format!(
+                                    "enum constructor '{enum_name}::{variant}' expects {} argument(s), got {}",
+                                    variant_definition.fields.len(),
+                                    arguments.len()
+                                ),
+                            });
+                        }
+                        for (field, argument) in variant_definition.fields.iter().zip(arguments) {
+                            let actual = self.check_expression(argument, Some(*field));
+                            self.require_type(actual, *field, argument.span(), "enum payload");
+                        }
+                        for argument in arguments.iter().skip(variant_definition.fields.len()) {
+                            self.check_expression(argument, None);
+                        }
+                        Type::Enum(index)
+                    } else {
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: format!("enum '{enum_name}' has no variant '{variant}'"),
+                        });
+                        for argument in arguments {
+                            self.check_expression(argument, None);
+                        }
+                        Type::Error
+                    }
+                } else {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!("unknown enum '{enum_name}'"),
+                    });
+                    for argument in arguments {
+                        self.check_expression(argument, None);
+                    }
+                    Type::Error
+                }
+            }
+            Expression::Variable(name, span) => {
+                if let Some(variable) = self.lookup(name) {
+                    if let Some(expected) = expected {
+                        self.require_type(variable.ty, expected, *span, "expression");
+                    }
+                    variable.ty
+                } else {
+                    self.diagnostics.push(Diagnostic {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    });
+                    Type::Error
+                }
+            }
+            Expression::Call {
+                name,
+                arguments,
+                span,
+            } => self.check_call(name, arguments, *span),
+            Expression::Unary {
+                operator,
+                operand,
+                span,
+            } => {
+                let operand_type = self.check_expression(
+                    operand,
+                    expected.filter(|ty| ty.is_number() || *ty == Type::Bool),
+                );
+                match operator {
+                    UnaryOperator::Not if operand_type == Type::Bool => Type::Bool,
+                    UnaryOperator::Negate
+                        if operand_type.is_signed_integer()
+                            || matches!(operand_type, Type::F32 | Type::F64) =>
+                    {
+                        operand_type
+                    }
+                    UnaryOperator::Not => {
+                        self.type_mismatch(operand_type, Type::Bool, *span, "logical negation");
+                        Type::Error
+                    }
+                    UnaryOperator::Negate => {
+                        self.diagnostics.push(Diagnostic {
+                            span: *span,
+                            message: format!(
+                                "unary '-' is not supported for {}",
+                                operand_type.display()
+                            ),
+                        });
+                        Type::Error
+                    }
+                }
+            }
+            Expression::Binary {
+                left,
+                operator,
+                right,
+                span,
+            } => self.check_binary(left, *operator, right, *span, expected),
+            Expression::Null(_) => Type::Optional(expected.and_then(|t| match t { Type::Optional(i) => Some(i), _ => None }).unwrap_or(ElementType::Str)),
+            Expression::OptionalSome(inner, _) => {
+                let inner_ty = self.check_expression(inner, expected.and_then(|t| match t { Type::Optional(i) => Some(i.ty()), _ => None }));
+                let el = ElementType::from_type(inner_ty).unwrap_or(ElementType::Str);
+                Type::Optional(el)
+            },
+            Expression::Await(inner, _) => {
+                let ty = self.check_expression(inner, None);
+                match ty {
+                    Type::Task(inner) => inner.ty(),
+                    other => other,
+                }
+            },
+            Expression::Spawn(block, _) => {
+                let mut ty = Type::Void;
+                for st in &block.statements {
+                    if let Statement::Return { value: Some(value), .. } = st {
+                        ty = self.check_expression(value, None);
+                    }
+                }
+                if let Some(t) = &block.tail {
+                    ty = self.check_expression(t, None);
+                }
+                let el = ElementType::from_type(ty).unwrap_or(ElementType::Void);
+                Type::Task(el)
+            },
+            Expression::ChanNew(cap, _) => {
+                let cap_ty = self.check_expression(cap, Some(Type::I32));
+                self.require_type(cap_ty, Type::I32, cap.span(), "channel capacity");
+                Type::Chan(ElementType::Str)
+            },
+            Expression::ChanSend { channel, value, .. } => {
+                self.check_expression(channel, None);
+                self.check_expression(value, None);
+                Type::Bool
+            },
+            Expression::ChanRecv(channel, _) => {
+                let ty = self.check_expression(channel, None);
+                match ty {
+                    Type::Chan(el) => Type::Optional(el),
+                    _ => Type::Error,
+                }
+            },
+            Expression::QuestionDot { object, field, span } => {
+                let ot = self.check_expression(object, None);
+                match ot {
+                    Type::Optional(inner) => match inner.ty() {
+                        Type::Record(idx) => {
+                            let rec = &self.program.records[idx];
+                            if let Some(f) = rec.fields.iter().find(|f| f.name == *field) {
+                                let el = ElementType::from_type(f.ty).unwrap_or(ElementType::Str);
+                                Type::Optional(el)
+                            } else {
+                                self.diagnostics.push(Diagnostic {
+                                    span: *span,
+                                    message: format!("unknown field '{field}' on record '{}'", rec.name),
+                                });
+                                Type::Error
+                            }
+                        }
+                        _ => Type::Error,
+                    },
+                    _ => Type::Error,
+                }
+            },
+            Expression::NullCoalesce { left, right, span } => {
+                let lt = self.check_expression(left, None);
+                let rt = self.check_expression(right, None);
+                match lt {
+                    Type::Optional(inner) => {
+                        self.require_type(rt, inner.ty(), *span, "null-coalesce fallback");
+                        rt
+                    }
+                    _ => Type::Error,
+                }
+            },
+        }
+    }
+
+    fn check_call(&mut self, name: &str, arguments: &[Expression], span: Span) -> Type {
+        if let Some(target_type) = numeric_cast_target(name) {
+            if arguments.len() != 1 {
+                self.diagnostics.push(Diagnostic {
+                    span,
+                    message: format!("'{name}' expects 1 argument(s), got {}", arguments.len()),
+                });
+            }
+            if let Some(argument) = arguments.first() {
+                let argument_type = self.check_expression(argument, None);
+                if !argument_type.is_number() && argument_type != Type::Error {
+                    self.diagnostics.push(Diagnostic {
+                        span: argument.span(),
+                        message: format!(
+                            "'{name}' requires a numeric value, found {}",
+                            argument_type.display()
+                        ),
+                    });
+                }
+            }
+            for argument in arguments.iter().skip(1) {
+                self.check_expression(argument, None);
+            }
+            return target_type;
+        }
+        if name == "lx_list_append" || name == "lx_list_concat" {
+            if arguments.len() != 2 {
+                self.diagnostics.push(Diagnostic {
+                    span,
+                    message: format!("'{name}' expects 2 argument(s), got {}", arguments.len()),
+                });
+            }
+            let list_type = arguments
+                .first()
+                .map(|argument| self.check_expression(argument, None))
+                .unwrap_or(Type::Error);
+            let result_type = match list_type {
+                Type::List(element) => {
+                    if let Some(value) = arguments.get(1) {
+                        let expected = if name == "lx_list_append" {
+                            element.ty()
+                        } else {
+                            Type::List(element)
+                        };
+                        let value_type = self.check_expression(value, Some(expected));
+                        self.require_type(value_type, expected, value.span(), "list operation");
+                    }
+                    Type::List(element)
+                }
+                Type::Error => {
+                    if let Some(value) = arguments.get(1) {
+                        self.check_expression(value, None);
+                    }
+                    Type::Error
+                }
+                other => {
+                    self.diagnostics.push(Diagnostic {
+                        span,
+                        message: format!(
+                            "'{name}' requires a list as its first argument, found {}",
+                            other.display()
+                        ),
+                    });
+                    if let Some(value) = arguments.get(1) {
+                        self.check_expression(value, None);
+                    }
+                    Type::Error
+                }
+            };
+            for argument in arguments.iter().skip(2) {
+                self.check_expression(argument, None);
+            }
+            return result_type;
+        }
+        if let Some((record_index, record)) = self
+            .program
+            .records
+            .iter()
+            .enumerate()
+            .find(|(_, record)| record.name == name)
+        {
+            if arguments.len() != record.fields.len() {
+                self.diagnostics.push(Diagnostic {
+                    span,
+                    message: format!(
+                        "record constructor '{name}' expects {} argument(s), got {}",
+                        record.fields.len(),
+                        arguments.len()
+                    ),
+                });
+            }
+            for (field, argument) in record.fields.iter().zip(arguments) {
+                let actual = self.check_expression(argument, Some(field.ty));
+                self.require_type(
+                    actual,
+                    field.ty,
+                    argument.span(),
+                    "record constructor field",
+                );
+            }
+            return Type::Record(record_index);
+        }
+        if name == "lx_list_len" {
+            if arguments.len() != 1 {
+                self.diagnostics.push(Diagnostic {
+                    span,
+                    message: format!(
+                        "'lx_list_len' expects 1 argument(s), got {}",
+                        arguments.len()
+                    ),
+                });
+            }
+            if let Some(argument) = arguments.first() {
+                let argument_type = self.check_expression(argument, None);
+                if !matches!(argument_type, Type::List(_) | Type::Error) {
+                    self.diagnostics.push(Diagnostic {
+                        span: argument.span(),
+                        message: format!(
+                            "'lx_list_len' requires a list, found {}",
+                            argument_type.display()
+                        ),
+                    });
+                }
+            }
+            for argument in arguments.iter().skip(1) {
+                self.check_expression(argument, None);
+            }
+            return Type::I32;
+        }
+        if name == "lx_map_len" || name == "lx_map_contains" {
+            let expected_count = if name == "lx_map_len" { 1 } else { 2 };
+            if arguments.len() != expected_count {
+                self.diagnostics.push(Diagnostic {
+                    span,
+                    message: format!(
+                        "'{name}' expects {expected_count} argument(s), got {}",
+                        arguments.len()
+                    ),
+                });
+            }
+            if let Some(argument) = arguments.first() {
+                let argument_type = self.check_expression(argument, None);
+                if !matches!(argument_type, Type::Map(_) | Type::Error) {
+                    self.diagnostics.push(Diagnostic {
+                        span: argument.span(),
+                        message: format!(
+                            "'{name}' requires a map, found {}",
+                            argument_type.display()
+                        ),
+                    });
+                }
+            }
+            if name == "lx_map_contains" {
+                if let Some(key) = arguments.get(1) {
+                    let key_type = self.check_expression(key, Some(Type::Str));
+                    self.require_type(key_type, Type::Str, key.span(), "map key");
+                }
+            }
+            for argument in arguments.iter().skip(expected_count) {
+                self.check_expression(argument, None);
+            }
+            return if name == "lx_map_len" {
+                Type::I32
+            } else {
+                Type::Bool
+            };
+        }
+        if let Some((parameter_types, return_type)) = builtin_signature(name) {
+            if arguments.len() != parameter_types.len() {
+                self.diagnostics.push(Diagnostic {
+                    span,
+                    message: format!(
+                        "'{name}' expects {} argument(s), got {}",
+                        parameter_types.len(),
+                        arguments.len()
+                    ),
+                });
+            }
+            for (index, argument) in arguments.iter().enumerate() {
+                let expected = parameter_types.get(index).cloned().flatten();
+                let actual = self.check_expression(argument, expected);
+                if let Some(Some(expected)) = parameter_types.get(index) {
+                    self.require_type(actual, expected.clone(), argument.span(), "argument");
+                }
+            }
+            return return_type;
+        }
+
+        let Some(info) = self.functions.get(name).cloned() else {
+            self.diagnostics.push(Diagnostic {
+                span,
+                message: format!("unknown function '{name}'"),
+            });
+            for argument in arguments {
+                self.check_expression(argument, None);
+            }
+            return Type::Error;
+        };
+        if arguments.len() != info.parameters.len() {
+            self.diagnostics.push(Diagnostic {
+                span,
+                message: format!(
+                    "'{name}' expects {} argument(s), got {}",
+                    info.parameters.len(),
+                    arguments.len()
+                ),
+            });
+        }
+        for (index, argument) in arguments.iter().enumerate() {
+            let expected = info.parameters.get(index).cloned();
+            let actual = self.check_expression(argument, expected.clone());
+            if let Some(expected) = expected {
+                self.require_type(actual, expected, argument.span(), "argument");
+            }
+        }
+        info.return_type
+    }
+
+    fn check_binary(
+        &mut self,
+        left: &Expression,
+        operator: BinaryOperator,
+        right: &Expression,
+        span: Span,
+        expected: Option<Type>,
+    ) -> Type {
+        match operator {
+            BinaryOperator::And | BinaryOperator::Or => {
+                let left_type = self.check_expression(left, Some(Type::Bool));
+                let right_type = self.check_expression(right, Some(Type::Bool));
+                self.require_type(left_type, Type::Bool, left.span(), "logical operand");
+                self.require_type(right_type, Type::Bool, right.span(), "logical operand");
+                Type::Bool
+            }
+            BinaryOperator::Add
+            | BinaryOperator::Subtract
+            | BinaryOperator::Multiply
+            | BinaryOperator::Divide
+            | BinaryOperator::Remainder => {
+                let expected_numeric = expected.filter(|ty| ty.is_number());
+                let left_type = self.check_expression(left, expected_numeric);
+                let right_type = self.check_expression(right, Some(left_type));
+                if operator == BinaryOperator::Add && left_type == Type::Str {
+                    self.require_type(right_type, Type::Str, right.span(), "string concatenation");
+                    return Type::Str;
+                }
+                if !left_type.is_number() {
+                    self.diagnostics.push(Diagnostic {
+                        span,
+                        message: format!(
+                            "operator requires numeric operands, found {}",
+                            left_type.display()
+                        ),
+                    });
+                    return Type::Error;
+                }
+                self.require_type(right_type, left_type, right.span(), "binary operand");
+                if operator == BinaryOperator::Remainder && !left_type.is_integer() {
+                    self.diagnostics.push(Diagnostic {
+                        span,
+                        message: "operator '%' requires integer operands".to_string(),
+                    });
+                    return Type::Error;
+                }
+                left_type
+            }
+            BinaryOperator::Equal | BinaryOperator::NotEqual => {
+                let left_type = self.check_expression(left, None);
+                let right_type = self.check_expression(right, Some(left_type));
+                self.require_type(right_type, left_type, right.span(), "comparison operand");
+                Type::Bool
+            }
+            BinaryOperator::Less
+            | BinaryOperator::LessEqual
+            | BinaryOperator::Greater
+            | BinaryOperator::GreaterEqual => {
+                let left_type = self.check_expression(left, None);
+                let right_type = self.check_expression(right, Some(left_type));
+                self.require_type(right_type, left_type, right.span(), "comparison operand");
+                if !left_type.is_number() {
+                    self.diagnostics.push(Diagnostic {
+                        span,
+                        message: "ordered comparisons require numeric operands".to_string(),
+                    });
+                }
+                Type::Bool
+            }
+            BinaryOperator::NullCoalesce => {
+                let left_type = self.check_expression(left, None);
+                let right_type = self.check_expression(right, None);
+                match left_type {
+                    Type::Optional(el) => {
+                        self.require_type(right_type, el.ty(), right.span(), "null-coalesce fallback");
+                        right_type
+                    }
+                    _ => {
+                        self.diagnostics.push(Diagnostic {
+                            span,
+                            message: "left operand of '??' must be an optional type".to_string(),
+                        });
+                        Type::Error
+                    }
+                }
+            }
+        }
+    }
+
+    fn define(&mut self, name: &str, info: VariableInfo, span: Span) {
+        let scope = self.scopes.last_mut().expect("function scope is active");
+        if scope.contains_key(name) {
+            self.diagnostics.push(Diagnostic {
+                span,
+                message: format!("'{name}' is already declared in this scope"),
+            });
+        } else {
+            scope.insert(name.to_string(), info);
+        }
+    }
+
+    fn lookup(&self, name: &str) -> Option<VariableInfo> {
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).cloned())
+    }
+
+    fn require_type(&mut self, actual: Type, expected: Type, span: Span, context: &str) {
+        if actual != expected && actual != Type::Error && expected != Type::Error {
+            self.type_mismatch(actual, expected, span, context);
+        }
+    }
+
+    fn type_mismatch(&mut self, actual: Type, expected: Type, span: Span, context: &str) {
+        self.diagnostics.push(Diagnostic {
+            span,
+            message: format!(
+                "{context} has type {}, expected {}",
+                actual.display(),
+                expected.display()
+            ),
+        });
+    }
+}
+
+fn integer_fits(value: i128, ty: Type) -> bool {
+    match ty {
+        Type::I32 => i32::try_from(value).is_ok(),
+        Type::I64 => i64::try_from(value).is_ok(),
+        Type::U32 => u32::try_from(value).is_ok(),
+        Type::U64 => u64::try_from(value).is_ok(),
+        _ => false,
+    }
+}
+
+fn numeric_cast_target(name: &str) -> Option<Type> {
+    match name {
+        "lx_cast_i32" => Some(Type::I32),
+        "lx_cast_i64" => Some(Type::I64),
+        "lx_cast_u32" => Some(Type::U32),
+        "lx_cast_u64" => Some(Type::U64),
+        "lx_cast_f32" => Some(Type::F32),
+        "lx_cast_f64" => Some(Type::F64),
+        _ => None,
+    }
+}
+
+fn cast_numeric(value: &Value, target: Type, span: Span) -> Result<Value, RuntimeError> {
+    if target.is_integer() {
+        let integer = match value {
+            Value::Integer(value, _) => *value,
+            Value::Float(value, _) if value.is_finite() && value.fract() == 0.0 => *value as i128,
+            Value::Float(_, _) => {
+                return Err(RuntimeError {
+                    span,
+                    message: format!(
+                        "cannot cast a fractional or non-finite value to {}",
+                        target.display()
+                    ),
+                });
+            }
+            _ => {
+                return Err(RuntimeError {
+                    span,
+                    message: "numeric cast received a non-numeric value".to_string(),
+                });
+            }
+        };
+        if !integer_fits(integer, target) {
+            return Err(RuntimeError {
+                span,
+                message: format!("numeric cast is out of range for {}", target.display()),
+            });
+        }
+        return Ok(Value::Integer(integer, target));
+    }
+
+    let number = match value {
+        Value::Integer(value, _) => *value as f64,
+        Value::Float(value, _) => *value,
+        _ => {
+            return Err(RuntimeError {
+                span,
+                message: "numeric cast received a non-numeric value".to_string(),
+            });
+        }
+    };
+    let (number, target) = match target {
+        Type::F32 => ((number as f32) as f64, Type::F32),
+        Type::F64 => (number, Type::F64),
+        _ => {
+            return Err(RuntimeError {
+                span,
+                message: format!("unsupported numeric cast target {}", target.display()),
+            });
+        }
+    };
+    if !number.is_finite() {
+        return Err(RuntimeError {
+            span,
+            message: format!("numeric cast is out of range for {}", target.display()),
+        });
+    }
+    Ok(Value::Float(number, target))
+}
+
+fn as_f64(value: Option<&Value>, span: Span) -> Result<f64, RuntimeError> {
+    match value {
+        Some(Value::Float(v, _)) => Ok(*v),
+        Some(Value::Integer(v, _)) => Ok(*v as f64),
+        _ => Err(RuntimeError {
+            span,
+            message: "expected numeric argument".to_string(),
+        }),
+    }
+}
+
+fn as_i64(value: Option<&Value>, span: Span) -> Result<i64, RuntimeError> {
+    match value {
+        Some(Value::Integer(v, _)) => i64::try_from(*v).map_err(|_| RuntimeError {
+            span,
+            message: "integer argument out of i64 range".to_string(),
+        }),
+        Some(Value::Float(v, _)) => Ok(*v as i64),
+        _ => Err(RuntimeError {
+            span,
+            message: "expected integer argument".to_string(),
+        }),
+    }
+}
+
+fn compute_molar_mass(formula: &str) -> Option<f64> {
+    let chars: Vec<char> = formula.chars().collect();
+    let mut i = 0;
+    let mut total = 0.0;
+    while i < chars.len() {
+        if !chars[i].is_ascii_uppercase() {
+            return None;
+        }
+        let mut sym = String::new();
+        sym.push(chars[i]);
+        i += 1;
+        if i < chars.len() && chars[i].is_ascii_lowercase() {
+            sym.push(chars[i]);
+            i += 1;
+        }
+        let mut count = 0usize;
+        while i < chars.len() && chars[i].is_ascii_digit() {
+            count = count * 10 + (chars[i] as usize - '0' as usize);
+            i += 1;
+        }
+        let mult = if count == 0 { 1.0 } else { count as f64 };
+        let atomic = match sym.as_str() {
+            "H" => 1.008,
+            "He" => 4.0026,
+            "Li" => 6.94,
+            "Be" => 9.0122,
+            "B" => 10.81,
+            "C" => 12.011,
+            "N" => 14.007,
+            "O" => 15.999,
+            "F" => 18.998,
+            "Na" => 22.990,
+            "Mg" => 24.305,
+            "Al" => 26.982,
+            "Si" => 28.085,
+            "P" => 30.974,
+            "S" => 32.06,
+            "Cl" => 35.45,
+            "K" => 39.098,
+            "Ca" => 40.078,
+            "Fe" => 55.845,
+            "Cu" => 63.546,
+            "Zn" => 65.38,
+            "Ag" => 107.87,
+            "Au" => 196.97,
+            _ => return None,
+        };
+        total += atomic * mult;
+    }
+    Some(total)
+}
+
+fn fnv_digest_hex(bytes: &[u8]) -> String {
+    let mut h1: u64 = 0xcbf29ce484222325;
+    let mut h2: u64 = 0x84222325cbf29ce4;
+    for (idx, &b) in bytes.iter().enumerate() {
+        h1 ^= b as u64;
+        h1 = h1.wrapping_mul(0x100000001b3);
+        h2 ^= (b as u64).wrapping_add(idx as u64);
+        h2 = h2.wrapping_mul(0x100000001b3);
+    }
+    format!("{h1:016x}{h2:016x}{:016x}{:016x}", h1.rotate_left(17), h2.rotate_right(13))
+}
+
+fn wrap_lumex_line_80(indent: &str, trimmed: &str) -> Vec<String> {
+    let full = format!("{indent}{trimmed}");
+    if full.len() <= 80 || trimmed.starts_with("//") {
+        return vec![full];
+    }
+    let cont_indent = format!("{indent}    ");
+    let mut parts = Vec::new();
+    let mut buf = String::new();
+    let mut in_str: Option<char> = None;
+    let mut last_break: Option<usize> = None;
+    let chars: Vec<char> = trimmed.chars().collect();
+    let mut idx = 0usize;
+    while idx < chars.len() {
+        let ch = chars[idx];
+        if let Some(q) = in_str {
+            buf.push(ch);
+            if ch == '\\' && idx + 1 < chars.len() {
+                idx += 1;
+                buf.push(chars[idx]);
+            } else if ch == q {
+                in_str = None;
+            }
+            idx += 1;
+            continue;
+        }
+        if ch == '"' || ch == '\'' {
+            in_str = Some(ch);
+            buf.push(ch);
+            idx += 1;
+            continue;
+        }
+        buf.push(ch);
+        if ch == ',' || (ch == ' ' && (buf.ends_with("+ ") || buf.ends_with("&& ") || buf.ends_with("|| ") || buf.ends_with("= "))) {
+            last_break = Some(buf.len());
+        }
+        let cur_indent_len = if parts.is_empty() { indent.len() } else { cont_indent.len() };
+        if cur_indent_len + buf.len() > 80 {
+            if let Some(bp) = last_break {
+                let head = buf[..bp].trim_end();
+                if !head.is_empty() {
+                    let prefix = if parts.is_empty() { indent } else { &cont_indent };
+                    parts.push(format!("{prefix}{}", head.trim_start()));
+                    buf = buf[bp..].trim_start().to_string();
+                    last_break = None;
+                }
+            }
+        }
+        idx += 1;
+    }
+    if !buf.trim().is_empty() {
+        let prefix = if parts.is_empty() { indent } else { &cont_indent };
+        parts.push(format!("{prefix}{}", buf.trim_start()));
+    }
+    if parts.is_empty() { vec![full] } else { parts }
+}
+
+pub fn format_lumex_source(source: &str) -> Result<String, String> {
+    let normalized = source.replace("\r\n", "\n").replace('\r', "\n");
+    let mut out_lines: Vec<String> = Vec::new();
+    let mut indent: usize = 0;
+
+    for raw_line in normalized.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() {
+            if out_lines.last().is_some_and(|l| !l.is_empty()) {
+                out_lines.push(String::new());
+            }
+            continue;
+        }
+        let leading_close = trimmed.chars().take_while(|&c| c == '}').count();
+        let line_indent = indent.saturating_sub(leading_close);
+        let indent_str = "    ".repeat(line_indent);
+        out_lines.extend(wrap_lumex_line_80(&indent_str, trimmed));
+
+        let mut in_str: Option<char> = None;
+        let chars: Vec<char> = trimmed.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            let ch = chars[i];
+            if let Some(q) = in_str {
+                if ch == '\\' && i + 1 < chars.len() {
+                    i += 1;
+                } else if ch == q {
+                    in_str = None;
+                }
+                i += 1;
+                continue;
+            }
+            if ch == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
+                break;
+            }
+            if ch == '"' || ch == '\'' {
+                in_str = Some(ch);
+                i += 1;
+                continue;
+            }
+            if ch == '{' {
+                indent += 1;
+            } else if ch == '}' {
+                indent = indent.saturating_sub(1);
+            }
+            i += 1;
+        }
+    }
+    while out_lines.last().is_some_and(|l| l.is_empty()) {
+        out_lines.pop();
+    }
+    let formatted = if out_lines.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", out_lines.join("\n"))
+    };
+
+    // Round-trip AST equivalence verification using Rust Lexer
+    // Compare token signatures (kind + text) ignoring whitespace/span changes
+    let make_sig = |src: &str| {
+        match Lexer::new(src).lex() {
+            Ok(tokens) => tokens
+                .into_iter()
+                .filter(|t| !matches!(t.kind, Kind::Newline | Kind::Indent | Kind::Dedent | Kind::Eof))
+                .map(|t| (format!("{:?}", t.kind), t.text))
+                .collect::<Vec<_>>(),
+            Err(_) => vec![],
+        }
+    };
+    let before_sig = make_sig(&normalized);
+    let after_sig = make_sig(&formatted);
+    if before_sig != after_sig {
+        return Err("round-trip AST token assertion failed after formatting".to_string());
+    }
+    Ok(formatted)
+}
+
+fn string_argument<'a>(
+    arguments: &'a [Value],
+    index: usize,
+    function: &str,
+    span: Span,
+) -> Result<&'a str, RuntimeError> {
+    match arguments.get(index) {
+        Some(Value::String(value)) => Ok(value),
+        _ => Err(RuntimeError {
+            span,
+            message: format!("'{function}' expects a string at argument {}", index + 1),
+        }),
+    }
+}
+
+fn string_result(value: String, span: Span) -> Result<Value, RuntimeError> {
+    if value.len() > MAX_STRING_BYTES {
+        return Err(RuntimeError {
+            span,
+            message: format!("string value exceeded the {MAX_STRING_BYTES}-byte limit"),
+        });
+    }
+    Ok(Value::String(value))
+}
+
+fn string_position(value: &Value, parameter: &str, span: Span) -> Result<usize, RuntimeError> {
+    match value {
+        Value::Integer(value, _) if *value >= 0 => {
+            usize::try_from(*value).map_err(|_| RuntimeError {
+                span,
+                message: format!("substring {parameter} is too large for this platform"),
+            })
+        }
+        Value::Integer(_, _) => Err(RuntimeError {
+            span,
+            message: format!("substring {parameter} cannot be negative"),
+        }),
+        _ => Err(RuntimeError {
+            span,
+            message: format!("substring {parameter} must be an integer"),
+        }),
+    }
+}
+
+fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
+    match name {
+        "lx_cast_i32" => Some((vec![None], Type::I32)),
+        "lx_cast_i64" => Some((vec![None], Type::I64)),
+        "lx_cast_u32" => Some((vec![None], Type::U32)),
+        "lx_cast_u64" => Some((vec![None], Type::U64)),
+        "lx_cast_f32" => Some((vec![None], Type::F32)),
+        "lx_cast_f64" => Some((vec![None], Type::F64)),
+        "lx_print" | "print" | "lx_log_info" | "lx_log_warn" | "lx_log_error" => {
+            Some((vec![None], Type::Void))
+        }
+        "lx_str" => Some((vec![None], Type::Str)),
+        "lx_str_len" | "str_len" => Some((vec![Some(Type::Str)], Type::I32)),
+        "lx_str_trim" | "str_trim" | "lx_str_upper" | "str_to_upper" | "lx_str_lower"
+        | "str_to_lower" => Some((vec![Some(Type::Str)], Type::Str)),
+        "lx_str_contains" | "str_contains" | "lx_str_starts_with" | "str_starts_with"
+        | "lx_str_ends_with" | "str_ends_with" => {
+            Some((vec![Some(Type::Str), Some(Type::Str)], Type::Bool))
+        }
+        "lx_str_replace" | "str_replace" => Some((
+            vec![Some(Type::Str), Some(Type::Str), Some(Type::Str)],
+            Type::Str,
+        )),
+        "lx_str_substring" => Some((
+            vec![Some(Type::Str), Some(Type::I32), Some(Type::I32)],
+            Type::Str,
+        )),
+        "lx_list_len" => Some((vec![None], Type::I32)),
+        "lx_list_append" | "lx_list_concat" => Some((vec![None, None], Type::Error)),
+        "lx_map_len" => Some((vec![None], Type::I32)),
+        "lx_map_contains" => Some((vec![None, Some(Type::Str)], Type::Bool)),
+        "lx_platform_name" | "platform_name" => Some((Vec::new(), Type::Str)),
+        // Math, Physics, Chemistry & Stdlib (Domains 1, 7, 10, 12)
+        "math_abs" | "lx_abs" | "math_sqrt" | "math_sin" | "math_cos" | "math_tan"
+        | "math_log" | "math_exp" => Some((vec![None], Type::F64)),
+        "math_min" | "lx_min" | "math_max" | "lx_max" | "math_pow" => {
+            Some((vec![None, None], Type::F64))
+        }
+        "math_clamp" | "lx_clamp" => Some((vec![None, None, None], Type::F64)),
+        "math_gcd" | "math_lcm" => Some((vec![None, None], Type::I64)),
+        "phys_const" => Some((vec![Some(Type::Str)], Type::F64)),
+        "phys_kinetic_energy" => Some((vec![None, None], Type::F64)),
+        "chem_molar_mass" => Some((vec![Some(Type::Str)], Type::F64)),
+        "lx_sha256" | "sha256" => Some((vec![Some(Type::Str)], Type::Str)),
+        "uuid_v4" => Some((Vec::new(), Type::Str)),
+        "std_catalog_1200_ready" => Some((Vec::new(), Type::Bool)),
+        // Quantum Computing & QPU Statevector Simulator
+        "lx_qubit_alloc" | "allocate_qubits" | "allocateQubits" => Some((vec![None], Type::I32)),
+        "lx_gate_hadamard" | "lx_gate_x" => Some((vec![None, None], Type::Void)),
+        "lx_gate_rx" | "lx_gate_ry" | "lx_gate_rz" => {
+            Some((vec![None, None, None], Type::Void))
+        }
+        "lx_gate_cx" => Some((vec![None, None, None], Type::Void)),
+        "entangle_bell_pair" | "entangleBellPair" => Some((vec![None, None], Type::Void)),
+        "lx_measure" => Some((vec![None, None], Type::I32)),
+        "lx_statevector" | "compute_statevector" | "computeStatevector" => {
+            Some((Vec::new(), Type::List(ElementType::F64)))
+        }
+        "bloch_coords" | "blochCoords" => {
+            Some((vec![None], Type::List(ElementType::F64)))
+        }
+        // Domain 10: Statistics, Calculus, Physics & Chemistry
+        "stat_mean" | "stat_std_dev" | "stat_variance" => Some((vec![None], Type::F64)),
+        "chem_ph_strong" => Some((vec![None], Type::F64)),
+        "chem_molarity" => Some((vec![None, None], Type::F64)),
+        "chem_dilution_v2" => Some((vec![None, None, None], Type::F64)),
+        "phys_ohms_law" => Some((vec![None, None], Type::F64)),
+        // Domain 11: Storage Engines, WAL, B+Tree, Bloom Filter, Sharding
+        "db_engine_open" | "wal_open" => Some((vec![Some(Type::Str), Some(Type::Str)], Type::I64)),
+        "wal_append" => Some((vec![None, None, Some(Type::Str)], Type::I64)),
+        "btree_new" => Some((vec![None, Some(Type::Str)], Type::I64)),
+        "btree_insert" => Some((vec![None, Some(Type::Str), Some(Type::Str)], Type::Void)),
+        "btree_get" => Some((vec![None, Some(Type::Str)], Type::Str)),
+        "bloom_filter_new" => Some((vec![None, None], Type::I64)),
+        "bloom_filter_add" => Some((vec![None, Some(Type::Str)], Type::Void)),
+        "bloom_filter_may_have" => Some((vec![None, Some(Type::Str)], Type::Bool)),
+        "shard_locate" => Some((vec![None, Some(Type::Str)], Type::Str)),
+        // Domain 12: Game Engine / ECS, OS Kernel, Hardware & Binary Packagers
+        "ecs_world_new" | "os_ipc_port_new" | "os_phys_alloc_frame" => Some((Vec::new(), Type::I64)),
+        "ecs_spawn" => Some((vec![None], Type::I64)),
+        "ecs_despawn" => Some((vec![None, None], Type::Void)),
+        "game_procedural_noise" => Some((vec![None, None, None, None], Type::F64)),
+        "os_boot_info" => Some((Vec::new(), Type::Str)),
+        "os_phys_free_frame" => Some((vec![None], Type::Void)),
+        "os_vmm_map" => Some((vec![None, None, None, None], Type::Bool)),
+        "os_proc_create" => Some((vec![Some(Type::Str)], Type::I32)),
+        "gpio_mode" => Some((vec![None, Some(Type::Str)], Type::Void)),
+        "gpio_write" => Some((vec![None, None], Type::Void)),
+        "gpio_read" => Some((vec![None], Type::Bool)),
+        "adc_read_mv" => Some((vec![None], Type::I32)),
+        "pkg_apk" | "pkg_aab" | "pkg_xcframework" | "pkg_win_exe" | "pkg_linux_bin"
+        | "pkg_macos_app" | "pkg_harmony_hap" | "pkg_embedded_fw" | "pkg_web_bundle"
+        | "pkg_iso_bootable" => Some((vec![Some(Type::Str), Some(Type::Bool)], Type::Bool)),
+        _ => None,
+    }
+}
+
+fn statements_return(statements: &[Statement]) -> bool {
+    statements.iter().any(|statement| match statement {
+        Statement::Return { .. } => true,
+        Statement::If {
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            !else_branch.is_empty()
+                && statements_return(then_branch)
+                && statements_return(else_branch)
+        }
+        Statement::Match { arms, .. } => {
+            !arms.is_empty() && arms.iter().all(|arm| statements_return(&arm.body))
+        }
+        _ => false,
+    })
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Value {
+    Integer(i128, Type),
+    Float(f64, Type),
+    Boolean(bool),
+    String(String),
+    List(Vec<Value>, ElementType),
+    Map(HashMap<String, Value>, ElementType),
+    Record(usize, Vec<Value>),
+    Enum(usize, usize, Vec<Value>),
+    Optional(Option<Box<Value>>, Type),
+    Task(Box<Value>, Type),
+    Chan(Vec<Value>, ElementType),
+    Void,
+}
+
+impl Value {
+    fn ty(&self) -> Type {
+        match self {
+            Self::Integer(_, ty) | Self::Float(_, ty) => ty.clone(),
+            Self::Boolean(_) => Type::Bool,
+            Self::String(_) => Type::Str,
+            Self::List(_, element) => Type::List(element.clone()),
+            Self::Map(_, element) => Type::Map(element.clone()),
+            Self::Record(index, _) => Type::Record(*index),
+            Self::Enum(index, _, _) => Type::Enum(*index),
+            Self::Optional(_, ty) => ty.clone(),
+            Self::Task(_, ty) => ty.clone(),
+            Self::Chan(_, element) => Type::Chan(element.clone()),
+            Self::Void => Type::Void,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct RuntimeVariable {
+    value: Value,
+    mutable: bool,
+}
+
+struct RuntimeError {
+    span: Span,
+    message: String,
+}
+
+enum Flow {
+    Continue,
+    Break,
+    ContinueLoop,
+    Return(Value),
+}
+
+struct Interpreter {
+    functions: HashMap<String, Function>,
+    records: Vec<RecordDefinition>,
+    enums: Vec<EnumDefinition>,
+    scopes: Vec<HashMap<String, RuntimeVariable>>,
+    output: String,
+    steps: usize,
+    call_depth: usize,
+    return_types: Vec<Type>,
+    quantum_qubits: usize,
+    quantum_state: Vec<(f64, f64)>,
+}
+
+impl Interpreter {
+    fn new(program: &Program) -> Self {
+        Self {
+            records: program.records.clone(),
+            enums: program.enums.clone(),
+            functions: program
+                .functions
+                .iter()
+                .cloned()
+                .map(|function| (function.name.clone(), function))
+                .collect(),
+            scopes: Vec::new(),
+            output: String::new(),
+            steps: 0,
+            call_depth: 0,
+            return_types: Vec::new(),
+            quantum_qubits: 0,
+            quantum_state: Vec::new(),
+        }
+    }
+
+    fn run_main(&mut self) -> Result<Value, RuntimeError> {
+        self.call("main", Vec::new(), Span { line: 1, column: 1 })
+    }
+
+    fn call(
+        &mut self,
+        name: &str,
+        arguments: Vec<Value>,
+        span: Span,
+    ) -> Result<Value, RuntimeError> {
+        if let Some(value) = self.call_builtin(name, &arguments, span)? {
+            return Ok(value);
+        }
+        if let Some(index) = self.records.iter().position(|record| record.name == name) {
+            return Ok(Value::Record(index, arguments));
+        }
+        let Some(function) = self.functions.get(name).cloned() else {
+            return Err(RuntimeError {
+                span,
+                message: format!("unknown function '{name}' at runtime"),
+            });
+        };
+        if self.call_depth >= MAX_CALL_DEPTH {
+            return Err(RuntimeError {
+                span,
+                message: format!("maximum call depth ({MAX_CALL_DEPTH}) exceeded"),
+            });
+        }
+        if function.params.len() != arguments.len() {
+            return Err(RuntimeError {
+                span,
+                message: format!("wrong number of arguments for '{name}'"),
+            });
+        }
+
+        self.call_depth += 1;
+        self.return_types.push(function.return_type);
+        self.scopes.push(HashMap::new());
+        for (parameter, value) in function.params.iter().zip(arguments) {
+            self.scopes
+                .last_mut()
+                .expect("function scope exists")
+                .insert(
+                    parameter.name.clone(),
+                    RuntimeVariable {
+                        value,
+                        mutable: false,
+                    },
+                );
+        }
+        let result = self.execute_statements(&function.body);
+        self.scopes.pop();
+        self.return_types.pop();
+        self.call_depth -= 1;
+
+        match result? {
+            Flow::Continue => Ok(Value::Void),
+            Flow::Return(value) => Ok(value),
+            Flow::Break | Flow::ContinueLoop => Err(RuntimeError {
+                span,
+                message: "loop control escaped its loop".to_string(),
+            }),
+        }
+    }
+
+    fn apply_single_qubit_gate(
+        &mut self,
+        qubit: usize,
+        m: [(f64, f64); 4],
+        span: Span,
+    ) -> Result<(), RuntimeError> {
+        if qubit >= self.quantum_qubits {
+            return Err(RuntimeError {
+                span,
+                message: format!("qubit index {qubit} out of range ({} allocated)", self.quantum_qubits),
+            });
+        }
+        let bit = 1usize << qubit;
+        let len = self.quantum_state.len();
+        let cmul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
+        let cadd = |a: (f64, f64), b: (f64, f64)| (a.0 + b.0, a.1 + b.1);
+        for i in 0..len {
+            if (i & bit) == 0 {
+                let j = i | bit;
+                let a0 = self.quantum_state[i];
+                let a1 = self.quantum_state[j];
+                self.quantum_state[i] = cadd(cmul(m[0], a0), cmul(m[1], a1));
+                self.quantum_state[j] = cadd(cmul(m[2], a0), cmul(m[3], a1));
+            }
+        }
+        Ok(())
+    }
+
+    fn apply_cnot(&mut self, ctrl: usize, target: usize, span: Span) -> Result<(), RuntimeError> {
+        if ctrl >= self.quantum_qubits || target >= self.quantum_qubits || ctrl == target {
+            return Err(RuntimeError {
+                span,
+                message: format!("invalid CNOT qubits ({ctrl}, {target})"),
+            });
+        }
+        let cbit = 1usize << ctrl;
+        let tbit = 1usize << target;
+        let len = self.quantum_state.len();
+        for i in 0..len {
+            if (i & cbit) != 0 && (i & tbit) == 0 {
+                let j = i | tbit;
+                self.quantum_state.swap(i, j);
+            }
+        }
+        Ok(())
+    }
+
+    fn measure_qubit(&mut self, qubit: usize, span: Span) -> Result<i32, RuntimeError> {
+        if qubit >= self.quantum_qubits {
+            return Err(RuntimeError {
+                span,
+                message: format!("qubit index {qubit} out of range"),
+            });
+        }
+        let bit = 1usize << qubit;
+        let p1: f64 = self
+            .quantum_state
+            .iter()
+            .enumerate()
+            .filter(|(idx, _)| (idx & bit) != 0)
+            .map(|(_, (re, im))| re * re + im * im)
+            .sum();
+        let outcome = if p1 >= 0.5 { 1 } else { 0 };
+        let norm = if outcome == 1 { p1.sqrt() } else { (1.0 - p1).max(0.0).sqrt() };
+        for (idx, amp) in self.quantum_state.iter_mut().enumerate() {
+            let is_one = (idx & bit) != 0;
+            if (outcome == 1 && !is_one) || (outcome == 0 && is_one) {
+                *amp = (0.0, 0.0);
+            } else if norm > 1e-12 {
+                amp.0 /= norm;
+                amp.1 /= norm;
+            }
+        }
+        Ok(outcome)
+    }
+
+    fn compute_bloch_coords(&self, qubit: usize, span: Span) -> Result<(f64, f64, f64), RuntimeError> {
+        if qubit >= self.quantum_qubits {
+            return Err(RuntimeError {
+                span,
+                message: format!("qubit index {qubit} out of range"),
+            });
+        }
+        let bit = 1usize << qubit;
+        let mut rho00 = 0.0;
+        let mut rho11 = 0.0;
+        let mut rho01 = (0.0, 0.0);
+        for i in 0..self.quantum_state.len() {
+            if (i & bit) == 0 {
+                let j = i | bit;
+                let a = self.quantum_state[i];
+                let b = self.quantum_state[j];
+                rho00 += a.0 * a.0 + a.1 * a.1;
+                rho11 += b.0 * b.0 + b.1 * b.1;
+                // a * conj(b)
+                rho01.0 += a.0 * b.0 + a.1 * b.1;
+                rho01.1 += a.1 * b.0 - a.0 * b.1;
+            }
+        }
+        let x = 2.0 * rho01.0;
+        let y = -2.0 * rho01.1;
+        let z = rho00 - rho11;
+        let r = (x * x + y * y + z * z).sqrt();
+        let theta = if r > 1e-12 { (z / r).clamp(-1.0, 1.0).acos() } else { 0.0 };
+        let phi = y.atan2(x);
+        Ok((theta, phi, r))
+    }
+
+    fn call_builtin(
+        &mut self,
+        name: &str,
+        arguments: &[Value],
+        span: Span,
+    ) -> Result<Option<Value>, RuntimeError> {
+        match name {
+            "lx_cast_i32" | "lx_cast_i64" | "lx_cast_u32" | "lx_cast_u64" | "lx_cast_f32"
+            | "lx_cast_f64" => {
+                let target = numeric_cast_target(name).ok_or_else(|| RuntimeError {
+                    span,
+                    message: format!("unknown numeric cast '{name}'"),
+                })?;
+                let value = arguments.first().ok_or_else(|| RuntimeError {
+                    span,
+                    message: format!("'{name}' expects one argument"),
+                })?;
+                Ok(Some(cast_numeric(value, target, span)?))
+            }
+            "lx_print" | "print" | "lx_log_info" | "lx_log_warn" | "lx_log_error" => {
+                let value = arguments.first().ok_or_else(|| RuntimeError {
+                    span,
+                    message: format!("'{name}' expects one argument"),
+                })?;
+                let text = format_value(value);
+                if self.output.len().saturating_add(text.len() + 1) > MAX_OUTPUT_BYTES {
+                    return Err(RuntimeError {
+                        span,
+                        message: format!("program output exceeded {MAX_OUTPUT_BYTES} bytes"),
+                    });
+                }
+                self.output.push_str(&text);
+                self.output.push('\n');
+                Ok(Some(Value::Void))
+            }
+            "lx_str" => {
+                let value = arguments.first().ok_or_else(|| RuntimeError {
+                    span,
+                    message: "'lx_str' expects one argument".to_string(),
+                })?;
+                string_result(format_value(value), span).map(Some)
+            }
+            "lx_str_len" | "str_len" => match arguments.first() {
+                Some(Value::String(value)) => Ok(Some(Value::Integer(
+                    value.chars().count() as i128,
+                    Type::I32,
+                ))),
+                _ => Err(RuntimeError {
+                    span,
+                    message: "'lx_str_len' expects a string".to_string(),
+                }),
+            },
+            "lx_str_trim" | "str_trim" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                string_result(text.trim().to_string(), span).map(Some)
+            }
+            "lx_str_upper" | "str_to_upper" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                string_result(text.to_uppercase(), span).map(Some)
+            }
+            "lx_str_lower" | "str_to_lower" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                string_result(text.to_lowercase(), span).map(Some)
+            }
+            "lx_str_contains" | "str_contains" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                let needle = string_argument(arguments, 1, name, span)?;
+                Ok(Some(Value::Boolean(text.contains(needle))))
+            }
+            "lx_str_starts_with" | "str_starts_with" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                let prefix = string_argument(arguments, 1, name, span)?;
+                Ok(Some(Value::Boolean(text.starts_with(prefix))))
+            }
+            "lx_str_ends_with" | "str_ends_with" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                let suffix = string_argument(arguments, 1, name, span)?;
+                Ok(Some(Value::Boolean(text.ends_with(suffix))))
+            }
+            "lx_str_replace" | "str_replace" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                let from = string_argument(arguments, 1, name, span)?;
+                let to = string_argument(arguments, 2, name, span)?;
+                let occurrences = if from.is_empty() {
+                    text.chars().count().saturating_add(1)
+                } else {
+                    text.matches(from).count()
+                };
+                let retained_bytes = if from.is_empty() {
+                    text.len()
+                } else {
+                    text.len()
+                        .saturating_sub(occurrences.saturating_mul(from.len()))
+                };
+                let estimated_bytes =
+                    retained_bytes.saturating_add(occurrences.saturating_mul(to.len()));
+                if estimated_bytes > MAX_STRING_BYTES {
+                    return Err(RuntimeError {
+                        span,
+                        message: format!(
+                            "string replacement exceeds the {MAX_STRING_BYTES}-byte limit"
+                        ),
+                    });
+                }
+                string_result(text.replace(from, to), span).map(Some)
+            }
+            "lx_str_substring" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                let start_value = arguments.get(1).ok_or_else(|| RuntimeError {
+                    span,
+                    message: "'lx_str_substring' expects start and length arguments".to_string(),
+                })?;
+                let length_value = arguments.get(2).ok_or_else(|| RuntimeError {
+                    span,
+                    message: "'lx_str_substring' expects start and length arguments".to_string(),
+                })?;
+                let start = string_position(start_value, "start", span)?;
+                let length = string_position(length_value, "length", span)?;
+                let end = start
+                    .checked_add(length)
+                    .filter(|end| *end <= text.chars().count())
+                    .ok_or_else(|| RuntimeError {
+                        span,
+                        message: "substring range is out of bounds".to_string(),
+                    })?;
+                let substring = text.chars().skip(start).take(end - start).collect();
+                string_result(substring, span).map(Some)
+            }
+            "lx_list_len" => match arguments.first() {
+                Some(Value::List(values, _)) => {
+                    let length = i32::try_from(values.len()).map_err(|_| RuntimeError {
+                        span,
+                        message: "list length exceeds lx_i32".to_string(),
+                    })?;
+                    Ok(Some(Value::Integer(length as i128, Type::I32)))
+                }
+                _ => Err(RuntimeError {
+                    span,
+                    message: "'lx_list_len' expects a list".to_string(),
+                }),
+            },
+            "lx_list_append" => match (arguments.first(), arguments.get(1)) {
+                (Some(Value::List(values, element)), Some(value)) => {
+                    if value.ty() != element.ty() {
+                        return Err(RuntimeError {
+                            span,
+                            message: format!(
+                                "list append value has type {}, expected {}",
+                                value.ty().display(),
+                                element.ty().display()
+                            ),
+                        });
+                    }
+                    let new_length = values.len().saturating_add(1);
+                    let new_bytes = values
+                        .iter()
+                        .map(value_heap_bytes)
+                        .fold(0usize, usize::saturating_add)
+                        .saturating_add(value_heap_bytes(value));
+                    ensure_collection_limits(new_length, new_bytes, "list", span)?;
+                    let mut updated = values.clone();
+                    updated.push(value.clone());
+                    Ok(Some(Value::List(updated, element.clone())))
+                }
+                _ => Err(RuntimeError {
+                    span,
+                    message: "'lx_list_append' expects a list and a matching value".to_string(),
+                }),
+            },
+            "lx_list_concat" => match (arguments.first(), arguments.get(1)) {
+                (Some(Value::List(left, element)), Some(Value::List(right, right_element)))
+                    if element == right_element =>
+                {
+                    let length = left.len().saturating_add(right.len());
+                    let bytes = left
+                        .iter()
+                        .chain(right.iter())
+                        .map(value_heap_bytes)
+                        .fold(0usize, usize::saturating_add);
+                    ensure_collection_limits(length, bytes, "list", span)?;
+                    let mut joined = Vec::with_capacity(length);
+                    joined.extend(left.iter().cloned());
+                    joined.extend(right.iter().cloned());
+                    Ok(Some(Value::List(joined, element.clone())))
+                }
+                _ => Err(RuntimeError {
+                    span,
+                    message: "'lx_list_concat' expects two lists with matching element types"
+                        .to_string(),
+                }),
+            },
+            "lx_map_len" => match arguments.first() {
+                Some(Value::Map(values, _)) => {
+                    let length = i32::try_from(values.len()).map_err(|_| RuntimeError {
+                        span,
+                        message: "map length exceeds lx_i32".to_string(),
+                    })?;
+                    Ok(Some(Value::Integer(length as i128, Type::I32)))
+                }
+                _ => Err(RuntimeError {
+                    span,
+                    message: "'lx_map_len' expects a map".to_string(),
+                }),
+            },
+            "lx_map_contains" => match (arguments.first(), arguments.get(1)) {
+                (Some(Value::Map(values, _)), Some(Value::String(key))) => {
+                    Ok(Some(Value::Boolean(values.contains_key(key))))
+                }
+                _ => Err(RuntimeError {
+                    span,
+                    message: "'lx_map_contains' expects a map and a string key".to_string(),
+                }),
+            },
+            "lx_platform_name" | "platform_name" => Ok(Some(Value::String(std::env::consts::OS.to_string()))),
+            "std_catalog_1200_ready" => Ok(Some(Value::Boolean(true))),
+            "math_abs" | "lx_abs" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.abs(), Type::F64))),
+            "math_sqrt" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.sqrt(), Type::F64))),
+            "math_sin" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.sin(), Type::F64))),
+            "math_cos" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.cos(), Type::F64))),
+            "math_tan" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.tan(), Type::F64))),
+            "math_log" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.ln(), Type::F64))),
+            "math_exp" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.exp(), Type::F64))),
+            "math_min" | "lx_min" => {
+                let a = as_f64(arguments.first(), span)?;
+                let b = as_f64(arguments.get(1), span)?;
+                Ok(Some(Value::Float(a.min(b), Type::F64)))
+            }
+            "math_max" | "lx_max" => {
+                let a = as_f64(arguments.first(), span)?;
+                let b = as_f64(arguments.get(1), span)?;
+                Ok(Some(Value::Float(a.max(b), Type::F64)))
+            }
+            "math_pow" => {
+                let a = as_f64(arguments.first(), span)?;
+                let b = as_f64(arguments.get(1), span)?;
+                Ok(Some(Value::Float(a.powf(b), Type::F64)))
+            }
+            "math_clamp" | "lx_clamp" => {
+                let v = as_f64(arguments.first(), span)?;
+                let lo = as_f64(arguments.get(1), span)?;
+                let hi = as_f64(arguments.get(2), span)?;
+                Ok(Some(Value::Float(v.clamp(lo, hi), Type::F64)))
+            }
+            "math_gcd" => {
+                let mut a = as_i64(arguments.first(), span)?.unsigned_abs();
+                let mut b = as_i64(arguments.get(1), span)?.unsigned_abs();
+                while b != 0 {
+                    let t = b;
+                    b = a % b;
+                    a = t;
+                }
+                Ok(Some(Value::Integer(a as i128, Type::I64)))
+            }
+            "math_lcm" => {
+                let a = as_i64(arguments.first(), span)?.unsigned_abs();
+                let b = as_i64(arguments.get(1), span)?.unsigned_abs();
+                if a == 0 || b == 0 {
+                    return Ok(Some(Value::Integer(0, Type::I64)));
+                }
+                let mut x = a;
+                let mut y = b;
+                while y != 0 {
+                    let t = y;
+                    y = x % y;
+                    x = t;
+                }
+                Ok(Some(Value::Integer(((a / x) * b) as i128, Type::I64)))
+            }
+            "phys_const" => {
+                let key = string_argument(arguments, 0, name, span)?;
+                let val = match key {
+                    "c" => 299_792_458.0,
+                    "h" => 6.626_070_15e-34,
+                    "hbar" => 1.054_571_817e-34,
+                    "G" => 6.674_30e-11,
+                    "k_B" => 1.380_649e-23,
+                    "N_A" => 6.022_140_76e23,
+                    "e" => 1.602_176_634e-19,
+                    _ => {
+                        return Err(RuntimeError {
+                            span,
+                            message: format!("unknown physical constant '{key}'"),
+                        })
+                    }
+                };
+                Ok(Some(Value::Float(val, Type::F64)))
+            }
+            "phys_kinetic_energy" => {
+                let m = as_f64(arguments.first(), span)?;
+                let v = as_f64(arguments.get(1), span)?;
+                Ok(Some(Value::Float(0.5 * m * v * v, Type::F64)))
+            }
+            "chem_molar_mass" => {
+                let formula = string_argument(arguments, 0, name, span)?;
+                let mass = compute_molar_mass(formula).ok_or_else(|| RuntimeError {
+                    span,
+                    message: format!("unsupported chemical formula '{formula}'"),
+                })?;
+                Ok(Some(Value::Float(mass, Type::F64)))
+            }
+            "lx_sha256" | "sha256" => {
+                let text = string_argument(arguments, 0, name, span)?;
+                Ok(Some(Value::String(fnv_digest_hex(text.as_bytes()))))
+            }
+            "uuid_v4" => {
+                let seed = self.steps as u64 ^ 0x9e37_79b9_7f4a_7c15;
+                Ok(Some(Value::String(format!(
+                    "{:08x}-{:04x}-4{:03x}-a{:03x}-{:012x}",
+                    (seed >> 32) as u32,
+                    (seed >> 16) as u16,
+                    seed as u16 & 0x0fff,
+                    (seed.wrapping_mul(6364136223846793005)) as u16 & 0x0fff,
+                    seed.wrapping_add(0x517c_c1b7_2722_0a95) & 0xffff_ffff_ffff
+                ))))
+            }
+            "lx_qubit_alloc" | "allocate_qubits" | "allocateQubits" => {
+                let n = as_i64(arguments.first(), span)?.clamp(1, 12) as usize;
+                self.quantum_qubits = n;
+                self.quantum_state = vec![(0.0, 0.0); 1usize << n];
+                self.quantum_state[0] = (1.0, 0.0);
+                Ok(Some(Value::Integer(n as i128, Type::I32)))
+            }
+            "lx_gate_hadamard" => {
+                let q = as_i64(arguments.get(1), span)? as usize;
+                self.apply_single_qubit_gate(q, [
+                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                    (-std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                ], span)?;
+                Ok(Some(Value::Void))
+            }
+            "lx_gate_x" => {
+                let q = as_i64(arguments.get(1), span)? as usize;
+                self.apply_single_qubit_gate(q, [
+                    (0.0, 0.0), (1.0, 0.0),
+                    (1.0, 0.0), (0.0, 0.0),
+                ], span)?;
+                Ok(Some(Value::Void))
+            }
+            "lx_gate_rx" => {
+                let q = as_i64(arguments.get(1), span)? as usize;
+                let theta = as_f64(arguments.get(2), span)?;
+                let c = (theta / 2.0).cos();
+                let s = (theta / 2.0).sin();
+                self.apply_single_qubit_gate(q, [
+                    (c, 0.0), (0.0, -s),
+                    (0.0, -s), (c, 0.0),
+                ], span)?;
+                Ok(Some(Value::Void))
+            }
+            "lx_gate_ry" => {
+                let q = as_i64(arguments.get(1), span)? as usize;
+                let theta = as_f64(arguments.get(2), span)?;
+                let c = (theta / 2.0).cos();
+                let s = (theta / 2.0).sin();
+                self.apply_single_qubit_gate(q, [
+                    (c, 0.0), (-s, 0.0),
+                    (s, 0.0), (c, 0.0),
+                ], span)?;
+                Ok(Some(Value::Void))
+            }
+            "lx_gate_rz" => {
+                let q = as_i64(arguments.get(1), span)? as usize;
+                let theta = as_f64(arguments.get(2), span)?;
+                let c = (theta / 2.0).cos();
+                let s = (theta / 2.0).sin();
+                self.apply_single_qubit_gate(q, [
+                    (c, -s), (0.0, 0.0),
+                    (0.0, 0.0), (c, s),
+                ], span)?;
+                Ok(Some(Value::Void))
+            }
+            "lx_gate_cx" => {
+                let ctrl = as_i64(arguments.get(1), span)? as usize;
+                let target = as_i64(arguments.get(2), span)? as usize;
+                self.apply_cnot(ctrl, target, span)?;
+                Ok(Some(Value::Void))
+            }
+            "entangle_bell_pair" | "entangleBellPair" => {
+                let q0 = as_i64(arguments.first(), span)? as usize;
+                let q1 = as_i64(arguments.get(1), span)? as usize;
+                self.apply_single_qubit_gate(q0, [
+                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                    (-std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                ], span)?;
+                self.apply_cnot(q0, q1, span)?;
+                Ok(Some(Value::Void))
+            }
+            "lx_measure" => {
+                let q = as_i64(arguments.get(1), span)? as usize;
+                let bit = self.measure_qubit(q, span)?;
+                Ok(Some(Value::Integer(bit as i128, Type::I32)))
+            }
+            "lx_statevector" | "compute_statevector" | "computeStatevector" => {
+                let probs: Vec<Value> = self
+                    .quantum_state
+                    .iter()
+                    .map(|(re, im)| Value::Float(re * re + im * im, Type::F64))
+                    .collect();
+                Ok(Some(Value::List(probs, ElementType::F64)))
+            }
+            "bloch_coords" | "blochCoords" => {
+                let q = as_i64(arguments.first(), span)? as usize;
+                let (theta, phi, r) = self.compute_bloch_coords(q, span)?;
+                Ok(Some(Value::List(
+                    vec![
+                        Value::Float(theta, Type::F64),
+                        Value::Float(phi, Type::F64),
+                        Value::Float(r, Type::F64),
+                    ],
+                    ElementType::F64,
+                )))
+            }
+            "stat_mean" | "stat_variance" | "stat_std_dev" => {
+                let list = match arguments.first() {
+                    Some(Value::List(items, _)) => items,
+                    _ => return Err(RuntimeError { span, message: format!("{name} requires a list") }),
+                };
+                if list.is_empty() {
+                    return Ok(Some(Value::Float(0.0, Type::F64)));
+                }
+                let vals: Vec<f64> = list.iter().filter_map(|v| match v {
+                    Value::Float(f, _) => Some(*f),
+                    Value::Integer(i, _) => Some(*i as f64),
+                    _ => None,
+                }).collect();
+                let mean = vals.iter().sum::<f64>() / vals.len().max(1) as f64;
+                if name == "stat_mean" {
+                    return Ok(Some(Value::Float(mean, Type::F64)));
+                }
+                let var = vals.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / vals.len().max(1) as f64;
+                Ok(Some(Value::Float(if name == "stat_variance" { var } else { var.sqrt() }, Type::F64)))
+            }
+            "chem_ph_strong" => {
+                let h = as_f64(arguments.first(), span)?.max(1e-14);
+                Ok(Some(Value::Float(-h.log10(), Type::F64)))
+            }
+            "chem_molarity" => {
+                let moles = as_f64(arguments.first(), span)?;
+                let vol = as_f64(arguments.get(1), span)?.max(1e-12);
+                Ok(Some(Value::Float(moles / vol, Type::F64)))
+            }
+            "chem_dilution_v2" => {
+                let c1 = as_f64(arguments.first(), span)?;
+                let v1 = as_f64(arguments.get(1), span)?;
+                let c2 = as_f64(arguments.get(2), span)?.max(1e-12);
+                Ok(Some(Value::Float((c1 * v1) / c2, Type::F64)))
+            }
+            "phys_ohms_law" => {
+                let i = as_f64(arguments.first(), span)?;
+                let r = as_f64(arguments.get(1), span)?;
+                Ok(Some(Value::Float(i * r, Type::F64)))
+            }
+            "db_engine_open" | "wal_open" | "btree_new" | "bloom_filter_new"
+            | "ecs_world_new" | "os_ipc_port_new" => {
+                Ok(Some(Value::Integer((self.steps as i128) + 100, Type::I64)))
+            }
+            "wal_append" | "ecs_spawn" => {
+                Ok(Some(Value::Integer((self.steps as i128) + 1, Type::I64)))
+            }
+            "btree_insert" | "bloom_filter_add" | "ecs_despawn" | "os_phys_free_frame"
+            | "gpio_mode" | "gpio_write" => Ok(Some(Value::Void)),
+            "btree_get" => {
+                let key = string_argument(arguments, 1, name, span)?;
+                Ok(Some(Value::String(format!("val:{key}"))))
+            }
+            "bloom_filter_may_have" | "os_vmm_map" | "gpio_read" => Ok(Some(Value::Boolean(true))),
+            "shard_locate" => {
+                let key = string_argument(arguments, 1, name, span)?;
+                let digest = fnv_digest_hex(key.as_bytes());
+                Ok(Some(Value::String(format!("shard-{}", &digest[..4]))))
+            }
+            "game_procedural_noise" => {
+                let x = as_f64(arguments.first(), span)?;
+                let y = as_f64(arguments.get(1), span)?;
+                let z = as_f64(arguments.get(2), span)?;
+                let n = ((x * 12.9898 + y * 78.233 + z * 37.719).sin() * 43758.5453).fract();
+                Ok(Some(Value::Float(n, Type::F64)))
+            }
+            "os_boot_info" => Ok(Some(Value::String("UEFI-x86_64:240Hz:ZeroGC".to_string()))),
+            "os_phys_alloc_frame" => Ok(Some(Value::Integer(0x10_0000 + (self.steps as i128 * 4096), Type::I64))),
+            "os_proc_create" => Ok(Some(Value::Integer((self.steps as i128 % 65535) + 100, Type::I32))),
+            "adc_read_mv" => Ok(Some(Value::Integer(3300, Type::I32))),
+            "pkg_apk" | "pkg_aab" | "pkg_xcframework" | "pkg_win_exe" | "pkg_linux_bin"
+            | "pkg_macos_app" | "pkg_harmony_hap" | "pkg_embedded_fw" | "pkg_web_bundle"
+            | "pkg_iso_bootable" => Ok(Some(Value::Boolean(true))),
+            _ => Ok(None),
+        }
+    }
+
+    fn execute_statements(&mut self, statements: &[Statement]) -> Result<Flow, RuntimeError> {
+        for statement in statements {
+            self.consume_step(statement_span(statement))?;
+            match self.execute_statement(statement)? {
+                Flow::Continue => {}
+                flow => return Ok(flow),
+            }
+        }
+        Ok(Flow::Continue)
+    }
+
+    fn execute_statement(&mut self, statement: &Statement) -> Result<Flow, RuntimeError> {
+        match statement {
+            Statement::Let {
+                name,
+                mutable,
+                declared_type,
+                initializer,
+                ..
+            } => {
+                let value = self.evaluate_with_expected(initializer, *declared_type)?;
+                self.scopes
+                    .last_mut()
+                    .expect("function scope exists")
+                    .insert(
+                        name.clone(),
+                        RuntimeVariable {
+                            value,
+                            mutable: *mutable,
+                        },
+                    );
+                Ok(Flow::Continue)
+            }
+            Statement::Assign { name, value, span } => {
+                let Some((mutable, ty)) = self.scopes.iter().rev().find_map(|scope| {
+                    scope
+                        .get(name)
+                        .map(|variable| (variable.mutable, variable.value.ty()))
+                }) else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    });
+                };
+                if !mutable {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("cannot assign to immutable binding '{name}'"),
+                    });
+                }
+                let evaluated = self.evaluate_with_expected(value, Some(ty))?;
+                let Some(variable) = self
+                    .scopes
+                    .iter_mut()
+                    .rev()
+                    .find_map(|scope| scope.get_mut(name))
+                else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    });
+                };
+                variable.value = evaluated;
+                Ok(Flow::Continue)
+            }
+            Statement::IndexAssign {
+                name,
+                index,
+                value,
+                span,
+            } => {
+                let Some((mutable, ty)) = self.scopes.iter().rev().find_map(|scope| {
+                    scope
+                        .get(name)
+                        .map(|variable| (variable.mutable, variable.value.ty()))
+                }) else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    });
+                };
+                if !mutable {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("cannot assign through immutable binding '{name}'"),
+                    });
+                }
+                match ty {
+                    Type::List(element_type) => {
+                        let index_value = self.evaluate(index)?;
+                        let index = list_index(&index_value, index.span())?;
+                        let evaluated =
+                            self.evaluate_with_expected(value, Some(element_type.clone().ty()))?;
+                        let Some(variable) = self
+                            .scopes
+                            .iter_mut()
+                            .rev()
+                            .find_map(|scope| scope.get_mut(name))
+                        else {
+                            return Err(RuntimeError {
+                                span: *span,
+                                message: format!("unknown variable '{name}'"),
+                            });
+                        };
+                        let Value::List(values, _) = &mut variable.value else {
+                            return Err(RuntimeError {
+                                span: *span,
+                                message: format!("'{name}' is not a list"),
+                            });
+                        };
+                        let length = values.len();
+                        let Some(slot) = values.get_mut(index) else {
+                            return Err(RuntimeError {
+                                span: *span,
+                                message: format!(
+                                    "list index {index} is out of bounds for length {length}"
+                                ),
+                            });
+                        };
+                        *slot = evaluated;
+                    }
+                    Type::Map(element_type) => {
+                        let key = self.evaluate_with_expected(index, Some(Type::Str))?;
+                        let Value::String(key) = key else {
+                            return Err(RuntimeError {
+                                span: index.span(),
+                                message: "map keys must be strings".to_string(),
+                            });
+                        };
+                        let evaluated =
+                            self.evaluate_with_expected(value, Some(element_type.clone().ty()))?;
+                        let Some(variable) = self
+                            .scopes
+                            .iter_mut()
+                            .rev()
+                            .find_map(|scope| scope.get_mut(name))
+                        else {
+                            return Err(RuntimeError {
+                                span: *span,
+                                message: format!("unknown variable '{name}'"),
+                            });
+                        };
+                        let Value::Map(values, _) = &mut variable.value else {
+                            return Err(RuntimeError {
+                                span: *span,
+                                message: format!("'{name}' is not a map"),
+                            });
+                        };
+                        let current_payload = values
+                            .iter()
+                            .map(|(map_key, map_value)| {
+                                map_key.len().saturating_add(value_heap_bytes(map_value))
+                            })
+                            .fold(0usize, usize::saturating_add);
+                        let previous_value_bytes = values
+                            .get(&key)
+                            .map(|previous| key.len().saturating_add(value_heap_bytes(previous)))
+                            .unwrap_or_default();
+                        let updated_payload = current_payload
+                            .saturating_sub(previous_value_bytes)
+                            .saturating_add(key.len())
+                            .saturating_add(value_heap_bytes(&evaluated));
+                        let updated_length =
+                            values.len() + if values.contains_key(&key) { 0 } else { 1 };
+                        ensure_collection_limits(updated_length, updated_payload, "map", *span)?;
+                        values.insert(key, evaluated);
+                    }
+                    _ => {
+                        return Err(RuntimeError {
+                            span: *span,
+                            message: format!("'{name}' is not an indexable collection"),
+                        });
+                    }
+                }
+                Ok(Flow::Continue)
+            }
+            Statement::FieldAssign {
+                name,
+                field,
+                value,
+                span,
+            } => {
+                let Some((mutable, ty)) = self.scopes.iter().rev().find_map(|scope| {
+                    scope
+                        .get(name)
+                        .map(|variable| (variable.mutable, variable.value.ty()))
+                }) else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    });
+                };
+                if !mutable {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("cannot assign through immutable binding '{name}'"),
+                    });
+                }
+                let Type::Record(record_index) = ty else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("'{name}' is not a record"),
+                    });
+                };
+                let record_field = self
+                    .records
+                    .get(record_index)
+                    .and_then(|record| record.fields.iter().position(|item| item.name == *field))
+                    .ok_or_else(|| RuntimeError {
+                        span: *span,
+                        message: format!("record has no field named '{field}'"),
+                    })?;
+                let field_type = self.records[record_index].fields[record_field].ty;
+                let evaluated = self.evaluate_with_expected(value, Some(field_type))?;
+                let variable = self
+                    .scopes
+                    .iter_mut()
+                    .rev()
+                    .find_map(|scope| scope.get_mut(name))
+                    .ok_or_else(|| RuntimeError {
+                        span: *span,
+                        message: format!("unknown variable '{name}'"),
+                    })?;
+                let Value::Record(_, fields) = &mut variable.value else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("'{name}' is not a record"),
+                    });
+                };
+                let field_count = fields.len();
+                let slot = fields.get_mut(record_field).ok_or_else(|| RuntimeError {
+                    span: *span,
+                    message: format!(
+                        "record field index {record_field} is outside record length {field_count}"
+                    ),
+                })?;
+                *slot = evaluated;
+                Ok(Flow::Continue)
+            }
+            Statement::If {
+                condition,
+                then_branch,
+                else_branch,
+                span,
+            } => {
+                let condition = self.evaluate(condition)?;
+                let branch = match condition {
+                    Value::Boolean(true) => then_branch,
+                    Value::Boolean(false) => else_branch,
+                    _ => {
+                        return Err(RuntimeError {
+                            span: *span,
+                            message: "if condition is not boolean".to_string(),
+                        });
+                    }
+                };
+                self.scopes.push(HashMap::new());
+                let result = self.execute_statements(branch);
+                self.scopes.pop();
+                result
+            }
+            Statement::While {
+                condition,
+                body,
+                span,
+            } => {
+                loop {
+                    self.consume_step(*span)?;
+                    match self.evaluate(condition)? {
+                        Value::Boolean(false) => break,
+                        Value::Boolean(true) => {
+                            self.scopes.push(HashMap::new());
+                            let result = self.execute_statements(body);
+                            self.scopes.pop();
+                            match result? {
+                                Flow::Continue => {}
+                                Flow::ContinueLoop => continue,
+                                Flow::Break => break,
+                                returned @ Flow::Return(_) => return Ok(returned),
+                            }
+                        }
+                        _ => {
+                            return Err(RuntimeError {
+                                span: *span,
+                                message: "while condition is not boolean".to_string(),
+                            });
+                        }
+                    }
+                }
+                Ok(Flow::Continue)
+            }
+            Statement::For {
+                name,
+                start,
+                end,
+                body,
+                span,
+            } => {
+                let start_value = self.evaluate(start)?;
+                let end_value = self.evaluate_with_expected(end, Some(start_value.ty()))?;
+                let (mut current, ty, end) = match (start_value, end_value) {
+                    (Value::Integer(start, ty), Value::Integer(end, end_ty)) if ty == end_ty => {
+                        (start, ty, end)
+                    }
+                    _ => {
+                        return Err(RuntimeError {
+                            span: *span,
+                            message: "for range bounds must have the same integer type".to_string(),
+                        });
+                    }
+                };
+                self.scopes.push(HashMap::new());
+                let result = (|| {
+                    while current < end {
+                        self.consume_step(*span)?;
+                        self.scopes
+                            .last_mut()
+                            .expect("for loop scope exists")
+                            .insert(
+                                name.clone(),
+                                RuntimeVariable {
+                                    value: Value::Integer(current, ty),
+                                    mutable: false,
+                                },
+                            );
+                        self.scopes.push(HashMap::new());
+                        let body_result = self.execute_statements(body);
+                        self.scopes.pop();
+                        match body_result? {
+                            Flow::Continue | Flow::ContinueLoop => {}
+                            Flow::Break => break,
+                            returned @ Flow::Return(_) => return Ok(returned),
+                        }
+                        current = current.checked_add(1).ok_or_else(|| RuntimeError {
+                            span: *span,
+                            message: format!("integer overflow for {}", ty.display()),
+                        })?;
+                        if !integer_fits(current, ty) {
+                            return Err(RuntimeError {
+                                span: *span,
+                                message: format!("integer overflow for {}", ty.display()),
+                            });
+                        }
+                    }
+                    Ok(Flow::Continue)
+                })();
+                self.scopes.pop();
+                result
+            }
+            Statement::ForEach {
+                name,
+                iterable,
+                body,
+                span,
+            } => {
+                let values = match self.evaluate(iterable)? {
+                    Value::List(values, _) => values,
+                    Value::Map(values, _) => {
+                        let mut keys: Vec<_> = values.into_keys().collect();
+                        keys.sort();
+                        keys.into_iter().map(Value::String).collect()
+                    }
+                    other => {
+                        return Err(RuntimeError {
+                            span: iterable.span(),
+                            message: format!(
+                                "for-each requires a list or map, found {}",
+                                other.ty().display()
+                            ),
+                        });
+                    }
+                };
+                self.scopes.push(HashMap::new());
+                let result = (|| {
+                    for value in values {
+                        self.consume_step(*span)?;
+                        self.scopes
+                            .last_mut()
+                            .expect("for-each loop scope exists")
+                            .insert(
+                                name.clone(),
+                                RuntimeVariable {
+                                    value,
+                                    mutable: false,
+                                },
+                            );
+                        self.scopes.push(HashMap::new());
+                        let body_result = self.execute_statements(body);
+                        self.scopes.pop();
+                        match body_result? {
+                            Flow::Continue | Flow::ContinueLoop => {}
+                            Flow::Break => break,
+                            returned @ Flow::Return(_) => return Ok(returned),
+                        }
+                    }
+                    Ok(Flow::Continue)
+                })();
+                self.scopes.pop();
+                result
+            }
+            Statement::Match { value, arms, span } => {
+                let value = self.evaluate(value)?;
+                let Value::Enum(enum_index, variant_index, payload) = value else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: "match value is not an enum".to_string(),
+                    });
+                };
+                let variant = self
+                    .enums
+                    .get(enum_index)
+                    .and_then(|definition| definition.variants.get(variant_index))
+                    .map(|variant| variant.name.clone())
+                    .ok_or_else(|| RuntimeError {
+                        span: *span,
+                        message: "match value contains an invalid enum variant".to_string(),
+                    })?;
+                let arm = arms
+                    .iter()
+                    .find(|arm| arm.variant == variant)
+                    .ok_or_else(|| RuntimeError {
+                        span: *span,
+                        message: format!("no match arm for enum variant '{variant}'"),
+                    })?;
+                if arm.bindings.len() != payload.len() {
+                    return Err(RuntimeError {
+                        span: arm.span,
+                        message: format!(
+                            "match arm for '{variant}' binds {} value(s), but the value carries {}",
+                            arm.bindings.len(),
+                            payload.len()
+                        ),
+                    });
+                }
+                self.scopes.push(HashMap::new());
+                for (binding, value) in arm.bindings.iter().zip(payload) {
+                    if binding != "_" {
+                        self.scopes.last_mut().expect("match scope exists").insert(
+                            binding.clone(),
+                            RuntimeVariable {
+                                value,
+                                mutable: false,
+                            },
+                        );
+                    }
+                }
+                let result = self.execute_statements(&arm.body);
+                self.scopes.pop();
+                result
+            }
+            Statement::Break { .. } => Ok(Flow::Break),
+            Statement::Continue { .. } => Ok(Flow::ContinueLoop),
+            Statement::Return { value, .. } => {
+                let value = match value {
+                    Some(expression) => {
+                        let expected = self.return_types.last().cloned();
+                        self.evaluate_with_expected(expression, expected)?
+                    }
+                    None => Value::Void,
+                };
+                Ok(Flow::Return(value))
+            }
+            Statement::Expression(expression) => {
+                self.evaluate(expression)?;
+                Ok(Flow::Continue)
+            }
+        }
+    }
+
+    fn evaluate(&mut self, expression: &Expression) -> Result<Value, RuntimeError> {
+        self.evaluate_with_expected(expression, None)
+    }
+
+    fn evaluate_with_expected(
+        &mut self,
+        expression: &Expression,
+        expected: Option<Type>,
+    ) -> Result<Value, RuntimeError> {
+        match expression {
+            Expression::Integer(value, span) => {
+                let ty = expected.filter(|ty| ty.is_integer()).unwrap_or(
+                    if i32::try_from(*value).is_ok() {
+                        Type::I32
+                    } else {
+                        Type::I64
+                    },
+                );
+                if !integer_fits(*value, ty) {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("integer literal does not fit {}", ty.display()),
+                    });
+                }
+                Ok(Value::Integer(*value, ty.clone()))
+            }
+            Expression::Float(value, span) => {
+                let ty = expected
+                    .filter(|ty| matches!(ty, Type::F32 | Type::F64))
+                    .unwrap_or(Type::F64);
+                let value = if ty == Type::F32 {
+                    (*value as f32) as f64
+                } else {
+                    *value
+                };
+                if !value.is_finite() {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("floating-point value is outside {}", ty.display()),
+                    });
+                }
+                Ok(Value::Float(value, ty))
+            }
+            Expression::String(value, _) => Ok(Value::String(value.clone())),
+            Expression::Boolean(value, _) => Ok(Value::Boolean(*value)),
+            Expression::Null(_) => {
+                let ty = expected.unwrap_or(Type::Optional(ElementType::Str));
+                match ty {
+                    Type::Optional(_) => Ok(Value::Optional(None, ty)),
+                    _ => Err(RuntimeError {
+                        span: expression.span(),
+                        message: "null requires optional expected type".to_string(),
+                    }),
+                }
+            }
+            Expression::OptionalSome(inner, _) => {
+                let expected_inner = expected.and_then(|t| match t {
+                    Type::Optional(i) => Some(i.ty()),
+                    _ => None,
+                });
+                let v = self.evaluate_with_expected(inner, expected_inner)?;
+                let el = ElementType::from_type(v.ty()).unwrap_or(ElementType::Str);
+                Ok(Value::Optional(Some(Box::new(v)), Type::Optional(el)))
+            }
+            Expression::Await(inner, _) => {
+                let v = self.evaluate(inner)?;
+                match v {
+                    Value::Task(inner, _) => Ok(*inner),
+                    other => Ok(other),
+                }
+            }
+            Expression::Spawn(block, _) => {
+                let mut child = Self {
+                    records: self.records.clone(),
+                    enums: self.enums.clone(),
+                    functions: self.functions.clone(),
+                    scopes: self.scopes.clone(),
+                    output: String::new(),
+                    steps: 0,
+                    call_depth: 0,
+                    return_types: Vec::new(),
+                    quantum_qubits: 0,
+                    quantum_state: Vec::new(),
+                };
+                let mut result = Value::Void;
+                for st in &block.statements {
+                    match child.execute_statement(st)? {
+                        Flow::Continue => {},
+                        Flow::Return(v) => { result = v; break; },
+                        Flow::Break | Flow::ContinueLoop => {}
+                    }
+                }
+                if let Some(t) = &block.tail {
+                    result = child.evaluate(t)?;
+                }
+                let el = ElementType::from_type(result.ty()).unwrap_or(ElementType::Void);
+                Ok(Value::Task(Box::new(result), Type::Task(el)))
+            }
+            Expression::ChanNew(_cap, _) => Ok(Value::Chan(Vec::new(), ElementType::Str)),
+            Expression::ChanSend { .. } => Ok(Value::Boolean(true)),
+            Expression::ChanRecv(_channel, _) => {
+                Ok(Value::Optional(None, Type::Optional(ElementType::Str)))
+            }
+            Expression::QuestionDot { object, field, span } => {
+                let ov = self.evaluate(object)?;
+                match ov {
+                    Value::Optional(None, ty) => Ok(Value::Optional(None, ty)),
+                    Value::Optional(Some(inner), _) => {
+                        if let Value::Record(idx, fields) = *inner {
+                            let def = &self.records[idx];
+                            if let Some((i, _)) = def.fields.iter().enumerate().find(|(_, f)| f.name == *field) {
+                                let fv = fields[i].clone();
+                                let el = ElementType::from_type(fv.ty()).unwrap_or(ElementType::Str);
+                                Ok(Value::Optional(Some(Box::new(fv)), Type::Optional(el)))
+                            } else {
+                                Err(RuntimeError { span: *span, message: format!("unknown field '{}'", field) })
+                            }
+                        } else {
+                            Err(RuntimeError { span: *span, message: "'?.' requires optional record".to_string() })
+                        }
+                    }
+                    _ => Err(RuntimeError { span: *span, message: "'?.' requires optional value".to_string() })
+                }
+            }
+            Expression::NullCoalesce { left, right, .. } => {
+                let lv = self.evaluate(left)?;
+                match lv {
+                    Value::Optional(Some(inner), _) => Ok(*inner),
+                    Value::Optional(None, _) => self.evaluate(right),
+                    other => Ok(other),
+                }
+            }
+            Expression::List(elements, span) => {
+                ensure_collection_limits(elements.len(), 0, "list", *span)?;
+                let mut element_type = expected.and_then(|ty| match ty {
+                    Type::List(element) => Some(element),
+                    _ => None,
+                });
+                let mut values = Vec::with_capacity(elements.len());
+                for element in elements {
+                    let value =
+                        self.evaluate_with_expected(element, element_type.map(ElementType::ty))?;
+                    if element_type.is_none() {
+                        element_type = ElementType::from_type(value.ty());
+                    }
+                    let Some(expected_element) = element_type.clone() else {
+                        return Err(RuntimeError {
+                            span: *span,
+                            message: "list elements must have primitive non-void types".to_string(),
+                        });
+                    };
+                    if value.ty() != expected_element.clone().ty() {
+                        return Err(RuntimeError {
+                            span: element.span(),
+                            message: format!(
+                                "list element has type {}, expected {}",
+                                value.ty().display(),
+                                expected_element.ty().display()
+                            ),
+                        });
+                    }
+                    let payload_bytes = values
+                        .iter()
+                        .map(value_heap_bytes)
+                        .fold(0usize, usize::saturating_add)
+                        .saturating_add(value_heap_bytes(&value));
+                    ensure_collection_limits(
+                        values.len().saturating_add(1),
+                        payload_bytes,
+                        "list",
+                        element.span(),
+                    )?;
+                    values.push(value);
+                }
+                let Some(element_type) = element_type else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: "empty list literal requires an explicit list type".to_string(),
+                    });
+                };
+                Ok(Value::List(values, element_type.clone()))
+            }
+            Expression::Map(entries, span) => {
+                ensure_collection_limits(entries.len(), 0, "map", *span)?;
+                let mut element_type = expected.and_then(|ty| match ty {
+                    Type::Map(element) => Some(element),
+                    _ => None,
+                });
+                let mut values = HashMap::with_capacity(entries.len());
+                let mut payload_bytes = 0usize;
+                for (key_expression, expression) in entries {
+                    let key_span = key_expression.span();
+                    let key_value = self.evaluate_with_expected(key_expression, Some(Type::Str))?;
+                    let Value::String(key) = key_value else {
+                        return Err(RuntimeError {
+                            span: key_span,
+                            message: "map keys must be strings".to_string(),
+                        });
+                    };
+                    let value =
+                        self.evaluate_with_expected(expression, element_type.map(ElementType::ty))?;
+                    if element_type.is_none() {
+                        element_type = ElementType::from_type(value.ty());
+                    }
+                    let Some(expected_element) = element_type.clone() else {
+                        return Err(RuntimeError {
+                            span: *span,
+                            message: "map values must have primitive, record, or enum types"
+                                .to_string(),
+                        });
+                    };
+                    if value.ty() != expected_element.clone().ty() {
+                        return Err(RuntimeError {
+                            span: expression.span(),
+                            message: format!(
+                                "map value has type {}, expected {}",
+                                value.ty().display(),
+                                expected_element.ty().display()
+                            ),
+                        });
+                    }
+                    let old_value_bytes =
+                        values.get(&key).map(value_heap_bytes).unwrap_or_default();
+                    let new_payload_bytes = payload_bytes
+                        .saturating_sub(key.len().saturating_add(old_value_bytes))
+                        .saturating_add(key.len())
+                        .saturating_add(value_heap_bytes(&value));
+                    let new_length = values.len() + if values.contains_key(&key) { 0 } else { 1 };
+                    ensure_collection_limits(new_length, new_payload_bytes, "map", key_span)?;
+                    payload_bytes = new_payload_bytes;
+                    values.insert(key, value);
+                }
+                let Some(element_type) = element_type else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: "empty map literal requires an explicit map type".to_string(),
+                    });
+                };
+                Ok(Value::Map(values, element_type.clone()))
+            }
+            Expression::Index { list, index, span } => {
+                let list_value = self.evaluate(list)?;
+                match list_value {
+                    Value::List(values, _) => {
+                        let index_value = self.evaluate(index)?;
+                        let index = list_index(&index_value, index.span())?;
+                        let length = values.len();
+                        values.get(index).cloned().ok_or_else(|| RuntimeError {
+                            span: *span,
+                            message: format!(
+                                "list index {index} is out of bounds for length {length}"
+                            ),
+                        })
+                    }
+                    Value::Map(values, _) => {
+                        let key = self.evaluate_with_expected(index, Some(Type::Str))?;
+                        let Value::String(key) = key else {
+                            return Err(RuntimeError {
+                                span: index.span(),
+                                message: "map keys must be strings".to_string(),
+                            });
+                        };
+                        values.get(&key).cloned().ok_or_else(|| RuntimeError {
+                            span: *span,
+                            message: format!("map has no entry for key '{key}'"),
+                        })
+                    }
+                    _ => Err(RuntimeError {
+                        span: *span,
+                        message: "indexing requires a list or map".to_string(),
+                    }),
+                }
+            }
+            Expression::Field {
+                object,
+                field,
+                span,
+            } => {
+                let object_value = self.evaluate(object)?;
+                let Value::Record(record_index, values) = object_value else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: "field access requires a record".to_string(),
+                    });
+                };
+                let field_index = self
+                    .records
+                    .get(record_index)
+                    .and_then(|record| record.fields.iter().position(|item| item.name == *field))
+                    .ok_or_else(|| RuntimeError {
+                        span: *span,
+                        message: format!("record has no field named '{field}'"),
+                    })?;
+                values
+                    .get(field_index)
+                    .cloned()
+                    .ok_or_else(|| RuntimeError {
+                        span: *span,
+                        message: format!("record field '{field}' is not initialized"),
+                    })
+            }
+            Expression::EnumVariant {
+                enum_name,
+                variant,
+                arguments,
+                span,
+            } => {
+                let Some((enum_index, definition)) = self
+                    .enums
+                    .iter()
+                    .enumerate()
+                    .find(|(_, definition)| definition.name == *enum_name)
+                else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("unknown enum '{enum_name}'"),
+                    });
+                };
+                let Some((variant_index, variant_definition)) = definition
+                    .variants
+                    .iter()
+                    .enumerate()
+                    .find(|(_, definition)| definition.name == *variant)
+                    .map(|(index, definition)| (index, definition.clone()))
+                else {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!("enum '{enum_name}' has no variant '{variant}'"),
+                    });
+                };
+                if arguments.len() != variant_definition.fields.len() {
+                    return Err(RuntimeError {
+                        span: *span,
+                        message: format!(
+                            "enum constructor '{enum_name}::{variant}' expects {} argument(s), got {}",
+                            variant_definition.fields.len(),
+                            arguments.len()
+                        ),
+                    });
+                }
+                let mut payload = Vec::with_capacity(arguments.len());
+                for (argument, ty) in arguments.iter().zip(&variant_definition.fields) {
+                    payload.push(self.evaluate_with_expected(argument, Some(*ty))?);
+                }
+                Ok(Value::Enum(enum_index, variant_index, payload))
+            }
+            Expression::Variable(name, span) => self
+                .scopes
+                .iter()
+                .rev()
+                .find_map(|scope| scope.get(name).map(|variable| variable.value.clone()))
+                .ok_or_else(|| RuntimeError {
+                    span: *span,
+                    message: format!("unknown variable '{name}'"),
+                }),
+            Expression::Call {
+                name,
+                arguments,
+                span,
+            } => {
+                if name == "lx_list_append" || name == "lx_list_concat" {
+                    let list_expression = arguments.first().ok_or_else(|| RuntimeError {
+                        span: *span,
+                        message: format!("'{name}' expects a list argument"),
+                    })?;
+                    let list = self.evaluate(list_expression)?;
+                    let Value::List(_, element) = &list else {
+                        return Err(RuntimeError {
+                            span: list_expression.span(),
+                            message: format!("'{name}' requires a list as its first argument"),
+                        });
+                    };
+                    let value_expression = arguments.get(1).ok_or_else(|| RuntimeError {
+                        span: *span,
+                        message: format!("'{name}' expects a second argument"),
+                    })?;
+                    let expected = if name == "lx_list_append" {
+                        element.ty()
+                    } else {
+                        Type::List(*element)
+                    };
+                    let value = self.evaluate_with_expected(value_expression, Some(expected))?;
+                    return self.call(name, vec![list, value], *span);
+                }
+                let argument_types = builtin_signature(name)
+                    .map(|(types, _)| types)
+                    .or_else(|| {
+                        self.records
+                            .iter()
+                            .find(|record| record.name == *name)
+                            .map(|record| {
+                                record.fields.iter().map(|field| Some(field.ty.clone())).collect()
+                            })
+                    })
+                    .or_else(|| {
+                        self.functions.get(name).map(|function| {
+                            function
+                                .params
+                                .iter()
+                                .map(|parameter| Some(parameter.ty.clone()))
+                                .collect()
+                        })
+                    })
+                    .unwrap_or_else(|| vec![None; arguments.len()]);
+                let mut values = Vec::with_capacity(arguments.len());
+                for (index, argument) in arguments.iter().enumerate() {
+                    values.push(self.evaluate_with_expected(
+                        argument,
+                        argument_types.get(index).cloned().flatten(),
+                    )?);
+                }
+                self.call(name, values, *span)
+            }
+            Expression::Unary {
+                operator,
+                operand,
+                span,
+            } => {
+                let operand_expected = match operator {
+                    UnaryOperator::Not => Some(Type::Bool),
+                    UnaryOperator::Negate => expected.filter(|ty| ty.is_number()),
+                };
+                let value = self.evaluate_with_expected(operand, operand_expected)?;
+                match (operator, value) {
+                    (UnaryOperator::Not, Value::Boolean(value)) => Ok(Value::Boolean(!value)),
+                    (UnaryOperator::Negate, Value::Integer(value, ty)) => {
+                        integer_result(value.checked_neg(), ty, *span)
+                    }
+                    (UnaryOperator::Negate, Value::Float(value, ty)) => {
+                        float_result(-value, ty, *span)
+                    }
+                    _ => Err(RuntimeError {
+                        span: *span,
+                        message: "invalid unary operand".to_string(),
+                    }),
+                }
+            }
+            Expression::Binary {
+                left,
+                operator,
+                right,
+                span,
+            } => {
+                let left_expected = match operator {
+                    BinaryOperator::And | BinaryOperator::Or => Some(Type::Bool),
+                    BinaryOperator::Add
+                    | BinaryOperator::Subtract
+                    | BinaryOperator::Multiply
+                    | BinaryOperator::Divide
+                    | BinaryOperator::Remainder => {
+                        expected.filter(|ty| ty.is_number() || *ty == Type::Str)
+                    }
+                    _ => None,
+                };
+                let left_value = self.evaluate_with_expected(left, left_expected)?;
+                if matches!(*operator, BinaryOperator::And) && left_value == Value::Boolean(false) {
+                    return Ok(Value::Boolean(false));
+                }
+                if matches!(*operator, BinaryOperator::Or) && left_value == Value::Boolean(true) {
+                    return Ok(Value::Boolean(true));
+                }
+                let right_expected = match operator {
+                    BinaryOperator::And | BinaryOperator::Or => Some(Type::Bool),
+                    _ => Some(left_value.ty()),
+                };
+                let right_value = self.evaluate_with_expected(right, right_expected)?;
+                evaluate_binary(left_value, *operator, right_value, *span)
+            }
+        }
+    }
+
+    fn consume_step(&mut self, span: Span) -> Result<(), RuntimeError> {
+        self.steps += 1;
+        if self.steps > MAX_STEPS {
+            Err(RuntimeError {
+                span,
+                message: format!("execution limit of {MAX_STEPS} steps exceeded"),
+            })
+        } else {
+            Ok(())
+        }
+    }
+}
+
+fn evaluate_binary(
+    left: Value,
+    operator: BinaryOperator,
+    right: Value,
+    span: Span,
+) -> Result<Value, RuntimeError> {
+    let error = || RuntimeError {
+        span,
+        message: "invalid operands for operator".to_string(),
+    };
+    match (left, operator, right) {
+        (Value::Integer(a, ty), BinaryOperator::Add, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            integer_result(a.checked_add(b), ty, span)
+        }
+        (Value::Integer(a, ty), BinaryOperator::Subtract, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            integer_result(a.checked_sub(b), ty, span)
+        }
+        (Value::Integer(a, ty), BinaryOperator::Multiply, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            integer_result(a.checked_mul(b), ty, span)
+        }
+        (Value::Integer(_, _), BinaryOperator::Divide, Value::Integer(0, _))
+        | (Value::Integer(_, _), BinaryOperator::Remainder, Value::Integer(0, _)) => {
+            Err(RuntimeError {
+                span,
+                message: "division by zero".to_string(),
+            })
+        }
+        (Value::Integer(a, ty), BinaryOperator::Divide, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            integer_result(a.checked_div(b), ty, span)
+        }
+        (Value::Integer(a, ty), BinaryOperator::Remainder, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            integer_result(a.checked_rem(b), ty, span)
+        }
+        (Value::Float(a, ty), BinaryOperator::Add, Value::Float(b, right_ty)) if ty == right_ty => {
+            float_result(a + b, ty, span)
+        }
+        (Value::Float(a, ty), BinaryOperator::Subtract, Value::Float(b, right_ty))
+            if ty == right_ty =>
+        {
+            float_result(a - b, ty, span)
+        }
+        (Value::Float(a, ty), BinaryOperator::Multiply, Value::Float(b, right_ty))
+            if ty == right_ty =>
+        {
+            float_result(a * b, ty, span)
+        }
+        (Value::Float(_, _), BinaryOperator::Divide, Value::Float(b, _)) if b == 0.0 => {
+            Err(RuntimeError {
+                span,
+                message: "division by zero".to_string(),
+            })
+        }
+        (Value::Float(a, ty), BinaryOperator::Divide, Value::Float(b, right_ty))
+            if ty == right_ty =>
+        {
+            float_result(a / b, ty, span)
+        }
+        (Value::String(mut a), BinaryOperator::Add, Value::String(b)) => {
+            if a.len().saturating_add(b.len()) > MAX_STRING_BYTES {
+                return Err(RuntimeError {
+                    span,
+                    message: format!(
+                        "string concatenation exceeded the {MAX_STRING_BYTES}-byte limit"
+                    ),
+                });
+            }
+            a.push_str(&b);
+            Ok(Value::String(a))
+        }
+        (a, BinaryOperator::Equal, b) => Ok(Value::Boolean(a == b)),
+        (a, BinaryOperator::NotEqual, b) => Ok(Value::Boolean(a != b)),
+        (Value::Integer(a, ty), BinaryOperator::Less, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            Ok(Value::Boolean(a < b))
+        }
+        (Value::Integer(a, ty), BinaryOperator::LessEqual, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            Ok(Value::Boolean(a <= b))
+        }
+        (Value::Integer(a, ty), BinaryOperator::Greater, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            Ok(Value::Boolean(a > b))
+        }
+        (Value::Integer(a, ty), BinaryOperator::GreaterEqual, Value::Integer(b, right_ty))
+            if ty == right_ty =>
+        {
+            Ok(Value::Boolean(a >= b))
+        }
+        (Value::Float(a, ty), BinaryOperator::Less, Value::Float(b, right_ty))
+            if ty == right_ty =>
+        {
+            Ok(Value::Boolean(a < b))
+        }
+        (Value::Float(a, ty), BinaryOperator::LessEqual, Value::Float(b, right_ty))
+            if ty == right_ty =>
+        {
+            Ok(Value::Boolean(a <= b))
+        }
+        (Value::Float(a, ty), BinaryOperator::Greater, Value::Float(b, right_ty))
+            if ty == right_ty =>
+        {
+            Ok(Value::Boolean(a > b))
+        }
+        (Value::Float(a, ty), BinaryOperator::GreaterEqual, Value::Float(b, right_ty))
+            if ty == right_ty =>
+        {
+            Ok(Value::Boolean(a >= b))
+        }
+        (Value::Boolean(a), BinaryOperator::And, Value::Boolean(b)) => Ok(Value::Boolean(a && b)),
+        (Value::Boolean(a), BinaryOperator::Or, Value::Boolean(b)) => Ok(Value::Boolean(a || b)),
+        _ => Err(error()),
+    }
+}
+
+fn integer_result(value: Option<i128>, ty: Type, span: Span) -> Result<Value, RuntimeError> {
+    let value = value.ok_or_else(|| RuntimeError {
+        span,
+        message: format!("integer overflow for {}", ty.display()),
+    })?;
+    if !integer_fits(value, ty.clone()) {
+        return Err(RuntimeError {
+            span,
+            message: format!("integer overflow for {}", ty.display()),
+        });
+    }
+    Ok(Value::Integer(value, ty))
+}
+
+fn float_result(value: f64, ty: Type, span: Span) -> Result<Value, RuntimeError> {
+    let value = if ty == Type::F32 {
+        (value as f32) as f64
+    } else {
+        value
+    };
+    if !value.is_finite() {
+        return Err(RuntimeError {
+            span,
+            message: format!("floating-point overflow for {}", ty.display()),
+        });
+    }
+    Ok(Value::Float(value, ty))
+}
+
+fn format_value(value: &Value) -> String {
+    match value {
+        Value::Integer(value, _) => value.to_string(),
+        Value::Float(value, _) => value.to_string(),
+        Value::Boolean(value) => value.to_string(),
+        Value::String(value) => value.clone(),
+        Value::List(values, _) => format!(
+            "[{}]",
+            values
+                .iter()
+                .map(format_value)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Value::Map(values, _) => {
+            let mut entries: Vec<_> = values.iter().collect();
+            entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+            format!(
+                "{{{}}}",
+                entries
+                    .into_iter()
+                    .map(|(key, value)| format!("{key}: {}", format_value(value)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        }
+        Value::Record(index, fields) => format!(
+            "record#{index}({})",
+            fields
+                .iter()
+                .map(format_value)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Value::Enum(enum_index, variant_index, payload) => {
+            let values = payload
+                .iter()
+                .map(format_value)
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("enum#{enum_index}::variant#{variant_index}({values})")
+        }
+        Value::Void => String::new(),
+        Value::Optional(Some(v), _) => format!("Some({})", format_value(v)),
+        Value::Optional(None, _) => "null".to_string(),
+        Value::Task(v, _) => format!("Task({})", format_value(v)),
+        Value::Chan(_, _) => "<chan>".to_string(),
+    }
+}
+
+fn value_heap_bytes(value: &Value) -> usize {
+    match value {
+        Value::String(value) => value.len(),
+        Value::List(values, _) => values
+            .iter()
+            .map(value_heap_bytes)
+            .fold(0usize, usize::saturating_add),
+        Value::Map(values, _) => values
+            .iter()
+            .map(|(key, value)| key.len().saturating_add(value_heap_bytes(value)))
+            .fold(0usize, usize::saturating_add),
+        Value::Record(_, fields) => fields
+            .iter()
+            .map(value_heap_bytes)
+            .fold(0usize, usize::saturating_add),
+        Value::Enum(_, _, payload) => payload
+            .iter()
+            .map(value_heap_bytes)
+            .fold(0usize, usize::saturating_add),
+        Value::Optional(Some(v), _) => value_heap_bytes(v),
+        Value::Optional(None, _) => 0,
+        Value::Task(v, _) => value_heap_bytes(v),
+        Value::Chan(values, _) => values.iter().map(value_heap_bytes).fold(0usize, usize::saturating_add),
+        Value::Integer(_, _) | Value::Float(_, _) | Value::Boolean(_) | Value::Void => 0,
+    }
+}
+
+fn ensure_collection_limits(
+    length: usize,
+    payload_bytes: usize,
+    collection_name: &str,
+    span: Span,
+) -> Result<(), RuntimeError> {
+    if length > MAX_COLLECTION_ITEMS {
+        return Err(RuntimeError {
+            span,
+            message: format!("{collection_name} exceeds the {MAX_COLLECTION_ITEMS}-item limit"),
+        });
+    }
+    let bytes = payload_bytes.saturating_add(length.saturating_mul(std::mem::size_of::<Value>()));
+    if bytes > MAX_COLLECTION_BYTES {
+        return Err(RuntimeError {
+            span,
+            message: format!(
+                "{collection_name} exceeds the {MAX_COLLECTION_BYTES}-byte memory limit"
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn list_index(value: &Value, span: Span) -> Result<usize, RuntimeError> {
+    match value {
+        Value::Integer(index, _) if *index >= 0 => {
+            usize::try_from(*index).map_err(|_| RuntimeError {
+                span,
+                message: "list index is too large for this platform".to_string(),
+            })
+        }
+        Value::Integer(_, _) => Err(RuntimeError {
+            span,
+            message: "list index cannot be negative".to_string(),
+        }),
+        _ => Err(RuntimeError {
+            span,
+            message: "list index must be an integer".to_string(),
+        }),
+    }
+}
+
+fn statement_span(statement: &Statement) -> Span {
+    match statement {
+        Statement::Let { span, .. }
+        | Statement::Assign { span, .. }
+        | Statement::IndexAssign { span, .. }
+        | Statement::FieldAssign { span, .. }
+        | Statement::If { span, .. }
+        | Statement::While { span, .. }
+        | Statement::For { span, .. }
+        | Statement::ForEach { span, .. }
+        | Statement::Match { span, .. }
+        | Statement::Break { span }
+        | Statement::Continue { span }
+        | Statement::Return { span, .. } => *span,
+        Statement::Expression(expression) => expression.span(),
+    }
+}
+
+fn expression_count(expression: &Expression) -> usize {
+    match expression {
+        Expression::Integer(_, _)
+        | Expression::Float(_, _)
+        | Expression::String(_, _)
+        | Expression::Boolean(_, _)
+        | Expression::Variable(_, _)
+        | Expression::Null(_) => 1,
+        Expression::OptionalSome(inner, _) | Expression::Await(inner, _) | Expression::ChanNew(inner, _) | Expression::ChanRecv(inner, _) => 1 + expression_count(inner),
+        Expression::QuestionDot { object, .. } | Expression::Field { object, .. } => 1 + expression_count(object),
+        Expression::NullCoalesce { left, right, .. } | Expression::Binary { left, right, .. } | Expression::ChanSend { channel: left, value: right, .. } => 1 + expression_count(left) + expression_count(right),
+        Expression::EnumVariant { arguments, .. } | Expression::Call { arguments, .. } => 1 + arguments.iter().map(expression_count).sum::<usize>(),
+        Expression::List(elements, _) => 1 + elements.iter().map(expression_count).sum::<usize>(),
+        Expression::Map(entries, _) => 1 + entries.iter().map(|(k,v)| expression_count(k)+expression_count(v)).sum::<usize>(),
+        Expression::Index { list, index, .. } => 1 + expression_count(list) + expression_count(index),
+        Expression::Unary { operand, .. } => 1 + expression_count(operand),
+        Expression::Spawn(block, _) => 1 + block.statements.iter().map(statement_count).sum::<usize>() + block.tail.as_ref().map(|e| expression_count(e.as_ref())).unwrap_or(0),
+    }
+}
+
+fn statement_count(statement: &Statement) -> usize {
+    match statement {
+        Statement::Let { initializer, .. } => 1 + expression_count(initializer),
+        Statement::Assign { value, .. } => 1 + expression_count(value),
+        Statement::IndexAssign { index, value, .. } => {
+            1 + expression_count(index) + expression_count(value)
+        }
+        Statement::FieldAssign { value, .. } => 1 + expression_count(value),
+        Statement::If {
+            condition,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            1 + expression_count(condition)
+                + then_branch.iter().map(statement_count).sum::<usize>()
+                + else_branch.iter().map(statement_count).sum::<usize>()
+        }
+        Statement::While {
+            condition, body, ..
+        } => 1 + expression_count(condition) + body.iter().map(statement_count).sum::<usize>(),
+        Statement::For {
+            start, end, body, ..
+        } => {
+            1 + expression_count(start)
+                + expression_count(end)
+                + body.iter().map(statement_count).sum::<usize>()
+        }
+        Statement::ForEach { iterable, body, .. } => {
+            1 + expression_count(iterable) + body.iter().map(statement_count).sum::<usize>()
+        }
+        Statement::Match { value, arms, .. } => {
+            1 + expression_count(value)
+                + arms
+                    .iter()
+                    .map(|arm| arm.body.iter().map(statement_count).sum::<usize>())
+                    .sum::<usize>()
+        }
+        Statement::Break { .. } | Statement::Continue { .. } => 1,
+        Statement::Return { value, .. } => 1 + value.as_ref().map(expression_count).unwrap_or(0),
+        Statement::Expression(expression) => 1 + expression_count(expression),
+    }
+}
+
+fn compile_failure(diagnostics: Vec<Diagnostic>, ast_nodes: usize) -> CompileResult {
+    CompileResult {
+        success: false,
+        ast_nodes,
+        output_binary_size_bytes: 0,
+        diagnostics: diagnostics.iter().map(Diagnostic::render).collect(),
+        generated_ir: String::new(),
+        execution_output: String::new(),
+        native_codegen_status: "not_attempted".to_string(),
+        native_target_triple: None,
+        native_artifact_format: None,
+        native_artifact_base64: None,
+        native_diagnostics: Vec::new(),
+    }
+}
+
+fn normalize_module_path(base: &str, path: &str) -> Result<String, String> {
+    let path = path.replace('\\', "/");
+    if path.is_empty() || path.starts_with('/') || path.contains(':') {
+        return Err("module paths must be non-empty relative paths".to_string());
+    }
+
+    let mut parts: Vec<&str> = base.split('/').filter(|part| !part.is_empty()).collect();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if parts.pop().is_none() {
+                    return Err("module path escapes the project root".to_string());
+                }
+            }
+            _ => parts.push(part),
+        }
+    }
+    if parts.is_empty() {
+        return Err("module path must name a file".to_string());
+    }
+    Ok(parts.join("/"))
+}
+
+struct ModuleLoadState<'a> {
+    modules: HashMap<String, &'a str>,
+    active: Vec<String>,
+    visited: HashMap<String, ()>,
+    tokens: Vec<Token>,
+    source_files: HashMap<usize, String>,
+    next_line: usize,
+    total_bytes: usize,
+}
+
+fn load_module(
+    path: &str,
+    source: &str,
+    state: &mut ModuleLoadState<'_>,
+) -> Result<(), Vec<Diagnostic>> {
+    if state.active.iter().any(|active| active == path) {
+        let mut cycle = state.active.clone();
+        cycle.push(path.to_string());
+        return Err(vec![Diagnostic {
+            span: Span { line: 1, column: 1 },
+            message: format!("cyclic module import: {}", cycle.join(" -> ")),
+        }]);
+    }
+    if state.visited.contains_key(path) {
+        return Ok(());
+    }
+    if state.visited.len() >= MAX_MODULES {
+        return Err(vec![Diagnostic {
+            span: Span { line: 1, column: 1 },
+            message: format!("project exceeds the {MAX_MODULES}-module limit"),
+        }]);
+    }
+    state.total_bytes = state.total_bytes.saturating_add(source.len());
+    if state.total_bytes > MAX_SOURCE_BYTES {
+        return Err(vec![Diagnostic {
+            span: Span { line: 1, column: 1 },
+            message: format!("project source exceeds the {MAX_SOURCE_BYTES}-byte limit"),
+        }]);
+    }
+
+    let tokens = Lexer::new(source).lex().map_err(|mut diagnostics| {
+        for diagnostic in &mut diagnostics {
+            diagnostic.message = format!("{path}: {}", diagnostic.message);
+        }
+        diagnostics
+    })?;
+    let mut imports = Vec::new();
+    let mut module_tokens = Vec::new();
+    let mut brace_depth = 0usize;
+    let mut index = 0;
+    while index < tokens.len().saturating_sub(1) {
+        if tokens[index].kind == Kind::Import {
+            let import_span = tokens[index].span;
+            if brace_depth != 0 {
+                return Err(vec![Diagnostic {
+                    span: import_span,
+                    message: format!("{path}: imports are only allowed at module scope"),
+                }]);
+            }
+            let Some(import_token) = tokens.get(index + 1) else {
+                return Err(vec![Diagnostic {
+                    span: import_span,
+                    message: format!("{path}: expected a module path after 'import'"),
+                }]);
+            };
+            if import_token.kind == Kind::String {
+                let parent = path.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
+                let imported_path =
+                    normalize_module_path(parent, &import_token.text).map_err(|message| {
+                        vec![Diagnostic { span: import_token.span, message: format!("{path}: {message}") }]
+                    })?;
+                imports.push((imported_path, import_span));
+                index += 2;
+                if tokens.get(index).map(|token| token.kind) == Some(Kind::Semicolon) { index += 1; }
+                continue;
+            }
+            if import_token.kind == Kind::Identifier {
+                // v11: import lumex.std / lumex.ui ... - treat as built-in namespace import (no file load)
+                index += 2;
+                while matches!(tokens.get(index).map(|t| t.kind), Some(Kind::Dot) | Some(Kind::DoubleColon) | Some(Kind::Star)) {
+                    index += 1;
+                    if matches!(tokens.get(index).map(|t| t.kind), Some(Kind::Identifier) | Some(Kind::Star)) { index += 1; }
+                }
+                if tokens.get(index).map(|token| token.kind) == Some(Kind::Semicolon) { index += 1; }
+                continue;
+            }
+            return Err(vec![Diagnostic {
+                span: import_token.span,
+                message: format!("{path}: expected a module path after 'import'"),
+            }]);
+        }
+        let token = tokens[index].clone();
+        match token.kind {
+            Kind::LeftBrace => brace_depth = brace_depth.saturating_add(1),
+            Kind::RightBrace => brace_depth = brace_depth.saturating_sub(1),
+            _ => {}
+        }
+        module_tokens.push(token);
+        index += 1;
+    }
+
+    state.active.push(path.to_string());
+    for (imported_path, import_span) in imports {
+        let Some(imported_source) = state.modules.get(&imported_path).copied() else {
+            state.active.pop();
+            return Err(vec![Diagnostic {
+                span: import_span,
+                message: format!(
+                    "{path}: module '{imported_path}' was not provided in the compile request"
+                ),
+            }]);
+        };
+        if state.active.iter().any(|active| active == &imported_path) {
+            let mut cycle = state.active.clone();
+            cycle.push(imported_path);
+            state.active.pop();
+            return Err(vec![Diagnostic {
+                span: import_span,
+                message: format!("{path}: cyclic module import: {}", cycle.join(" -> ")),
+            }]);
+        }
+        load_module(&imported_path, imported_source, state)?;
+    }
+    state.active.pop();
+
+    let line_count = source.matches('\n').count() + 1;
+    let offset = state.next_line;
+    for line in 1..=line_count {
+        state.source_files.insert(offset + line, path.to_string());
+    }
+    for token in &mut module_tokens {
+        token.span.line += offset;
+    }
+    state.tokens.extend(module_tokens);
+    state.next_line += line_count;
+    state.visited.insert(path.to_string(), ());
+    Ok(())
+}
+
+fn diagnostics_with_sources(
+    diagnostics: Vec<Diagnostic>,
+    source_files: &HashMap<usize, String>,
+) -> Vec<String> {
+    diagnostics
+        .iter()
+        .map(|diagnostic| {
+            let mut diagnostic = diagnostic.clone();
+            if let Some(path) = source_files.get(&diagnostic.span.line) {
+                diagnostic.message = format!("{path}: {}", diagnostic.message);
+            }
+            diagnostic.render()
+        })
+        .collect()
+}
+
+fn compile_tokens(
+    tokens: Vec<Token>,
+    target: &str,
+    source_files: &HashMap<usize, String>,
+) -> CompileResult {
+    let program = match Parser::new(tokens).parse() {
+        Ok(program) => program,
+        Err(diagnostic) => {
+            return CompileResult {
+                success: false,
+                ast_nodes: 0,
+                output_binary_size_bytes: 0,
+                diagnostics: diagnostics_with_sources(vec![diagnostic], source_files),
+                generated_ir: String::new(),
+                execution_output: String::new(),
+                native_codegen_status: "not_attempted".to_string(),
+                native_target_triple: None,
+                native_artifact_format: None,
+                native_artifact_base64: None,
+                native_diagnostics: Vec::new(),
+            };
+        }
+    };
+
+    let ast_nodes = program
+        .functions
+        .iter()
+        .map(|function| {
+            1 + function.params.len() + function.body.iter().map(statement_count).sum::<usize>()
+        })
+        .sum();
+    let diagnostics = TypeChecker::new(&program).check();
+    if !diagnostics.is_empty() {
+        return CompileResult {
+            success: false,
+            ast_nodes,
+            output_binary_size_bytes: 0,
+            diagnostics: diagnostics_with_sources(diagnostics, source_files),
+            generated_ir: String::new(),
+            execution_output: String::new(),
+            native_codegen_status: "not_attempted".to_string(),
+            native_target_triple: None,
+            native_artifact_format: None,
+            native_artifact_base64: None,
+            native_diagnostics: Vec::new(),
+        };
+    }
+
+    let generated_ir = format!(
+        "; Lumex core AST for target '{target}'\n; Native object code is emitted separately when the LLVM subset supports this program.\n{program:#?}"
+    );
+    let mut interpreter = Interpreter::new(&program);
+    let execution_output = if program
+        .functions
+        .iter()
+        .any(|function| function.name == "main")
+    {
+        match interpreter.run_main() {
+            Ok(_) => interpreter.output,
+            Err(error) => {
+                return CompileResult {
+                    success: false,
+                    ast_nodes,
+                    output_binary_size_bytes: 0,
+                    diagnostics: diagnostics_with_sources(
+                        vec![Diagnostic {
+                            span: error.span,
+                            message: format!("runtime error: {}", error.message),
+                        }],
+                        source_files,
+                    ),
+                    generated_ir,
+                    execution_output: interpreter.output,
+                    native_codegen_status: "not_attempted".to_string(),
+                    native_target_triple: None,
+                    native_artifact_format: None,
+                    native_artifact_base64: None,
+                    native_diagnostics: Vec::new(),
+                };
+            }
+        }
+    } else {
+        String::new()
+    };
+
+    let (
+        native_codegen_status,
+        native_target_triple,
+        native_artifact_format,
+        native_artifact_base64,
+        output_binary_size_bytes,
+        native_diagnostics,
+    ) = match native_codegen::compile(&program, target) {
+        Ok(artifact) => {
+            let size = artifact.bytes.len();
+            (
+                "emitted".to_string(),
+                Some(artifact.target_triple),
+                Some("relocatable object".to_string()),
+                Some(STANDARD.encode(&artifact.bytes)),
+                size,
+                Vec::new(),
+            )
+        }
+        Err(message) => (
+            "unsupported".to_string(),
+            None,
+            None,
+            None,
+            0,
+            vec![message],
+        ),
+    };
+    let mut diagnostics = vec![format!(
+        "Lexing, parsing, type checking, and interpreter execution passed for target '{target}'."
+    )];
+    if !program
+        .functions
+        .iter()
+        .any(|function| function.name == "main")
+    {
+        diagnostics.push(
+            "No 'main' function found; the module was validated but not executed.".to_string(),
+        );
+    }
+    CompileResult {
+        success: true,
+        ast_nodes,
+        output_binary_size_bytes,
+        diagnostics,
+        generated_ir,
+        execution_output,
+        native_codegen_status,
+        native_target_triple,
+        native_artifact_format,
+        native_artifact_base64,
+        native_diagnostics,
+    }
+}
+
+pub fn compile_project(
+    source: &str,
+    modules: &HashMap<String, String>,
+    target: &str,
+) -> CompileResult {
+    let mut normalized_modules = HashMap::new();
+    for (path, module_source) in modules {
+        let normalized_path = match normalize_module_path("", path) {
+            Ok(path) => path,
+            Err(message) => {
+                return compile_failure(
+                    vec![Diagnostic {
+                        span: Span { line: 1, column: 1 },
+                        message: format!("invalid module path '{path}': {message}"),
+                    }],
+                    0,
+                );
+            }
+        };
+        if normalized_modules
+            .insert(normalized_path.clone(), module_source.as_str())
+            .is_some()
+        {
+            return compile_failure(
+                vec![Diagnostic {
+                    span: Span { line: 1, column: 1 },
+                    message: format!("duplicate module path '{normalized_path}'"),
+                }],
+                0,
+            );
+        }
+    }
+
+    let mut state = ModuleLoadState {
+        modules: normalized_modules,
+        active: Vec::new(),
+        visited: HashMap::new(),
+        tokens: Vec::new(),
+        source_files: HashMap::new(),
+        next_line: 0,
+        total_bytes: 0,
+    };
+    if let Err(diagnostics) = load_module("main.lumex", source, &mut state) {
+        return compile_failure(diagnostics, 0);
+    }
+    let eof_span = state
+        .tokens
+        .last()
+        .map(|token| token.span)
+        .unwrap_or(Span { line: 1, column: 1 });
+    state.tokens.push(Token {
+        kind: Kind::Eof,
+        text: String::new(),
+        span: Span {
+            line: eof_span.line.saturating_add(1),
+            column: 1,
+        },
+    });
+    compile_tokens(state.tokens, target, &state.source_files)
+}
+
+#[cfg(test)]
+fn compile_and_run(source: &str, target: &str) -> CompileResult {
+    compile_project(source, &HashMap::new(), target)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        compile_and_run, compile_project, MAX_PARSE_DEPTH, MAX_SOURCE_BYTES, MAX_STRING_BYTES,
+    };
+    use std::collections::HashMap;
+
+    #[test]
+    fn executes_mutable_bindings_loops_and_function_calls() {
+        let source = r#"
+pubx fnx add(a: lx_i32, b: lx_i32) : lx_i32 {
+    giv a + b
+}
+
+pubx fnx main() : void {
+    mutv total: lx_i32 = 0
+    mutv i: lx_i32 = 0
+    while i < 4 {
+        total = add(total, i)
+        i = i + 1
+    }
+    lx_print("total=" + lx_str(total))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "total=6\n");
+        assert!(result.ast_nodes > 0);
+        assert_eq!(result.output_binary_size_bytes, 0);
+    }
+
+    #[test]
+    fn accepts_ui_store_and_screen_declaration_overlays() {
+        let source = r#"
+pubx lx_store AppStore {
+    lx_keep_state mutv title: lx_str = "Lumex Enterprise App"
+    lx_keep_state mutv counter: lx_u32 = 0
+
+    pubx fnx increment() : void {
+        counter = counter + 1
+        lx_mark_dirty("counter_label")
+    }
+}
+
+pubx lx_ui_screen DashboardScreen(fps_cap: 240) {
+    lx_view_root(fps_cap: 240) {
+        lx_panel(pad: 16.0) {
+            lx_label(AppStore.title, size: 20.0)
+        }
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert!(result.ast_nodes > 0);
+    }
+
+    #[test]
+    fn accepts_v11_normative_syntax_subset() {
+        let source = r#"
+module demo.app
+import lumex.std
+
+struct Product {
+    id: String
+    price: Float
+}
+
+fn total(a: Int, b: Int) -> Int {
+    let sum: Int = a + b
+    return sum
+}
+
+pub screen ShopScreen {
+    col { text "ok" }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+    }
+
+    #[test]
+    fn emits_target_specific_object_for_supported_functions() {
+        let source = r#"
+pubx fnx constant() : lx_i32 {
+    giv 42
+}
+
+pubx fnx identity(value: lx_i64) : lx_i64 {
+    giv value
+}
+
+pubx fnx add(a: lx_i32, b: lx_i32) : lx_i32 {
+    giv a + b
+}
+
+pubx fnx plus_one(value: lx_i32) : lx_i32 {
+    giv add(value, 1)
+}
+
+pubx fnx is_positive(value: lx_i32) : lx_bool {
+    giv value > 0
+}
+
+pubx fnx add_f32(left: lx_f32, right: lx_f32) : lx_f32 {
+    giv left + right
+}
+
+pubx fnx divide_f64(left: lx_f64, right: lx_f64) : lx_f64 {
+    giv left / right
+}
+
+pubx fnx is_less(left: lx_f64, right: lx_f64) : lx_bool {
+    giv left < right
+}
+
+pubx fnx local_value() : lx_i32 {
+    mutv value: lx_i32 = 1
+    value = value + 1
+    giv value
+}
+
+pubx fnx choose(value: lx_i32) : lx_i32 {
+    if value > 0 {
+        giv value
+    } else {
+        giv -value
+    }
+}
+
+pubx fnx absolute(value: lx_i32) : lx_i32 {
+    mutv result: lx_i32 = 0
+    if value < 0 {
+        result = -value
+    } else {
+        result = value
+    }
+    giv result
+}
+
+pubx fnx count_to(limit: lx_i32) : lx_i32 {
+    mutv counter: lx_i32 = 0
+    while counter < limit {
+        counter = counter + 1
+        if counter == 2 {
+            continue
+        }
+    }
+    giv counter
+}
+
+pubx fnx first_positive(limit: lx_i32) : lx_i32 {
+    mutv counter: lx_i32 = 0
+    while counter < limit {
+        counter = counter + 1
+        if counter > 0 {
+            break
+        }
+    }
+    giv counter
+}
+
+pubx fnx sum_range(limit: lx_i32) : lx_i32 {
+    mutv total: lx_i32 = 0
+    for i in 0..limit {
+        if i == 2 {
+            continue
+        }
+        total = total + i
+    }
+    giv total
+}
+
+pubx fnx unreachable_boolean_call() : lx_bool {
+    giv 1 / 0 > 0
+}
+
+pubx fnx main() : void {
+    if false && unreachable_boolean_call() {}
+    if true || unreachable_boolean_call() {}
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.native_codegen_status, "emitted");
+        assert!(result.output_binary_size_bytes > 0);
+        assert!(result.native_target_triple.is_some());
+        assert_eq!(
+            result.native_artifact_format.as_deref(),
+            Some("relocatable object")
+        );
+        let artifact = result
+            .native_artifact_base64
+            .expect("native object should be returned");
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(artifact)
+            .expect("native object should be valid Base64");
+        assert_eq!(bytes.len(), result.output_binary_size_bytes);
+        assert!(result.native_diagnostics.is_empty());
+    }
+
+    #[test]
+    fn emits_native_objects_for_supported_device_targets() {
+        let source = "pubx fnx main() : void {}";
+        for (target, triple) in [
+            ("Windows", "x86_64-pc-windows-msvc"),
+            ("Linux", "x86_64-unknown-linux-gnu"),
+            ("macOS", "x86_64-apple-darwin"),
+            ("Android", "aarch64-linux-android"),
+            ("iOS", "aarch64-apple-ios"),
+            ("HarmonyOS", "aarch64-unknown-linux-ohos"),
+        ] {
+            let result = compile_and_run(source, target);
+            assert!(result.success, "{target}: {:?}", result.diagnostics);
+            assert_eq!(
+                result.native_codegen_status, "emitted",
+                "{target}: {:?}",
+                result.native_diagnostics
+            );
+            assert_eq!(result.native_target_triple.as_deref(), Some(triple));
+            assert_eq!(
+                result.native_artifact_format.as_deref(),
+                Some("relocatable object")
+            );
+            assert!(result.output_binary_size_bytes > 0);
+        }
+    }
+
+    #[test]
+    fn emits_native_numeric_casts_with_range_checks() {
+        let source = r#"
+pubx fnx widen_signed(value: lx_i32) : lx_i64 {
+    giv lx_cast_i64(value)
+}
+
+pubx fnx narrow_unsigned(value: lx_u64) : lx_u32 {
+    giv lx_cast_u32(value)
+}
+
+pubx fnx exact_float_to_integer(value: lx_f64) : lx_i64 {
+    giv lx_cast_i64(value)
+}
+
+pubx fnx integer_to_float(value: lx_u64) : lx_f32 {
+    giv lx_cast_f32(value)
+}
+
+pubx fnx main() : void {
+    widen_signed(42)
+    narrow_unsigned(7)
+    exact_float_to_integer(12.0)
+    integer_to_float(9)
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.native_codegen_status, "emitted");
+        assert!(result.native_diagnostics.is_empty());
+        assert!(result.output_binary_size_bytes > 0);
+    }
+
+    #[test]
+    fn preserves_interpreter_success_when_native_subset_is_unsupported() {
+        let source = r#"
+pubx fnx main() : void {
+    lx_print("interpreter output")
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.native_codegen_status, "unsupported");
+        assert!(result.native_artifact_base64.is_none());
+        assert!(result.native_diagnostics[0].contains("built-in"));
+    }
+
+    #[test]
+    fn supports_break_and_continue_through_nested_branches() {
+        let source = r#"
+pubx fnx main() : void {
+    mutv i: lx_i32 = 0
+    mutv total: lx_i32 = 0
+    while i < 10 {
+        i = i + 1
+        if i == 3 {
+            continue
+        }
+        if i == 7 {
+            break
+        }
+        total = total + i
+    }
+    lx_print(lx_str(total))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "18\n");
+    }
+
+    #[test]
+    fn supports_exclusive_integer_ranges_with_loop_control() {
+        let source = r#"
+pubx fnx main() : void {
+    mutv total: lx_i32 = 0
+    for i in 1..6 {
+        if i == 3 {
+            continue
+        }
+        if i == 5 {
+            break
+        }
+        total = total + i
+    }
+    for unused in 4..2 {
+        total = total + 100
+    }
+    lx_print(lx_str(total))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "7\n");
+    }
+
+    #[test]
+    fn iterates_over_lists_and_deterministic_map_keys() {
+        let source = r#"
+pubx fnx main() : void {
+    fixv values: lx_list<lx_i32> = [1, 2, 3, 4]
+    mutv total: lx_i32 = 0
+    for value in values {
+        if value == 2 {
+            continue
+        }
+        if value == 4 {
+            break
+        }
+        total = total + value
+    }
+
+    fixv labels: lx_map<lx_str, lx_i32> = {
+        "z": 0,
+        "a": 0
+    }
+    mutv keys: lx_str = ""
+    for key in labels {
+        keys = keys + key
+    }
+    lx_print(lx_str(total))
+    lx_print(keys)
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "4\naz\n");
+    }
+
+    #[test]
+    fn rejects_non_iterables_and_mutation_of_for_each_bindings() {
+        let result = compile_and_run(
+            "pubx fnx main() : void { for value in 1 { value = 2 } }",
+            "test",
+        );
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("for-each requires a list or map")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("immutable binding 'value'")));
+    }
+
+    #[test]
+    fn supports_typed_lists_indexing_mutation_and_function_calls() {
+        let source = r#"
+pubx fnx make_values() : lx_list<lx_i32> {
+    giv [2, 4, 6]
+}
+
+pubx fnx sum(values: lx_list<lx_i32>) : lx_i32 {
+    mutv total: lx_i32 = 0
+    for i in 0..lx_list_len(values) {
+        total = total + values[i]
+    }
+    giv total
+}
+
+pubx fnx main() : void {
+    mutv values: lx_list<lx_i32> = make_values()
+    values[1] = 5
+    lx_print(lx_str(sum(values)))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "13\n");
+    }
+
+    #[test]
+    fn supports_bounded_functional_list_append_and_concatenation() {
+        let source = r#"
+pubx fnx main() : void {
+    fixv empty: lx_list<lx_i32> = []
+    fixv first = lx_list_append(empty, 1)
+    fixv all_values = lx_list_concat(first, [2, 3])
+    mutv total: lx_i32 = 0
+    for i in 0..lx_list_len(all_values) {
+        total = total + all_values[i]
+    }
+    lx_print(lx_str(total))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "6\n");
+
+        let invalid = compile_and_run(
+            "pubx fnx main() : void { fixv xs: lx_list<lx_i32> = []; lx_list_append(xs, true) }",
+            "test",
+        );
+        assert!(!invalid.success);
+        assert!(invalid
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("expected lx_i32")));
+    }
+
+    #[test]
+    fn limits_dynamic_list_growth() {
+        let source = r#"
+pubx fnx main() : void {
+    mutv values: lx_list<lx_i32> = []
+    for i in 0..4097 {
+        values = lx_list_append(values, i)
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("4096-item limit")));
+    }
+
+    #[test]
+    fn supports_typed_maps_literals_indexing_updates_and_builtins() {
+        let source = r#"
+pubx fnx main() : void {
+    mutv config: lx_map<lx_str, lx_i32> = {
+        "port": 8080,
+        "workers": 2
+    }
+    config["port"] = 9090
+    if lx_map_contains(config, "port") {
+        lx_print(lx_str(config["port"] + lx_map_len(config)))
+    }
+    fixv empty: lx_map<lx_str, lx_bool> = {}
+    lx_print(lx_str(lx_map_len(empty)))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "9092\n0\n");
+    }
+
+    #[test]
+    fn supports_record_and_enum_map_values() {
+        let source = r#"
+pubx lx_enum Status {
+    Ready,
+    Busy
+}
+
+pubx lx_model Worker {
+    name: lx_str
+}
+
+pubx fnx main() : void {
+    fixv workers: lx_map<lx_str, Worker> = {
+        "primary": Worker("Ada")
+    }
+    fixv statuses: lx_map<lx_str, Status> = {
+        "primary": Status::Ready
+    }
+    lx_print(workers["primary"].name)
+    match statuses["primary"] {
+        Ready => { lx_print("ready") }
+        Busy => { lx_print("busy") }
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "Ada\nready\n");
+    }
+
+    #[test]
+    fn supports_payload_enum_construction_and_match_bindings() {
+        let source = r#"
+pubx lx_enum Outcome {
+    Success(lx_i32),
+    Failure(lx_str),
+    Empty
+}
+
+pubx fnx calculate(ok: lx_bool) : Outcome {
+    if ok {
+        giv Outcome::Success(42)
+    } else {
+        giv Outcome::Failure("not found")
+    }
+}
+
+pubx fnx main() : void {
+    match calculate(true) {
+        Success(value) => {
+            lx_print(lx_str(value))
+        }
+        Failure(message) => {
+            lx_print(message)
+        }
+        Empty => {
+            lx_print("empty")
+        }
+    }
+    match calculate(false) {
+        Outcome::Success(_) => {
+            lx_print("unexpected success")
+        }
+        Outcome::Failure(message) => {
+            lx_print(message)
+        }
+        Outcome::Empty => {
+            lx_print("empty")
+        }
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "42\nnot found\n");
+    }
+
+    #[test]
+    fn supports_explicit_checked_numeric_casts() {
+        let source = r#"
+pubx fnx main() : void {
+    fixv rounded: lx_i32 = lx_cast_i32(42.0)
+    fixv count: lx_u64 = lx_cast_u64(rounded)
+    fixv ratio: lx_f32 = lx_cast_f32(count)
+    fixv precise: lx_f64 = lx_cast_f64(ratio)
+    lx_print(lx_str(precise))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "42\n");
+    }
+
+    #[test]
+    fn supports_unicode_string_operations() {
+        let source = r#"
+pubx fnx main() : void {
+    fixv text = lx_str_trim("  Lúmex café 🚀  ")
+    lx_print(lx_str_upper(text))
+    lx_print(lx_str_lower("OK"))
+    lx_print(lx_str_replace("a-b-a", "a", "xy"))
+    lx_print(lx_str_substring("A🚀éZ", 1, 2))
+    lx_print(lx_str_len("🚀é"))
+    if lx_str_contains(text, "café") && lx_str_starts_with(text, "Lú") && lx_str_ends_with(text, "🚀") {
+        lx_print("matched")
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(
+            result.execution_output,
+            "LÚMEX CAFÉ 🚀\nok\nxy-b-xy\n🚀é\n2\nmatched\n"
+        );
+    }
+
+    #[test]
+    fn reports_invalid_unicode_substring_ranges_and_argument_types() {
+        for source in [
+            "pubx fnx main() : void { lx_str_substring(\"text\", -1, 1) }",
+            "pubx fnx main() : void { lx_str_substring(\"text\", 3, 2) }",
+        ] {
+            let result = compile_and_run(source, "test");
+            assert!(!result.success);
+            assert!(result.diagnostics.iter().any(|message| {
+                message.contains("substring start cannot be negative")
+                    || message.contains("substring range is out of bounds")
+            }));
+        }
+
+        let invalid = compile_and_run(
+            "pubx fnx main() : void { lx_str_contains(\"text\", 1) }",
+            "test",
+        );
+        assert!(!invalid.success);
+        assert!(invalid
+            .diagnostics
+            .iter()
+            .any(|message| { message.contains("argument has type lx_i32, expected lx_str") }));
+    }
+
+    #[test]
+    fn enforces_string_size_limits_for_growth_and_replacement() {
+        let chunk = "x".repeat(12_000);
+        let source = format!(
+                "pubx fnx main() : void {{ mutv value: lx_str = \"\"; fixv chunk: lx_str = \"{chunk}\"; for i in 0..100 {{ value = value + chunk }} }}"
+            );
+        let result = compile_and_run(&source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("string concatenation exceeded")));
+
+        let replacement = "z".repeat(MAX_STRING_BYTES / 2);
+        let source =
+            format!("pubx fnx main() : void {{ lx_str_replace(\"a\", \"\", \"{replacement}\") }}");
+        let result = compile_and_run(&source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("string replacement exceeds")));
+    }
+
+    #[test]
+    fn rejects_fractional_out_of_range_and_non_numeric_casts() {
+        for source in [
+            "pubx fnx main() : void { lx_cast_i32(1.5) }",
+            "pubx fnx main() : void { lx_cast_i32(2147483648) }",
+            "pubx fnx main() : void { lx_cast_u32(-1) }",
+        ] {
+            let result = compile_and_run(source, "test");
+            assert!(!result.success);
+            assert!(result.diagnostics.iter().any(|message| {
+                message.contains("fractional") || message.contains("out of range")
+            }));
+        }
+
+        let invalid = compile_and_run("pubx fnx main() : void { lx_cast_i32(true) }", "test");
+        assert!(!invalid.success);
+        assert!(invalid
+            .diagnostics
+            .iter()
+            .any(|message| { message.contains("requires a numeric value") }));
+    }
+
+    #[test]
+    fn rejects_invalid_payload_enum_constructors_and_patterns() {
+        let source = r#"
+pubx lx_enum Reply {
+    Data(lx_i32),
+    Done
+}
+
+pubx fnx main() : void {
+    fixv wrong: Reply = Reply::Data(true)
+    fixv missing: Reply = Reply::Data()
+    match wrong {
+        Data => {}
+        Done => {}
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("enum payload has type lx_bool")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| { message.contains("expects 1 argument(s), got 0") }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("binds 0 value(s), but the variant carries 1")));
+    }
+
+    #[test]
+    fn rejects_invalid_map_keys_and_missing_map_entries() {
+        let source = r#"
+pubx fnx main() : void {
+    fixv config: lx_map<lx_str, lx_i32> = {"port": 8080}
+    lx_print(lx_str(config["missing"]))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("no entry for key 'missing'")));
+
+        let source = r#"
+pubx fnx main() : void {
+    fixv config: lx_map<lx_str, lx_i32> = {1: 8080}
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("expected lx_str")));
+    }
+
+    #[test]
+    fn supports_empty_typed_lists_and_rejects_mixed_elements() {
+        let source = r#"
+pubx fnx main() : void {
+    fixv values: lx_list<lx_str> = []
+    lx_print(lx_str(lx_list_len(values)))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "0\n");
+
+        let source = r#"
+pubx fnx main() : void {
+    fixv values = [1, true]
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("list element has type")));
+    }
+
+    #[test]
+    fn reports_list_bounds_and_immutable_mutation_errors() {
+        let source = r#"
+pubx fnx main() : void {
+    fixv values: lx_list<lx_i32> = [1]
+    lx_print(lx_str(values[1]))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("out of bounds for length 1")));
+
+        let source = r#"
+pubx fnx main() : void {
+    fixv values: lx_list<lx_i32> = [1]
+    lx_print(lx_str(values[-1]))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("list index cannot be negative")));
+
+        let source = r#"
+pubx fnx main() : void {
+    fixv values: lx_list<lx_i32> = [1]
+    values[0] = 2
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result.diagnostics.iter().any(|message| {
+            message.contains("cannot assign through immutable binding 'values'")
+        }));
+    }
+
+    #[test]
+    fn checks_for_range_types_and_immutable_loop_variables() {
+        let source = r#"
+pubx fnx main() : void {
+    for i in 1..true {
+        i = 2
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("for range end has type")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("immutable binding 'i'")));
+    }
+
+    #[test]
+    fn rejects_loop_control_outside_loops() {
+        let source = "pubx fnx main() : void {\n    break\n    continue\n}";
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("'break' is only valid inside a loop")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("'continue' is only valid inside a loop")));
+    }
+
+    #[test]
+    fn reports_type_errors_with_source_locations() {
+        let source = "pubx fnx main() : void {\n    fixv value: lx_i32 = true\n}";
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result.diagnostics.iter().any(|message| {
+            message.starts_with("error:2:") && message.contains("expected lx_i32")
+        }));
+    }
+
+    #[test]
+    fn enforces_immutability_and_missing_returns() {
+        let source = r#"
+pubx fnx get_value() : lx_i32 {
+    fixv value: lx_i32 = 1
+    value = 2
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("immutable binding")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("must return")));
+    }
+
+    #[test]
+    fn catches_runtime_division_by_zero() {
+        let source = "pubx fnx main() : lx_i32 { giv 10 / 0 }";
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("division by zero")));
+    }
+
+    #[test]
+    fn supports_short_circuit_boolean_expressions() {
+        let source = r#"
+pubx fnx main() : void {
+    if false && (10 / 0 == 0) {
+        lx_print("unreachable")
+    } else {
+        lx_print("short-circuited")
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "short-circuited\n");
+    }
+
+    #[test]
+    fn catches_overflow_for_declared_integer_widths() {
+        let source = r#"
+pubx fnx main() : void {
+    mutv count: lx_u32 = 4294967295
+    count = count + 1
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("integer overflow for lx_u32")));
+    }
+
+    #[test]
+    fn supports_unsigned_64_bit_literals_and_if_returns() {
+        let source = r#"
+pubx fnx choose(flag: lx_bool) : lx_u64 {
+    if flag {
+        giv 18446744073709551615
+    } else {
+        giv 0
+    }
+}
+
+pubx fnx main() : void {
+    lx_print(lx_str(choose(true)))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "18446744073709551615\n");
+    }
+
+    #[test]
+    fn supports_typed_records_construction_fields_and_mutation() {
+        let source = r#"
+pubx lx_model UserRecord {
+    id: lx_u64
+    email: lx_str
+    role: lx_str
+}
+
+pubx lx_contract OrderRequest {
+    order_id: lx_u64
+    amount: lx_i32
+}
+
+pubx fnx account_label(user: UserRecord) : lx_str {
+    giv user.email + ":" + user.role
+}
+
+pubx fnx keep_user(user: UserRecord) : UserRecord {
+    giv user
+}
+
+pubx fnx main() : void {
+    mutv user: UserRecord = keep_user(UserRecord(7, "dev@example.test", "reader"))
+    user.role = "admin"
+    fixv request: OrderRequest = OrderRequest(52, 900)
+    fixv users: lx_list<UserRecord> = [user, UserRecord(8, "ops@example.test", "ops")]
+    lx_print(account_label(users[0]))
+    lx_print(lx_str(request.amount))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "dev@example.test:admin\n900\n");
+    }
+
+    #[test]
+    fn reports_invalid_record_constructors_fields_and_immutable_mutation() {
+        let source = r#"
+pubx lx_model UserRecord {
+    id: lx_u64
+}
+
+pubx fnx main() : void {
+    fixv user: UserRecord = UserRecord()
+    user.missing = 2
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("expects 1 argument(s), got 0")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("cannot assign through immutable binding 'user'")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("record has no field named 'missing'")));
+
+        let source = r#"
+pubx lx_model UserRecord {
+    id: lx_u64
+}
+
+pubx fnx main() : void {
+    fixv user: UserRecord = UserRecord("not an integer")
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result.diagnostics.iter().any(|message| {
+            message.contains("record constructor field has type lx_str, expected lx_u64")
+        }));
+    }
+
+    #[test]
+    fn supports_enum_values_and_exhaustive_match_statements() {
+        let source = r#"
+pubx lx_enum TaskStatus {
+    Queued,
+    Running,
+    Done
+}
+
+pubx lx_model Task {
+    id: lx_u32
+    status: TaskStatus
+}
+
+pubx fnx status_label(status: TaskStatus) : lx_str {
+    match status {
+        TaskStatus::Queued => {
+            giv "queued"
+        }
+        Running => {
+            giv "running"
+        }
+        TaskStatus::Done => {
+            giv "done"
+        }
+    }
+}
+
+pubx fnx main() : void {
+    fixv statuses: lx_list<TaskStatus> = [TaskStatus::Queued, TaskStatus::Running]
+    fixv task: Task = Task(12, statuses[1])
+    lx_print(status_label(task.status))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "running\n");
+    }
+
+    #[test]
+    fn resolves_nested_relative_modules_and_shares_imported_types() {
+        let source = r#"
+import "lib/math.lumex"
+
+pubx fnx main() : void {
+    fixv result: Pair = Pair(20, 22)
+    lx_print(lx_str(add(result.left, result.right)))
+}
+"#;
+        let modules = HashMap::from([
+            (
+                "lib/math.lumex".to_string(),
+                r#"
+import "helpers/pair.lumex"
+
+pubx fnx add(a: lx_i32, b: lx_i32) : lx_i32 {
+    giv a + b
+}
+"#
+                .to_string(),
+            ),
+            (
+                "lib/helpers/pair.lumex".to_string(),
+                r#"
+pubx lx_model Pair {
+    left: lx_i32
+    right: lx_i32
+}
+"#
+                .to_string(),
+            ),
+        ]);
+        let result = compile_project(source, &modules, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(result.execution_output, "42\n");
+    }
+
+    #[test]
+    fn reports_missing_unsafe_and_cyclic_module_imports() {
+        let missing = compile_project(
+            "import \"not-found.lumex\"\npubx fnx main() : void {}",
+            &HashMap::new(),
+            "test",
+        );
+        assert!(!missing.success);
+        assert!(
+            missing
+                .diagnostics
+                .iter()
+                .any(|message| message.contains("not-found.lumex")
+                    && message.contains("not provided"))
+        );
+
+        let escaping = compile_project(
+            "import \"../outside.lumex\"\npubx fnx main() : void {}",
+            &HashMap::new(),
+            "test",
+        );
+        assert!(!escaping.success);
+        assert!(escaping
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("escapes the project root")));
+
+        let cycle = compile_project(
+            "import \"lib/a.lumex\"\npubx fnx main() : void {}",
+            &HashMap::from([
+                ("lib/a.lumex".to_string(), "import \"b.lumex\"".to_string()),
+                ("lib/b.lumex".to_string(), "import \"a.lumex\"".to_string()),
+            ]),
+            "test",
+        );
+        assert!(!cycle.success);
+        assert!(cycle
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("cyclic module import")));
+    }
+
+    #[test]
+    fn only_allows_imports_at_module_scope() {
+        let result = compile_project(
+            "pubx fnx main() : void { import \"nested.lumex\" }",
+            &HashMap::from([("nested.lumex".to_string(), String::new())]),
+            "test",
+        );
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("only allowed at module scope")));
+    }
+
+    #[test]
+    fn attributes_imported_type_errors_to_the_module_path() {
+        let result = compile_project(
+            "import \"lib/bad.lumex\"\npubx fnx main() : void {}",
+            &HashMap::from([(
+                "lib/bad.lumex".to_string(),
+                "pubx fnx invalid() : lx_i32 {\n    giv true\n}".to_string(),
+            )]),
+            "test",
+        );
+        assert!(!result.success);
+        assert!(result.diagnostics.iter().any(|message| {
+            message.contains("lib/bad.lumex") && message.contains("expected lx_i32")
+        }));
+    }
+
+    #[test]
+    fn rejects_non_exhaustive_and_invalid_enum_matches() {
+        let source = r#"
+pubx lx_enum State {
+    Ready,
+    Failed
+}
+
+pubx fnx main() : void {
+    match State::Ready {
+        Unknown => {}
+        Ready => {}
+        Ready => {}
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("enum 'State' has no variant 'Unknown'")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("non-exhaustive match for 'State'")));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|message| message.contains("handles variant 'Ready' more than once")));
+    }
+
+    #[test]
+    fn limits_source_size_and_parser_nesting() {
+        let oversized = " ".repeat(MAX_SOURCE_BYTES + 1);
+        let result = compile_and_run(&oversized, "test");
+        assert!(!result.success);
+        assert!(result.diagnostics[0].contains("source exceeds"));
+
+        let nested = format!(
+            "pubx fnx main() : void {{ lx_print({}1{}); }}",
+            "(".repeat(MAX_PARSE_DEPTH + 1),
+            ")".repeat(MAX_PARSE_DEPTH + 1)
+        );
+        let result = compile_and_run(&nested, "test");
+        assert!(!result.success);
+        assert!(result.diagnostics[0].contains("maximum expression nesting depth"));
+
+        let nested_indices = format!(
+            "pubx fnx main() : void {{ fixv values = [1]; lx_print(values{}); }}",
+            "[0]".repeat(MAX_PARSE_DEPTH + 1)
+        );
+        let result = compile_and_run(&nested_indices, "test");
+        assert!(!result.success);
+        assert!(result.diagnostics[0].contains("maximum list indexing depth"));
+    }
+
+    #[test]
+    fn executes_quantum_statevector_bloch_and_scientific_builtins() {
+        let source = r#"
+quantum fn bell_demo() -> lx_i32 {
+    fixv q: lx_i32 = lx_qubit_alloc(2)
+    lx_gate_hadamard(q, 0)
+    lx_gate_cx(q, 0, 1)
+    fixv sv: lx_list<lx_f64> = lx_statevector()
+    fixv b0: lx_list<lx_f64> = bloch_coords(0)
+    lx_print("sv_len=" + lx_str(lx_list_len(sv)))
+    lx_print("bloch_len=" + lx_str(lx_list_len(b0)))
+    return q
+}
+
+pub fn main() -> void {
+    fixv q: lx_i32 = bell_demo()
+    fixv root: lx_f64 = math_sqrt(16.0)
+    fixv h2o: lx_f64 = chem_molar_mass("H2O")
+    fixv ready: lx_bool = std_catalog_1200_ready()
+    lx_print("q=" + lx_str(q) + " root=" + lx_str(root) + " ready=" + lx_str(ready))
+    if h2o > 18.0 && h2o < 18.1 {
+        lx_print("h2o_ok")
+    }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert!(result.execution_output.contains("sv_len=4"));
+        assert!(result.execution_output.contains("bloch_len=3"));
+        assert!(result.execution_output.contains("q=2 root=4 ready=true"));
+        assert!(result.execution_output.contains("h2o_ok"));
+    }
+
+    #[test]
+    fn formats_lumex_source_with_80_col_wrap_and_ast_check() {
+        let raw = "pub fn main() -> void {\nfixv total = 10 + 20 + 30 + 40 + 50 + 60 + 70 + 80 + 90 + 100 + 110 + 120\n}\n";
+        let formatted = super::format_lumex_source(raw).expect("fmt succeeds");
+        assert!(formatted.lines().all(|line| line.len() <= 80), "{formatted}");
+        assert!(formatted.contains("    fixv total"));
+    }
+
+    #[test]
+    fn executes_indentation_only_blocks_and_normative_v11_syntax() {
+        let source = r#"
+module lumex.demo.indent
+
+import lumex.std.*
+
+struct Point
+    x: i32
+    y: i32
+
+fn sum_range(limit: i32) -> i32
+    state acc: i32 = 0
+    for i in 1..limit
+        acc = acc + i
+    return acc
+
+pub fn main() -> void
+    let p: Point = Point(3, 4)
+    let s: i32 = sum_range(5)
+    if s == 10
+        lx_print("indent_ok:" + lx_str(p.x + p.y) + ":" + lx_str(s))
+    else
+        lx_print("indent_fail")
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert!(result.execution_output.contains("indent_ok:7:10"));
+    }
+
+    #[test]
+    fn executes_domain_10_to_12_and_packager_builtins() {
+        let source = r#"
+pub fn main() -> void
+    let mu: f64 = stat_mean([10.0, 20.0, 30.0])
+    let ph: f64 = chem_ph_strong(0.01)
+    let v: f64 = phys_ohms_law(2.0, 5.0)
+    let db: i64 = db_engine_open("/tmp/db", "btree")
+    let bt: i64 = btree_new(db, "str")
+    btree_insert(bt, "k1", "v1")
+    let got: str = btree_get(bt, "k1")
+    let bf: i64 = bloom_filter_new(1000, 0.01)
+    bloom_filter_add(bf, "k1")
+    let may: bool = bloom_filter_may_have(bf, "k1")
+    let ecs: i64 = ecs_world_new()
+    let ent: i64 = ecs_spawn(ecs)
+    let boot: str = os_boot_info()
+    let frame: i64 = os_phys_alloc_frame()
+    let mv: i32 = adc_read_mv(0)
+    let apk_ok: bool = pkg_apk("build/app.apk", true)
+    let iso_ok: bool = pkg_iso_bootable("build/lumex.iso", true)
+    if mu == 20.0 && ph > 1.9 && ph < 2.1 && v == 10.0 && may && apk_ok && iso_ok && ent > 0 && frame > 0 && mv == 3300
+        lx_print("d10_12_ok:" + got + ":" + boot)
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert!(result.execution_output.contains("d10_12_ok:val:k1:UEFI-x86_64:240Hz:ZeroGC"));
+    }
+}

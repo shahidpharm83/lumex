@@ -1,0 +1,31 @@
+// Lumex (.lumex) Main Application Entry Point (Normative v11 Syntax)
+module lumex.app.main
+
+import lumex.std.*
+import lumex.ui.*
+import lumex.concurrent.*
+
+struct AppConfig {
+    name: str
+    fps_cap: i32
+    target: str
+}
+
+pub fn run_diagnostics() -> bool
+    let c: f64 = phys_const("c")
+    let h2o: f64 = chem_molar_mass("H2O")
+    let mean_val: f64 = stat_mean([10.0, 20.0, 30.0])
+    let q: i32 = lx_qubit_alloc(2)
+    entangle_bell_pair(0, 1)
+    let sv: list<f64> = lx_statevector()
+    if h2o > 18.0 && mean_val == 20.0 && c > 299000000.0
+        lx_print("Lumex v11 diagnostics OK")
+        return true
+    return false
+
+pub fn main() -> void
+    let cfg: AppConfig = AppConfig("LumexStudioApp", 240, lx_platform_name())
+    state ready: bool = run_diagnostics()
+    if ready
+        lx_print("Started " + cfg.name + " on " + cfg.target)
+    return

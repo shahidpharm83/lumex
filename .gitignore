@@ -1,0 +1,6 @@
+node_modules/
+sdk-rust/target/
+dist-electron/
+dist-web/
+*.log
+.DS_Store

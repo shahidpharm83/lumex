@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+base64 = "0.22"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 axum = { version = "0.7", default-features = false, features = ["json", "tokio", "http1"] }
@@ -18,3 +19,4 @@ ed25519-dalek = "2.1"
 reqwest = { version = "0.11", features = ["json"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
+target-lexicon = "0.13"

@@ -1,16 +1,21 @@
 use axum::{
     routing::{get, post},
     extract::Json,
-    Router, http::StatusCode, response::IntoResponse,
+    Router, response::IntoResponse,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use tower_http::cors::CorsLayer;
+
+mod compiler;
 
 #[derive(Serialize, Deserialize)]
 struct CompileRequest {
     code: String,
     target: String,
+    #[serde(default)]
+    modules: HashMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -20,6 +25,13 @@ struct CompileResponse {
     output_binary_size_bytes: usize,
     diagnostics: Vec<String>,
     generated_ir: String,
+    execution_output: String,
+    native_codegen_status: String,
+    native_target_triple: Option<String>,
+    native_artifact_format: Option<String>,
+    native_artifact_base64: Option<String>,
+    native_diagnostics: Vec<String>,
+    native_ui_theme: serde_json::Value,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -36,21 +48,30 @@ struct AgentResponse {
 }
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
 
     let app = Router::new()
         .route("/api/health", get(health_check))
         .route("/api/compile", post(compile_handler))
+        .route("/api/fmt", post(fmt_handler))
         .route("/api/agent", post(agent_handler))
         .route("/api/symbols", get(symbols_handler))
         .layer(CorsLayer::permissive());
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
-    println!("Lumex SDK Server running at http://127.0.0.1:8080");
-    
-    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    let port = match std::env::var("LUMEX_PORT") {
+        Ok(value) => value.parse::<u16>()?,
+        Err(std::env::VarError::NotPresent) => 8081,
+        Err(error) => {
+            return Err(Box::new(error) as Box<dyn std::error::Error>);
+        }
+    };
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    tracing::info!("Lumex Rust SDK listening at http://{addr}");
+
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    axum::serve(listener, app).await?;
+    Ok(())
 }
 
 async fn health_check() -> impl IntoResponse {
@@ -58,36 +79,71 @@ async fn health_check() -> impl IntoResponse {
         "status": "healthy",
         "engine": "Lumex Rust SDK v0.1.0",
         "frame_budget_us": 4166,
-        "supported_symbols": 600
+        "language_profile": "core interpreter with partial LLVM object codegen; v11 syntax compatibility (module/import/let/state/fn/return/struct/store/screen/ui)",
+        "supported_symbols": 1200
     }))
 }
 
+fn native_ui_theme_for_target(target: &str, code: &str) -> serde_json::Value {
+    let (platform, family, layout, density, navigation, engine, accent, surface, background, text, muted, border, radius, font) = match target {
+        "Android" => ("android", "material3", "stack", "mobile", "three-button-nav", "Material 3 / Android", "#a5b4fc", "#0f172a", "#020617", "#e2e8f0", "#94a3b8", "#334155", "14px", "Roboto, system-ui, sans-serif"),
+        "iOS" => ("ios", "cupertino", "stack", "mobile", "home-indicator", "UIKit / iOS", "#38bdf8", "#111827", "#020617", "#f8fafc", "#a5b4ff", "#334155", "20px", "SF Pro Text, -apple-system, BlinkMacSystemFont, sans-serif"),
+        "HarmonyOS" => ("harmonyos", "arkui", "stack", "mobile", "gesture-nav", "ArkUI / HarmonyOS", "#22d3ee", "#0e2933", "#021018", "#e0f2fe", "#7dd3fc", "#155e75", "18px", "HarmonyOS Sans, system-ui, sans-serif"),
+        "Windows" => ("windows", "fluent", "split-pane", "desktop", "window-controls", "WinUI / Windows", "#60a5fa", "#111827", "#020617", "#f8fafc", "#9ca3af", "#374151", "4px", "Segoe UI Variable, Segoe UI, system-ui, sans-serif"),
+        "macOS" => ("macos", "appkit", "split-pane", "desktop", "traffic-lights", "AppKit / macOS", "#c084fc", "#18181b", "#09090b", "#f4f4f5", "#a1a1aa", "#3f3f46", "10px", "SF Pro Text, -apple-system, BlinkMacSystemFont, sans-serif"),
+        "Linux" => ("linux", "gtk", "split-pane", "desktop", "window-controls", "GTK / Linux", "#fbbf24", "#18181b", "#09090b", "#fafafa", "#a1a1aa", "#3f3f46", "8px", "Inter, system-ui, sans-serif"),
+        "Web (WASM)" => ("web", "chromium", "browser", "web", "browser-chrome", "Chromium / Web", "#f97316", "#111827", "#020617", "#f8fafc", "#9ca3af", "#374151", "10px", "Inter, system-ui, sans-serif"),
+        "Embedded/IoT" => ("embedded", "embedded", "terminal", "embedded", "hardware-buttons", "Zero-GC / Embedded", "#4ade80", "#052e16", "#020617", "#dcfce7", "#86efac", "#14532d", "2px", "ui-monospace, SFMono-Regular, Consolas, monospace"),
+        _ => ("custom", "lumex", "stack", "mobile", "gesture-nav", "Lumex Native Runtime", "#818cf8", "#0f172a", "#020617", "#e2e8f0", "#94a3b8", "#334155", "12px", "Inter, system-ui, sans-serif")
+    };
+    serde_json::json!({
+        "version": "lumex-ui-theme/1",
+        "source": "lumex-rust-sdk",
+        "target": target,
+        "platform": platform,
+        "family": family,
+        "layout": layout,
+        "density": density,
+        "navigation": navigation,
+        "engine": engine,
+        "tokens": {
+            "accent": accent,
+            "surface": surface,
+            "background": background,
+            "text": text,
+            "muted": muted,
+            "border": border,
+            "radius": radius,
+            "font": font
+        },
+        "capabilities": {
+            "status_bar": !matches!(target, "Embedded/IoT"),
+            "window_controls": matches!(target, "Windows" | "macOS" | "Linux" | "Web (WASM)"),
+            "touch": matches!(target, "Android" | "iOS" | "HarmonyOS"),
+            "pointer": matches!(target, "Windows" | "macOS" | "Linux" | "Web (WASM)")
+        },
+        "declarations": {
+            "ui_screens": code.matches("lx_ui_screen").count(),
+            "stores": code.matches("lx_store").count()
+        }
+    })
+}
+
 async fn compile_handler(Json(payload): Json<CompileRequest>) -> impl IntoResponse {
-    let code = payload.code;
-    let target = payload.target;
-    
-    let mut diagnostics = vec![];
-    let lines: Vec<&str> = code.lines().collect();
-    let ast_count = lines.len() * 3;
-    
-    // Basic lexing & semantic check checks
-    if !code.contains("fnx ") && !code.contains("pubx ") {
-        diagnostics.push("Warning: No 'fnx' or 'pubx' function definition found in .lumex source.".to_string());
-    } else {
-        diagnostics.push("Semantic check passed: All fixv/mutv bindings and borrow checks verified.".to_string());
-    }
-
-    diagnostics.push(format!("MLIR/LLVM AOT compiler targeted successfully to '{}'.", target));
-    diagnostics.push("--min-size tree-shaking applied: pruned 0 dead symbols.".to_string());
-
-    let ir = format!("; Lumex MLIR/LLVM IR Generated for target {}\ndefine void @lumex_main() {{\n  ret void\n}}", target);
-
+    let result = compiler::compile_project(&payload.code, &payload.modules, &payload.target);
     Json(CompileResponse {
-        success: true,
-        ast_nodes: ast_count,
-        output_binary_size_bytes: 4096 + code.len() * 2,
-        diagnostics,
-        generated_ir: ir,
+        success: result.success,
+        ast_nodes: result.ast_nodes,
+        output_binary_size_bytes: result.output_binary_size_bytes,
+        diagnostics: result.diagnostics,
+        generated_ir: result.generated_ir,
+        execution_output: result.execution_output,
+        native_codegen_status: result.native_codegen_status,
+        native_target_triple: result.native_target_triple,
+        native_artifact_format: result.native_artifact_format,
+        native_artifact_base64: result.native_artifact_base64,
+        native_diagnostics: result.native_diagnostics,
+        native_ui_theme: native_ui_theme_for_target(&payload.target, &payload.code),
     })
 }
 
@@ -165,7 +221,7 @@ pubx lx_ui_screen DashboardScreen(fps_cap: 240) {
         (
             match lang.as_str() {
                 "bn" => "আপনার রিকোয়েস্ট অনুযায়ী স্ট্যান্ডার্ড Lumex ব্যাকএন্ড ও ট্রানজেকশন ফাংশন প্রস্তুত:",
-                _ => "Here is your requested Lumex backend ORM and transaction function (.lumex):"
+                _ => "Here is your requested Lumex backend ORM and transaction function (.lumex):",
             },
             r#"pubx lx_model ItemRecord {
     id: lx_u64 @pk @auto
@@ -183,60 +239,76 @@ pubx fnx create_item_tx(db: lx_i64, name: string, qty: lx_i32) : lx_bitflag {
         lx_tx_commit(tx)
     })
     giv true
-}"#.to_string(),
-            vec!["lx_db_tx".to_string(), "lx_orm_insert".to_string(), "lx_tx_commit".to_string(), "lx_str_len".to_string()]
+}"#
+            .to_string(),
+            vec![
+                "lx_db_tx".to_string(),
+                "lx_orm_insert".to_string(),
+                "lx_tx_commit".to_string(),
+                "lx_str_len".to_string(),
+            ],
         )
     };
 
     Json(AgentResponse {
-        reply,
+        reply: reply.to_string(),
         suggested_code: code,
         symbols_used: symbols,
     })
 }
 
 async fn symbols_handler() -> impl IntoResponse {
-    let mut symbols = vec![];
-    let categories = vec![
-        ("Core Runtime, Memory & Diagnostics", 1, 20, "lx_alloc, lx_free, lx_realloc, lx_mem_zero, lx_mem_copy, lx_mem_usage"),
-        ("String, Text & Byte / Buffer Operations", 21, 40, "lx_str_len, lx_str_trim, lx_str_upper, lx_str_lower"),
-        ("Collections, Maps & Data Structures", 41, 60, "lx_list_new, lx_list_push, lx_list_pop, lx_list_get"),
-        ("Concurrency, Sync, Channels & Timers", 61, 80, "lx_spawn, lx_await, lx_ui_commit, lx_worker_pool"),
-        ("Database, ORM, Pool & Migrations", 81, 100, "lx_db_connect, lx_db_close, lx_db_ping, lx_db_tx"),
-        ("Networking, HTTP, WebSocket & API", 101, 120, "lx_http_get, lx_http_post, lx_http_put, lx_http_patch"),
-        ("Filesystem, Storage & Serialization", 121, 140, "lx_fs_read_text, lx_fs_write_text, lx_fs_append_text"),
-        ("UI Layout, Widgets, Input & 240Hz Animation", 141, 160, "lx_view_root, lx_stack_col, lx_stack_row, lx_split_row"),
-        ("Security, Crypto, Auth & Validation", 161, 180, "lx_sha256, lx_hmac_sha256, lx_rand_bytes, lx_rand_u32"),
-        ("Math, GPU / Compute & SDK / CLI Helpers", 181, 200, "lx_abs, lx_min, lx_max, lx_clamp"),
-        ("Date, Time, Calendar & Scheduling", 201, 220, "lx_now_unix_sec, lx_now_unix_ms, lx_date_today_iso"),
-        ("Device, Sensors, OS & Platform Capabilities", 221, 240, "lx_platform_name, lx_platform_init, lx_os_version"),
-        ("State, Reactive Signals & Store Utilities", 241, 260, "lx_signal_new, lx_signal_get, lx_signal_set"),
-        ("Advanced ORM, Query Builders & Schema Tools", 261, 280, "lx_q_filter, lx_q_filter_if, lx_q_order_by"),
-        ("Web API, Routing, Middleware & Server Runtime", 281, 300, "lx_router_new, lx_route_get, lx_route_post"),
-        ("UI Styling, Typography, Accessibility & Gestures", 301, 320, "lx_color_hex, lx_color_rgba, lx_radius_set"),
-        ("Audio, Media, Image & Camera / Stream", 321, 340, "lx_img_decode, lx_img_size, lx_img_resize"),
-        ("AI / ML, Tensor, Vector & Numerics", 341, 360, "lx_tensor_zeros, lx_tensor_ones, lx_tensor_shape"),
-        ("Compiler, AST, Parser & LSP Internals", 361, 380, "lx_lex_file, lx_lex_string, lx_parse_tokens"),
-        ("Testing, Benchmarking, Telemetry & Packaging", 381, 400, "lx_test_case, lx_expect_eq, lx_expect_true"),
-        ("Bitwise, Numeric & Linear Algebra Helpers", 401, 420, "lx_bit_and, lx_bit_or, lx_bit_xor"),
-        ("Cache, Queue, PubSub & Messaging", 421, 440, "lx_cache_new, lx_cache_put, lx_cache_get"),
-        ("Offline Sync, Conflict Resolution & Storage", 441, 460, "lx_sync_queue_push, lx_sync_queue_peek"),
-        ("Validation, Schema, Parsing & Formatting", 461, 480, "lx_is_email, lx_is_url, lx_is_uuid"),
-        ("UI Navigation, Forms, Tables & Dialogs", 481, 500, "lx_nav_push, lx_nav_pop, lx_nav_replace"),
-        ("Graphics, Shaders, 240Hz Pipeline & Compositor", 501, 520, "lx_shader_compile, lx_shader_bind"),
-        ("Auth, RBAC, Session & Audit Security", 521, 540, "lx_session_create, lx_session_get"),
-        ("Micro / Embedded / IoT & Resource-Constrained Mode", 541, 560, "lx_gpio_mode, lx_gpio_write"),
-        ("i18n, Localization, Search & Indexing", 561, 580, "lx_i18n_load, lx_i18n_set_locale"),
-        ("IDE, Project Scaffolding, Plugin & Release Tools", 581, 600, "lx_ide_init, lx_project_scaffold"),
-    ];
+    Json(vec![
+        serde_json::json!({ "domain": 1, "category": "Core Strings, Math, Algebra, Scientific & Collections", "range": "1–75", "sample_symbols": "str_len, str_trim, str_split, math_abs, math_sqrt, math_sin, math_cos, math_gcd, list_new, map_new, set_new" }),
+        serde_json::json!({ "domain": 2, "category": "Memory Arenas, Zero-GC Lifetimes, Concurrency & Channels", "range": "76–135", "sample_symbols": "arena_new, arena_alloc, arena_reset, spawn, await, chan_new, chan_send, chan_recv, mutex_new, atomic_i64_new" }),
+        serde_json::json!({ "domain": 3, "category": "Reactive State Stores, Signals, Offline Sync & Undo/Redo", "range": "136–185", "sample_symbols": "signal_new, signal_get, signal_set, computed_new, store_get, history_undo, sync_queue_push, ui_commit" }),
+        serde_json::json!({ "domain": 4, "category": "Cross-Platform 240Hz UI, Platform Theming, Safe Areas & Gestures", "range": "186–285", "sample_symbols": "run_app, view_root, col, row, grid, text, btn, input, platform_name, safe_area_top, anim_spring, haptic_tap" }),
+        serde_json::json!({ "domain": 5, "category": "Fullstack HTTP, WebSockets, Database, ORM, Cache & Background Jobs", "range": "286–385", "sample_symbols": "http_server, router_new, route_get, ws_upgrade, db_connect, db_tx, orm_insert, cache_new, job_q_new" }),
+        serde_json::json!({ "domain": 6, "category": "AI, Tensors, Embeddings, Vector Search, RAG & Voice Coding Agent", "range": "386–455", "sample_symbols": "tensor_zeros, tensor_matmul, vec_cosine_sim, vec_index_search, embed_text, rag_query, speech_to_text" }),
+        serde_json::json!({ "domain": 7, "category": "Security, Cryptography, Auth, RBAC & Input/URL Guards", "range": "456–515", "sample_symbols": "sha256, blake3, hmac_sha256, uuid_v4, password_hash, aes_gcm_encrypt, jwt_sign, role_has, url_is_safe" }),
+        serde_json::json!({ "domain": 8, "category": "Embedded/IoT Hardware, Compiler/LSP Diagnostics, Profiling & Packaging", "range": "516–600", "sample_symbols": "gpio_mode, gpio_write, gpio_read, adc_read_mv, i2c_open, spi_open, ast_format, pkg_apk, pkg_win_exe, pkg_web_bundle" }),
+        serde_json::json!({ "domain": 9, "category": "Extended Flutter-Parity UI Widgets & AGI-First Adaptive UI", "range": "601–720", "sample_symbols": "scaffold, safe_area, sliver_scroll_view, nav_rail, data_table, hero_box, agi_ui_morph, agi_intent_layout, agi_fold_hinge" }),
+        serde_json::json!({ "domain": 10, "category": "Advanced Math, Calculus, Linear Algebra, Statistics, Physics & Chemistry", "range": "721–860", "sample_symbols": "calc_derivative, calc_integral, alg_mat_det, stat_mean, stat_std_dev, phys_const, phys_kinematics, phys_ohms_law, chem_molar_mass, chem_ph_strong" }),
+        serde_json::json!({ "domain": 11, "category": "Static Servers, Microservices, Service Mesh & Database Engine Design", "range": "861–970", "sample_symbols": "static_server_new, circuit_breaker_new, db_engine_open, wal_open, wal_append, btree_new, btree_insert, btree_get, bloom_filter_new, shard_locate" }),
+        serde_json::json!({ "domain": 12, "category": "2D/3D Game Engine, ECS, Physics World, Shaders, Quantum QPU & OS Kernel", "range": "971–1200", "sample_symbols": "ecs_world_new, ecs_spawn, phys2d_world_new, os_boot_info, os_phys_alloc_frame, os_vmm_map, os_proc_create, os_ipc_port_new, lx_qubit_alloc, lx_gate_hadamard, lx_statevector, bloch_coords, pkg_iso_bootable, std_catalog_1200_ready" })
+    ])
+}
 
-    for (cat_name, start, end, sample) in categories {
-        symbols.push(serde_json::json!({
-            "category": cat_name,
-            "range": format!("{}–{}", start, end),
-            "sample_symbols": sample
-        }));
+#[derive(Deserialize)]
+struct FmtRequest {
+    code: String,
+}
+
+#[derive(Serialize)]
+struct FmtResponse {
+    success: bool,
+    formatted: String,
+    changed: bool,
+    max_columns: u32,
+    ast_verified: bool,
+    error: Option<String>,
+}
+
+async fn fmt_handler(Json(req): Json<FmtRequest>) -> impl IntoResponse {
+    match compiler::format_lumex_source(&req.code) {
+        Ok(formatted) => {
+            let changed = formatted != req.code;
+            Json(FmtResponse {
+                success: true,
+                formatted,
+                changed,
+                max_columns: 80,
+                ast_verified: true,
+                error: None,
+            })
+        }
+        Err(e) => Json(FmtResponse {
+            success: false,
+            formatted: req.code,
+            changed: false,
+            max_columns: 80,
+            ast_verified: false,
+            error: Some(e),
+        }),
     }
-
-    Json(symbols)
 }
