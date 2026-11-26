@@ -6470,8 +6470,8 @@ pubx fnx main() : void {
     fn preserves_interpreter_success_when_native_subset_is_unsupported() {
         let source = r#"
 pubx fnx main() : void {
-    let items: lx_list<lx_i32> = [1, 2, 3]
-    lx_print(lx_str(lx_list_len(items)))
+    let items: lx_map<lx_str, lx_i32> = {"a": 1}
+    lx_print(lx_str(lx_map_len(items)))
 }
 "#;
         let result = compile_and_run(source, "test");

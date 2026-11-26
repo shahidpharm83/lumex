@@ -6,8 +6,8 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::{
-    numeric_cast_target, BinaryOperator, Expression, Function as LumexFunction, Program, Statement,
-    Type, UnaryOperator,
+    numeric_cast_target, BinaryOperator, ElementType, Expression, Function as LumexFunction,
+    Program, Statement, Type, UnaryOperator,
 };
 
 pub(super) struct NativeArtifact {
@@ -482,8 +482,34 @@ impl<'a> Codegen<'a> {
                 Statement::For { name, start, end, body, .. } => {
                     self.emit_for(name, start, end, body)?;
                 }
-                Statement::ForEach { .. } => {
-                    return Err(unsupported(self.function, "collection loops are not yet lowered".to_string()));
+                Statement::IndexAssign { name, index, value, .. } => {
+                    let Some((var_ty, ptr)) = self.locals.get(name).cloned() else {
+                        return Err(unsupported(self.function, format!("index assignment to '{name}' is not supported")));
+                    };
+                    let Type::List(elem) = var_ty else {
+                        return Err(unsupported(self.function, format!("native index assignment only supports lists, got {}", var_ty.display())));
+                    };
+                    let elem_ty = elem.ty();
+                    let elem_ir = llvm_type(elem_ty).map_err(|_| unsupported(self.function, "unsupported list element type".to_string()))?;
+                    let elem_align = align_of(elem_ty);
+                    let (idx_val, idx_ty) = self.emit_expression(index, None)?;
+                    let idx32 = self.emit_to_i32(idx_val, idx_ty)?;
+                    let idx64 = self.fresh_temp();
+                    self.emit_instr(format!("{} = sext i32 {} to i64", idx64, idx32));
+                    let (val, val_ty) = self.emit_expression(value, Some(elem_ty))?;
+                    let coerced = self.coerce_to_type(val, val_ty, elem_ty)?;
+                    let hdr = self.fresh_temp();
+                    self.emit_instr(format!("{} = load ptr, ptr {}, align 8", hdr, ptr));
+                    let data_slot = self.fresh_temp();
+                    self.emit_instr(format!("{} = getelementptr i8, ptr {}, i64 16", data_slot, hdr));
+                    let data = self.fresh_temp();
+                    self.emit_instr(format!("{} = load ptr, ptr {}, align 8", data, data_slot));
+                    let elem_slot = self.fresh_temp();
+                    self.emit_instr(format!("{} = getelementptr {}, ptr {}, i64 {}", elem_slot, elem_ir, data, idx64));
+                    self.emit_instr(format!("store {} {}, ptr {}, align {}", elem_ir, coerced, elem_slot, elem_align));
+                }
+                Statement::ForEach { name, iterable, body, .. } => {
+                    self.emit_foreach(name, iterable, body)?;
                 }
                 Statement::Expression(expression @ Expression::Call { .. }) => {
                     self.emit_call(expression, None)?;
@@ -595,6 +621,78 @@ impl<'a> Codegen<'a> {
         self.emit_instr(format!("store {} {}, ptr {}, align {}", ty_ir, next, ptr, align_of(ty)));
         Ok(())
     }
+
+    fn emit_foreach(&mut self, name: &str, iterable: &Expression, body: &[Statement]) -> Result<(), String> {
+        if self.locals.contains_key(name) {
+            return Err(unsupported(self.function, format!("shadowing loop variable '{name}' is not yet lowered")));
+        }
+        let (hdr, iter_ty) = self.emit_expression(iterable, None)?;
+        let Type::List(elem) = iter_ty else {
+            return Err(unsupported(self.function, format!("foreach requires a list, got {}", iter_ty.display())));
+        };
+        let elem_ty = elem.ty();
+        let elem_ir = llvm_type(elem_ty).map_err(|_| unsupported(self.function, "unsupported foreach element type".to_string()))?;
+        let elem_align = align_of(elem_ty);
+
+        let len64 = self.fresh_temp();
+        self.emit_instr(format!("{} = load i64, ptr {}, align 8", len64, hdr));
+        let data_slot = self.fresh_temp();
+        self.emit_instr(format!("{} = getelementptr i8, ptr {}, i64 16", data_slot, hdr));
+        let data = self.fresh_temp();
+        self.emit_instr(format!("{} = load ptr, ptr {}, align 8", data, data_slot));
+
+        let idx_alloca = self.fresh_temp();
+        self.emit_instr(format!("{} = alloca i64, align 8", idx_alloca));
+        self.emit_instr(format!("store i64 0, ptr {}, align 8", idx_alloca));
+
+        let elem_alloca = self.fresh_temp();
+        self.emit_instr(format!("{} = alloca {}, align {}", elem_alloca, elem_ir, elem_align));
+        let prev = self.locals.insert(name.to_string(), (elem_ty, elem_alloca.clone()));
+
+        let cond_block = self.fresh_block("foreach.cond");
+        let body_block = self.fresh_block("foreach.body");
+        let inc_block = self.fresh_block("foreach.inc");
+        let exit_block = self.fresh_block("foreach.exit");
+
+        self.emit_terminator(format!("br label %{}", cond_block));
+
+        self.set_block(cond_block.clone());
+        let cur_i = self.fresh_temp();
+        self.emit_instr(format!("{} = load i64, ptr {}, align 8", cur_i, idx_alloca));
+        let cmp = self.fresh_temp();
+        self.emit_instr(format!("{} = icmp slt i64 {}, {}", cmp, cur_i, len64));
+        self.emit_terminator(format!("br i1 {}, label %{}, label %{}", cmp, body_block, exit_block));
+
+        self.set_block(body_block.clone());
+        let slot = self.fresh_temp();
+        self.emit_instr(format!("{} = getelementptr {}, ptr {}, i64 {}", slot, elem_ir, data, cur_i));
+        let elem_val = self.fresh_temp();
+        self.emit_instr(format!("{} = load {}, ptr {}, align {}", elem_val, elem_ir, slot, elem_align));
+        self.emit_instr(format!("store {} {}, ptr {}, align {}", elem_ir, elem_val, elem_alloca, elem_align));
+
+        self.loops.push(LoopLabels { break_label: exit_block.clone(), continue_label: inc_block.clone() });
+        let body_terminated = self.emit_statements(body)?;
+        self.loops.pop();
+        if !body_terminated {
+            self.emit_terminator(format!("br label %{}", inc_block));
+        }
+
+        self.set_block(inc_block.clone());
+        let i2 = self.fresh_temp();
+        self.emit_instr(format!("{} = load i64, ptr {}, align 8", i2, idx_alloca));
+        let i_next = self.fresh_temp();
+        self.emit_instr(format!("{} = add nsw i64 {}, 1", i_next, i2));
+        self.emit_instr(format!("store i64 {}, ptr {}, align 8", i_next, idx_alloca));
+        self.emit_terminator(format!("br label %{}", cond_block));
+
+        self.set_block(exit_block);
+        if let Some(prev_binding) = prev {
+            self.locals.insert(name.to_string(), prev_binding);
+        } else {
+            self.locals.remove(name);
+        }
+        Ok(())
+    }
 }
 impl<'a> Codegen<'a> {
     fn emit_expression(&mut self, expression: &Expression, expected: Option<Type>) -> Result<(String, Type), String> {
@@ -700,7 +798,82 @@ impl<'a> Codegen<'a> {
                 let sym = self.intern_string(value);
                 Ok((sym, Type::Str))
             }
-            _ => Err(unsupported(self.function, "only integer, boolean, float, string, variable, unary, binary, and user-function call expressions are currently lowered".to_string())),
+            Expression::List(items, _) => {
+                let expected_elem = match expected {
+                    Some(Type::List(et)) => Some(et),
+                    Some(_) => return Err(unsupported(self.function, "list literal has non-list expected type".to_string())),
+                    None => None,
+                };
+                if items.is_empty() && expected_elem.is_none() {
+                    return Err(unsupported(self.function, "empty list literal without type annotation is not supported".to_string()));
+                }
+                let mut evaluated = Vec::with_capacity(items.len());
+                let mut resolved_elem = expected_elem;
+                for item in items {
+                    let exp_ty = resolved_elem.clone().map(|e| e.ty());
+                    let (val, ty) = self.emit_expression(item, exp_ty)?;
+                    if resolved_elem.is_none() {
+                        resolved_elem = ElementType::from_type(ty);
+                    }
+                    let elem = resolved_elem.clone().ok_or_else(|| {
+                        unsupported(self.function, format!("unsupported list element type {}", ty.display()))
+                    })?;
+                    let coerced = self.coerce_to_type(val, ty, elem.ty())?;
+                    evaluated.push(coerced);
+                }
+                let elem = resolved_elem.unwrap();
+                let elem_ty = elem.ty();
+                let elem_ir = llvm_type(elem_ty).map_err(|_| unsupported(self.function, "unsupported list element type".to_string()))?;
+                let elem_align = align_of(elem_ty);
+                let elem_size = elem_byte_size(elem.clone());
+
+                self.externs.insert("declare ptr @malloc(i64)".to_string());
+                let hdr = self.fresh_temp();
+                self.emit_instr(format!("{} = call ptr @malloc(i64 24)", hdr));
+                let len = evaluated.len();
+                let cap = len.max(4);
+                let data_bytes = cap * elem_size;
+                let data = self.fresh_temp();
+                self.emit_instr(format!("{} = call ptr @malloc(i64 {})", data, data_bytes));
+
+                self.emit_instr(format!("store i64 {}, ptr {}, align 8", len, hdr));
+                let cap_slot = self.fresh_temp();
+                self.emit_instr(format!("{} = getelementptr i8, ptr {}, i64 8", cap_slot, hdr));
+                self.emit_instr(format!("store i64 {}, ptr {}, align 8", cap, cap_slot));
+                let data_slot = self.fresh_temp();
+                self.emit_instr(format!("{} = getelementptr i8, ptr {}, i64 16", data_slot, hdr));
+                self.emit_instr(format!("store ptr {}, ptr {}, align 8", data, data_slot));
+
+                for (i, val) in evaluated.into_iter().enumerate() {
+                    let slot = self.fresh_temp();
+                    self.emit_instr(format!("{} = getelementptr {}, ptr {}, i64 {}", slot, elem_ir, data, i));
+                    self.emit_instr(format!("store {} {}, ptr {}, align {}", elem_ir, val, slot, elem_align));
+                }
+                Ok((hdr, Type::List(elem)))
+            }
+            Expression::Index { list, index, .. } => {
+                let (hdr, list_ty) = self.emit_expression(list, None)?;
+                let Type::List(elem) = list_ty else {
+                    return Err(unsupported(self.function, format!("native indexing only supports lists, got {}", list_ty.display())));
+                };
+                let elem_ty = elem.ty();
+                let elem_ir = llvm_type(elem_ty).map_err(|_| unsupported(self.function, "unsupported list element type".to_string()))?;
+                let elem_align = align_of(elem_ty);
+                let (idx_val, idx_ty) = self.emit_expression(index, None)?;
+                let idx32 = self.emit_to_i32(idx_val, idx_ty)?;
+                let idx64 = self.fresh_temp();
+                self.emit_instr(format!("{} = sext i32 {} to i64", idx64, idx32));
+                let data_slot = self.fresh_temp();
+                self.emit_instr(format!("{} = getelementptr i8, ptr {}, i64 16", data_slot, hdr));
+                let data = self.fresh_temp();
+                self.emit_instr(format!("{} = load ptr, ptr {}, align 8", data, data_slot));
+                let slot = self.fresh_temp();
+                self.emit_instr(format!("{} = getelementptr {}, ptr {}, i64 {}", slot, elem_ir, data, idx64));
+                let out = self.fresh_temp();
+                self.emit_instr(format!("{} = load {}, ptr {}, align {}", out, elem_ir, slot, elem_align));
+                Ok((out, elem_ty))
+            }
+            _ => Err(unsupported(self.function, "expression variant is not yet lowered".to_string())),
         }
     }
 }
@@ -1770,6 +1943,105 @@ impl<'a> Codegen<'a> {
                 let sym = self.intern_string("<spatial_anchor />");
                 (sym, Type::Str)
             }
+            "lx_list_len" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "lx_list_len requires 1 arg".to_string()));
+                }
+                let (hdr, ty) = self.emit_expression(&arguments[0], None)?;
+                if !matches!(ty, Type::List(_)) {
+                    return Err(unsupported(self.function, "lx_list_len requires a list".to_string()));
+                }
+                let len64 = self.fresh_temp();
+                self.emit_instr(format!("{} = load i64, ptr {}, align 8", len64, hdr));
+                let len32 = self.fresh_temp();
+                self.emit_instr(format!("{} = trunc i64 {} to i32", len32, len64));
+                (len32, Type::I32)
+            }
+            "phys_const" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "phys_const requires 1 arg".to_string()));
+                }
+                let key = match &arguments[0] {
+                    Expression::String(s, _) => s.as_str(),
+                    _ => return Err(unsupported(self.function, "phys_const requires a string literal key in native mode".to_string())),
+                };
+                let val = match key {
+                    "c" => 299_792_458.0,
+                    "G" => 6.674_30e-11,
+                    "h" => 6.626_070_15e-34,
+                    "k_B" => 1.380_649e-23,
+                    "N_A" => 6.022_140_76e23,
+                    "e" => 1.602_176_634e-19,
+                    _ => return Err(unsupported(self.function, format!("unknown physical constant '{key}'"))),
+                };
+                (format_float_f64(val), Type::F64)
+            }
+            "stat_mean" => {
+                if arguments.is_empty() {
+                    return Err(unsupported(self.function, "stat_mean requires 1 arg".to_string()));
+                }
+                let (hdr, ty) = self.emit_expression(&arguments[0], None)?;
+                let Type::List(elem) = ty else {
+                    return Err(unsupported(self.function, "stat_mean requires a list".to_string()));
+                };
+                let elem_ty = elem.ty();
+                let elem_ir = llvm_type(elem_ty).map_err(|_| unsupported(self.function, "unsupported stat_mean element type".to_string()))?;
+                let elem_align = align_of(elem_ty);
+                let len64 = self.fresh_temp();
+                self.emit_instr(format!("{} = load i64, ptr {}, align 8", len64, hdr));
+                let data_slot = self.fresh_temp();
+                self.emit_instr(format!("{} = getelementptr i8, ptr {}, i64 16", data_slot, hdr));
+                let data = self.fresh_temp();
+                self.emit_instr(format!("{} = load ptr, ptr {}, align 8", data, data_slot));
+
+                let sum_ptr = self.fresh_temp();
+                self.emit_instr(format!("{} = alloca double, align 8", sum_ptr));
+                self.emit_instr(format!("store double 0.000000e+00, ptr {}, align 8", sum_ptr));
+                let idx_ptr = self.fresh_temp();
+                self.emit_instr(format!("{} = alloca i64, align 8", idx_ptr));
+                self.emit_instr(format!("store i64 0, ptr {}, align 8", idx_ptr));
+
+                let cond_b = self.fresh_block("mean.cond");
+                let body_b = self.fresh_block("mean.body");
+                let done_b = self.fresh_block("mean.done");
+                self.emit_terminator(format!("br label %{}", cond_b));
+
+                self.set_block(cond_b.clone());
+                let cur_i = self.fresh_temp();
+                self.emit_instr(format!("{} = load i64, ptr {}, align 8", cur_i, idx_ptr));
+                let cmp = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp slt i64 {}, {}", cmp, cur_i, len64));
+                self.emit_terminator(format!("br i1 {}, label %{}, label %{}", cmp, body_b, done_b));
+
+                self.set_block(body_b);
+                let slot = self.fresh_temp();
+                self.emit_instr(format!("{} = getelementptr {}, ptr {}, i64 {}", slot, elem_ir, data, cur_i));
+                let raw_val = self.fresh_temp();
+                self.emit_instr(format!("{} = load {}, ptr {}, align {}", raw_val, elem_ir, slot, elem_align));
+                let fval = self.emit_to_f64(raw_val, elem_ty)?;
+                let cur_sum = self.fresh_temp();
+                self.emit_instr(format!("{} = load double, ptr {}, align 8", cur_sum, sum_ptr));
+                let new_sum = self.fresh_temp();
+                self.emit_instr(format!("{} = fadd double {}, {}", new_sum, cur_sum, fval));
+                self.emit_instr(format!("store double {}, ptr {}, align 8", new_sum, sum_ptr));
+                let next_i = self.fresh_temp();
+                self.emit_instr(format!("{} = add nsw i64 {}, 1", next_i, cur_i));
+                self.emit_instr(format!("store i64 {}, ptr {}, align 8", next_i, idx_ptr));
+                self.emit_terminator(format!("br label %{}", cond_b));
+
+                self.set_block(done_b);
+                let total = self.fresh_temp();
+                self.emit_instr(format!("{} = load double, ptr {}, align 8", total, sum_ptr));
+                let is_zero = self.fresh_temp();
+                self.emit_instr(format!("{} = icmp eq i64 {}, 0", is_zero, len64));
+                let flen = self.fresh_temp();
+                self.emit_instr(format!("{} = sitofp i64 {} to double", flen, len64));
+                let quot = self.fresh_temp();
+                self.emit_instr(format!("{} = fdiv double {}, {}", quot, total, flen));
+                let mean = self.fresh_temp();
+                self.emit_instr(format!("{} = select i1 {}, double 0.000000e+00, double {}", mean, is_zero, quot));
+                (mean, Type::F64)
+            }
             n if Self::is_ui_widget(n) => {
                 let label = if !arguments.is_empty() {
                     if let Expression::String(s, _) = &arguments[0] {
@@ -1846,7 +2118,7 @@ fn llvm_type(ty: Type) -> Result<&'static str, ()> {
         Type::F64 => Ok("double"),
         Type::Bool => Ok("i1"),
         Type::Void => Ok("void"),
-        Type::Str => Ok("ptr"),
+        Type::Str | Type::List(_) => Ok("ptr"),
         _ => Err(()),
     }
 }
@@ -1856,8 +2128,16 @@ fn align_of(ty: Type) -> usize {
         Type::I32 | Type::U32 | Type::F32 => 4,
         Type::I64 | Type::U64 | Type::F64 => 8,
         Type::Bool => 1,
-        Type::Str => 8,
+        Type::Str | Type::List(_) => 8,
         _ => 1,
+    }
+}
+
+fn elem_byte_size(elem: ElementType) -> usize {
+    match elem {
+        ElementType::I32 | ElementType::U32 | ElementType::F32 => 4,
+        ElementType::Bool => 1,
+        _ => 8,
     }
 }
 
@@ -2034,6 +2314,36 @@ mod tests {
     lx_print(root)
     lx_print(plat)
     giv n
+}
+"#;
+        let res = crate::compiler::compile_project(
+            src,
+            &std::collections::HashMap::new(),
+            "Windows",
+        );
+        assert!(res.success, "compile failed: {:?}", res.diagnostics);
+        assert_eq!(
+            res.native_codegen_status, "emitted",
+            "expected native object emission, got diagnostics: {:?}",
+            res.native_diagnostics
+        );
+        assert!(res.output_binary_size_bytes > 0);
+    }
+
+    #[test]
+    fn lowers_lists_foreach_and_stats_in_native_codegen() {
+        let src = r#"pubx fnx main() : lx_i32 {
+    mutv nums: lx_list<lx_i32> = [10, 20, 30]
+    nums[1] = 25
+    mutv sum: lx_i32 = 0
+    for x in nums {
+        sum = sum + x
+    }
+    let m: lx_f64 = stat_mean([10.0, 20.0, 30.0])
+    let c: lx_f64 = phys_const("c")
+    lx_print(m)
+    lx_print(c)
+    giv sum + lx_list_len(nums)
 }
 "#;
         let res = crate::compiler::compile_project(
