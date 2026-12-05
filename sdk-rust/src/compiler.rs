@@ -1,8 +1,14 @@
 #![allow(dead_code)]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::future::Future;
+use std::sync::OnceLock;
+use std::time::Duration;
 
+use crate::lumex_ui_library::{self, MaterialColorCatalog, MaterialIconCatalog};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use hmac::{Hmac, Mac};
+use sha2::{Digest, Sha256, Sha512};
 
 mod native_codegen;
 
@@ -15,6 +21,83 @@ const MAX_PARSE_DEPTH: usize = 64;
 const MAX_STEPS: usize = 100_000;
 const MAX_CALL_DEPTH: usize = 128;
 const MAX_OUTPUT_BYTES: usize = 64 * 1024;
+
+static MATERIAL_ICON_CATALOG: OnceLock<MaterialIconCatalog> = OnceLock::new();
+static MATERIAL_COLOR_CATALOG: OnceLock<MaterialColorCatalog> = OnceLock::new();
+
+fn material_icon_catalog() -> &'static MaterialIconCatalog {
+    MATERIAL_ICON_CATALOG.get_or_init(lumex_ui_library::material_icon_catalog)
+}
+
+fn material_color_catalog() -> &'static MaterialColorCatalog {
+    MATERIAL_COLOR_CATALOG.get_or_init(lumex_ui_library::material_color_catalog)
+}
+
+fn material_constant_path(expression: &Expression) -> Option<Vec<String>> {
+    let mut parts = Vec::new();
+    let mut current = expression;
+    loop {
+        match current {
+            Expression::Field { object, field, .. } => {
+                parts.push(field.clone());
+                current = object;
+            }
+            Expression::Variable(name, _) => {
+                parts.push(name.clone());
+                break;
+            }
+            _ => return None,
+        }
+    }
+    parts.reverse();
+    (parts.len() >= 2).then_some(parts)
+}
+
+fn material_constant_value(expression: &Expression) -> Option<String> {
+    let parts = material_constant_path(expression)?;
+    if parts.first().map(String::as_str) == Some("Icons") && parts.len() == 2 {
+        let constant = format!("Icons.{}", parts[1]);
+        if material_icon_catalog()
+            .icons
+            .iter()
+            .any(|icon| icon.flutter_constant == constant)
+        {
+            return Some(constant);
+        }
+    }
+    if parts.first().map(String::as_str) == Some("Colors") {
+        let constant = parts.join(".");
+        let colors = material_color_catalog();
+        if colors
+            .colors
+            .iter()
+            .any(|color| color.flutter_constant == constant)
+            || colors
+                .swatches
+                .iter()
+                .any(|swatch| swatch.flutter_constant == constant)
+        {
+            return Some(constant);
+        }
+        if parts.len() == 3 {
+            let swatch_constant = format!("Colors.{}", parts[1]);
+            for swatch in colors
+                .swatches
+                .iter()
+                .filter(|swatch| swatch.flutter_constant == swatch_constant)
+            {
+                if swatch
+                    .shades
+                    .iter()
+                    .any(|shade| shade.flutter_constant == constant)
+                {
+                    return Some(constant);
+                }
+            }
+        }
+    }
+    None
+}
 
 #[derive(Debug)]
 pub struct CompileResult {
@@ -85,6 +168,7 @@ enum Kind {
     DoubleColon,
     Dot,
     DotDot,
+    DotDotEqual,
     Arrow,
     FatArrow,
     Semicolon,
@@ -117,6 +201,12 @@ enum Kind {
     Quantum,
     Pub,
     Contract,
+    Enum,
+    Impl,
+    Trait,
+    Try,
+    Finally,
+    SelfKw,
     Async,
     Await,
     Spawn,
@@ -184,7 +274,13 @@ impl Lexer {
                 ',' => self.add(Kind::Comma, ",", span),
                 ':' if self.matches(':') => self.add(Kind::DoubleColon, "::", span),
                 ':' => self.add(Kind::Colon, ":", span),
-                '.' if self.matches('.') => self.add(Kind::DotDot, "..", span),
+                '.' if self.matches('.') => {
+                    if self.matches('=') {
+                        self.add(Kind::DotDotEqual, "..=", span)
+                    } else {
+                        self.add(Kind::DotDot, "..", span)
+                    }
+                }
                 '.' => self.add(Kind::Dot, ".", span),
                 ';' => self.add(Kind::Semicolon, ";", span),
                 '+' => self.add(Kind::Plus, "+", span),
@@ -312,10 +408,17 @@ impl Lexer {
             hex.push(self.advance());
         }
         if matches!(hex.len(), 3 | 4 | 6 | 8) {
-            self.tokens.push(Token { kind: Kind::String, text: format!("#{}", hex), span });
+            self.tokens.push(Token {
+                kind: Kind::String,
+                text: format!("#{}", hex),
+                span,
+            });
         } else {
             // fallback: treat '#' as unknown char tokenized as identifier-like error
-            self.diagnostics.push(Diagnostic { span, message: "invalid hex color literal".to_string() });
+            self.diagnostics.push(Diagnostic {
+                span,
+                message: "invalid hex color literal".to_string(),
+            });
         }
     }
 
@@ -331,18 +434,24 @@ impl Lexer {
             "mutv" => Kind::Mutv,
             "giv" => Kind::Giv,
             "module" => Kind::Module,
-            "let" => Kind::Let,
-            "state" => Kind::State,
+            "let" | "const" => Kind::Let,
+            "state" | "var" => Kind::State,
             "fn" => Kind::Fn,
             "return" => Kind::Return,
-            "struct" => Kind::Struct,
+            "struct" | "class" => Kind::Struct,
             "store" => Kind::Store,
             "screen" => Kind::Screen,
             "ui" => Kind::Ui,
             "adaptive" => Kind::Adaptive,
             "quantum" => Kind::Quantum,
-            "pub" => Kind::Pub,
+            "pub" | "public" => Kind::Pub,
             "contract" => Kind::Contract,
+            "enum" => Kind::Enum,
+            "impl" => Kind::Impl,
+            "trait" => Kind::Trait,
+            "try" => Kind::Try,
+            "finally" => Kind::Finally,
+            "self" => Kind::SelfKw,
             "async" => Kind::Async,
             "await" => Kind::Await,
             "spawn" => Kind::Spawn,
@@ -414,7 +523,11 @@ impl Lexer {
             if tok.kind == Kind::Eof {
                 while indents.len() > 1 {
                     indents.pop();
-                    out.push(Token { kind: Kind::Dedent, text: String::new(), span: tok.span });
+                    out.push(Token {
+                        kind: Kind::Dedent,
+                        text: String::new(),
+                        span: tok.span,
+                    });
                 }
                 out.push(tok);
                 break;
@@ -426,11 +539,19 @@ impl Lexer {
                     let current = *indents.last().unwrap_or(&0);
                     if indent > current {
                         indents.push(indent);
-                        out.push(Token { kind: Kind::Indent, text: String::new(), span: tok.span });
+                        out.push(Token {
+                            kind: Kind::Indent,
+                            text: String::new(),
+                            span: tok.span,
+                        });
                     } else if indent < current {
                         while indents.len() > 1 && *indents.last().unwrap_or(&0) > indent {
                             indents.pop();
-                            out.push(Token { kind: Kind::Dedent, text: String::new(), span: tok.span });
+                            out.push(Token {
+                                kind: Kind::Dedent,
+                                text: String::new(),
+                                span: tok.span,
+                            });
                         }
                     }
                 }
@@ -456,6 +577,60 @@ fn is_identifier_start(ch: char) -> bool {
 
 fn is_identifier_continue(ch: char) -> bool {
     ch == '_' || ch.is_ascii_alphanumeric()
+}
+
+fn is_lower_word(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    match bytes.next() {
+        Some(first) if first.is_ascii_lowercase() => {}
+        _ => return false,
+    }
+    bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+}
+
+fn is_camel_case(name: &str) -> bool {
+    if name.is_empty()
+        || name.contains('_')
+        || name
+            .bytes()
+            .next()
+            .map_or(true, |byte| !byte.is_ascii_lowercase())
+    {
+        return false;
+    }
+    name.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        && name.bytes().any(|byte| byte.is_ascii_uppercase())
+}
+
+fn is_lower_snake_case(name: &str) -> bool {
+    if name.is_empty() || name.starts_with('_') || name.ends_with('_') || name.contains("__") {
+        return false;
+    }
+    name.split('_').all(|part| {
+        let mut bytes = part.bytes();
+        match bytes.next() {
+            Some(first) if first.is_ascii_lowercase() => {}
+            _ => return false,
+        }
+        bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    })
+}
+
+fn is_valid_variable_name(name: &str) -> bool {
+    is_lower_word(name) || is_camel_case(name) || is_lower_snake_case(name)
+}
+
+fn is_valid_function_name(name: &str) -> bool {
+    is_lower_word(name) || is_camel_case(name) || is_lower_snake_case(name)
+}
+
+fn is_pascal_case(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    match bytes.next() {
+        Some(first) if first.is_ascii_uppercase() => {}
+        _ => return false,
+    }
+    bytes.all(|byte| byte.is_ascii_alphanumeric())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -589,6 +764,7 @@ struct Program {
     records: Vec<RecordDefinition>,
     enums: Vec<EnumDefinition>,
     functions: Vec<Function>,
+    ui_widgets: Vec<(String, Span)>,
 }
 
 #[derive(Clone, Debug)]
@@ -596,12 +772,14 @@ struct RecordDefinition {
     name: String,
     fields: Vec<RecordField>,
     span: Span,
+    is_store: bool,
 }
 
 #[derive(Clone, Debug)]
 struct RecordField {
     name: String,
     ty: Type,
+    initializer: Option<Expression>,
     span: Span,
 }
 
@@ -683,6 +861,7 @@ enum Statement {
         end: Expression,
         body: Vec<Statement>,
         span: Span,
+        inclusive: bool,
     },
     ForEach {
         name: String,
@@ -853,10 +1032,16 @@ impl Parser {
         let mut next_record_index = 0;
         let mut next_enum_index = 0;
         for index in 0..tokens.len().saturating_sub(1) {
-            let is_record_kw = matches!(tokens[index].kind, Kind::Struct | Kind::Contract)
-                || (tokens[index].kind == Kind::Identifier
-                    && matches!(tokens[index].text.as_str(), "lx_model" | "lx_contract" | "struct" | "record"));
-            let is_enum_kw = tokens[index].kind == Kind::Identifier && tokens[index].text == "lx_enum";
+            let is_record_kw = matches!(
+                tokens[index].kind,
+                Kind::Struct | Kind::Contract | Kind::Store
+            ) || (tokens[index].kind == Kind::Identifier
+                && matches!(
+                    tokens[index].text.as_str(),
+                    "lx_model" | "lx_contract" | "struct" | "record"
+                ));
+            let is_enum_kw = matches!(tokens[index].kind, Kind::Enum)
+                || (tokens[index].kind == Kind::Identifier && tokens[index].text == "lx_enum");
             if is_record_kw && tokens[index + 1].kind == Kind::Identifier {
                 let name = tokens[index + 1].text.clone();
                 if !record_types.contains_key(&name) {
@@ -887,6 +1072,7 @@ impl Parser {
         let mut records = Vec::new();
         let mut enums = Vec::new();
         let mut declaration_overlays = 0usize;
+        let mut ui_widgets = Vec::new();
         while !self.check(Kind::Eof) {
             if self.matches(Kind::Module) {
                 // module foo.bar
@@ -901,22 +1087,71 @@ impl Parser {
                 // import path.or.string; support v11/legacy simple forms
                 if self.check(Kind::String) || self.check(Kind::Identifier) {
                     self.advance();
-                    while self.matches(Kind::Dot) || self.matches(Kind::DoubleColon) || self.matches(Kind::Star) {
-                        if self.check(Kind::Identifier) || self.check(Kind::Star) { self.advance(); }
+                    while self.matches(Kind::Dot)
+                        || self.matches(Kind::DoubleColon)
+                        || self.matches(Kind::Star)
+                    {
+                        if self.check(Kind::Identifier) || self.check(Kind::Star) {
+                            self.advance();
+                        }
                     }
                 }
                 self.matches(Kind::Semicolon);
                 continue;
             }
             let is_pub = self.matches(Kind::Pubx) || self.matches(Kind::Pub);
-            if is_pub || self.check(Kind::Fnx) || self.check(Kind::Fn) || self.check(Kind::Struct) || self.check(Kind::Contract) || self.check(Kind::Store) || self.check(Kind::Screen) || self.check(Kind::Ui) || self.check(Kind::Adaptive) || (self.check(Kind::Identifier) && matches!(self.peek().text.as_str(), "lx_model"|"lx_contract"|"lx_enum"|"lx_store"|"lx_ui_screen"|"record"|"enum")) {
-                if self.check(Kind::Fnx) || self.check(Kind::Fn) || (self.check(Kind::Quantum) && self.peek_next().kind == Kind::Fn) {
+            if is_pub
+                || self.check(Kind::Fnx)
+                || self.check(Kind::Fn)
+                || self.check(Kind::Struct)
+                || self.check(Kind::Contract)
+                || self.check(Kind::Enum)
+                || self.check(Kind::Store)
+                || self.check(Kind::Screen)
+                || self.check(Kind::Ui)
+                || self.check(Kind::Adaptive)
+                || (self.check(Kind::Identifier)
+                    && matches!(
+                        self.peek().text.as_str(),
+                        "lx_model"
+                            | "lx_contract"
+                            | "lx_enum"
+                            | "lx_store"
+                            | "lx_ui_screen"
+                            | "record"
+                            | "enum"
+                    ))
+            {
+                if self.check(Kind::Fnx)
+                    || self.check(Kind::Fn)
+                    || (self.check(Kind::Quantum) && self.peek_next().kind == Kind::Fn)
+                {
                     functions.push(self.function()?);
-                } else if self.check(Kind::Struct) || self.check(Kind::Contract) || (self.check(Kind::Identifier) && matches!(self.peek().text.as_str(), "lx_model"|"lx_contract"|"struct"|"record")) {
+                } else if self.check(Kind::Struct)
+                    || self.check(Kind::Contract)
+                    || (self.check(Kind::Identifier)
+                        && matches!(
+                            self.peek().text.as_str(),
+                            "lx_model" | "lx_contract" | "struct" | "record"
+                        ))
+                {
                     records.push(self.record_definition()?);
-                } else if self.check(Kind::Identifier) && self.peek().text == "lx_enum" {
+                } else if self.check(Kind::Enum)
+                    || (self.check(Kind::Identifier) && self.peek().text == "lx_enum")
+                {
                     enums.push(self.enum_definition()?);
-                } else if self.check(Kind::Store) || self.check(Kind::Screen) || self.check(Kind::Ui) || self.check(Kind::Adaptive) || (self.check(Kind::Identifier) && matches!(self.peek().text.as_str(), "lx_store"|"lx_ui_screen")) {
+                } else if self.check(Kind::Store) {
+                    records.push(self.record_definition()?);
+                } else if self.check(Kind::Screen)
+                    || self.check(Kind::Ui)
+                    || self.check(Kind::Adaptive)
+                    || (self.check(Kind::Identifier)
+                        && matches!(self.peek().text.as_str(), "lx_store" | "lx_ui_screen"))
+                {
+                    let widget_name = self.peek_next().clone();
+                    if widget_name.kind == Kind::Identifier {
+                        ui_widgets.push((widget_name.text, widget_name.span));
+                    }
                     self.skip_declaration_overlay()?;
                     declaration_overlays += 1;
                 } else if is_pub {
@@ -938,43 +1173,73 @@ impl Parser {
                 span,
             });
         }
-        if functions.is_empty() && records.is_empty() && enums.is_empty() && declaration_overlays == 0 {
+        if functions.is_empty()
+            && records.is_empty()
+            && enums.is_empty()
+            && declaration_overlays == 0
+        {
             return Err(self.error_at_current("source file must contain at least one declaration"));
         }
         Ok(Program {
             records,
             enums,
             functions,
+            ui_widgets,
         })
     }
 
     fn skip_declaration_overlay(&mut self) -> Result<(), Diagnostic> {
         // consumes store/screen/ui/adaptive/lx_store/lx_ui_screen overlays
-        if self.matches(Kind::Store) || self.matches(Kind::Screen) || self.matches(Kind::Ui) || self.matches(Kind::Adaptive) || self.matches(Kind::Identifier) {
+        if self.matches(Kind::Store)
+            || self.matches(Kind::Screen)
+            || self.matches(Kind::Ui)
+            || self.matches(Kind::Adaptive)
+            || self.matches(Kind::Identifier)
+        {
             // name already consumed or identifier consumed
         }
-        if self.check(Kind::Identifier) { self.advance(); }
+        if self.check(Kind::Identifier) {
+            self.advance();
+        }
         if self.matches(Kind::LeftParen) {
             let mut depth = 1usize;
             while depth > 0 {
-                if self.check(Kind::Eof) { return Err(self.error_at_current("unterminated declaration parameter list")); }
-                if self.check(Kind::LeftParen) { depth += 1; } else if self.check(Kind::RightParen) { depth -= 1; }
+                if self.check(Kind::Eof) {
+                    return Err(self.error_at_current("unterminated declaration parameter list"));
+                }
+                if self.check(Kind::LeftParen) {
+                    depth += 1;
+                } else if self.check(Kind::RightParen) {
+                    depth -= 1;
+                }
                 self.advance();
             }
         }
         if self.matches(Kind::LeftBrace) {
             let mut depth = 1usize;
             while depth > 0 {
-                if self.check(Kind::Eof) { return Err(self.error_at_current("unterminated declaration body")); }
-                if self.check(Kind::LeftBrace) { depth += 1; } else if self.check(Kind::RightBrace) { depth -= 1; }
+                if self.check(Kind::Eof) {
+                    return Err(self.error_at_current("unterminated declaration body"));
+                }
+                if self.check(Kind::LeftBrace) {
+                    depth += 1;
+                } else if self.check(Kind::RightBrace) {
+                    depth -= 1;
+                }
                 self.advance();
             }
         } else {
             self.consume(Kind::Indent, "expected '{' or indented declaration body")?;
             let mut depth = 1usize;
             while depth > 0 {
-                if self.check(Kind::Eof) { break; }
-                if self.check(Kind::Indent) { depth += 1; } else if self.check(Kind::Dedent) { depth -= 1; }
+                if self.check(Kind::Eof) {
+                    break;
+                }
+                if self.check(Kind::Indent) {
+                    depth += 1;
+                } else if self.check(Kind::Dedent) {
+                    depth -= 1;
+                }
                 self.advance();
             }
         }
@@ -982,34 +1247,54 @@ impl Parser {
     }
 
     fn record_definition(&mut self) -> Result<RecordDefinition, Diagnostic> {
-        // consume struct/contract/lx_model/lx_contract/record identifier keyword
-        if !(self.matches(Kind::Struct) || self.matches(Kind::Contract) || self.matches(Kind::Identifier)) {
+        let is_store = if self.matches(Kind::Store) {
+            true
+        } else if self.matches(Kind::Struct)
+            || self.matches(Kind::Contract)
+            || self.matches(Kind::Identifier)
+        {
+            false
+        } else {
             return Err(self.error_at_current("expected struct/contract declaration"));
-        }
+        };
         let name = self.consume(Kind::Identifier, "expected record name")?;
         let use_indent = if self.matches(Kind::LeftBrace) {
             false
         } else {
-            self.consume(Kind::Indent, "expected '{' or indented block after record name")?;
+            self.consume(
+                Kind::Indent,
+                "expected '{' or indented block after record name",
+            )?;
             true
         };
         let mut fields = Vec::new();
-        while !self.check(if use_indent { Kind::Dedent } else { Kind::RightBrace }) && !self.check(Kind::Eof) {
+        while !self.check(if use_indent {
+            Kind::Dedent
+        } else {
+            Kind::RightBrace
+        }) && !self.check(Kind::Eof)
+        {
             let is_state = self.matches(Kind::State) || self.matches(Kind::At);
             let field = self.consume(Kind::Identifier, "expected record field name")?;
             let ty = if self.matches(Kind::Colon) {
                 let ty = self.parse_type()?;
-                if self.matches(Kind::Question) { /* nullable marker accepted, represented as same core type for now */ }
+                if self.matches(Kind::Question) { /* nullable marker accepted, represented as same core type for now */
+                }
                 ty
             } else if is_state {
                 Type::Error
             } else {
                 return Err(self.error_at_current("expected ':' after record field name"));
             };
-            let _default = if self.matches(Kind::Equal) { Some(self.expression()?) } else { None };
+            let initializer = if self.matches(Kind::Equal) {
+                Some(self.expression()?)
+            } else {
+                None
+            };
             fields.push(RecordField {
                 name: field.text,
                 ty: if ty == Type::Error { Type::Str } else { ty },
+                initializer,
                 span: field.span,
             });
             self.matches(Kind::Comma);
@@ -1024,6 +1309,7 @@ impl Parser {
             name: name.text,
             fields,
             span: name.span,
+            is_store,
         })
     }
 
@@ -1099,7 +1385,11 @@ impl Parser {
         } else {
             Type::Void
         };
-        let body = if self.check(Kind::LeftBrace) || self.check(Kind::Indent) { self.block()? } else { Vec::new() };
+        let body = if self.check(Kind::LeftBrace) || self.check(Kind::Indent) {
+            self.block()?
+        } else {
+            Vec::new()
+        };
         Ok(Function {
             name: name.text,
             params,
@@ -1124,8 +1414,18 @@ impl Parser {
     fn parse_element_type_atom(&mut self) -> Result<ElementType, Diagnostic> {
         let element = self.consume(Kind::Identifier, "expected a type name")?;
         let element_type = ElementType::parse(&element.text)
-            .or_else(|| self.record_types.get(&element.text).copied().map(ElementType::Record))
-            .or_else(|| self.enum_types.get(&element.text).copied().map(ElementType::Enum))
+            .or_else(|| {
+                self.record_types
+                    .get(&element.text)
+                    .copied()
+                    .map(ElementType::Record)
+            })
+            .or_else(|| {
+                self.enum_types
+                    .get(&element.text)
+                    .copied()
+                    .map(ElementType::Enum)
+            })
             .ok_or_else(|| Diagnostic {
                 span: element.span,
                 message: format!("unsupported element type '{}'", element.text),
@@ -1144,7 +1444,11 @@ impl Parser {
         if token.text == "lx_map" || token.text == "Map" {
             self.consume(Kind::Less, "expected '<' after map type")?;
             let key_type = self.consume(Kind::Identifier, "expected map key type")?;
-            if key_type.text != "lx_str" && key_type.text != "string" && key_type.text != "String" && key_type.text != "str" {
+            if key_type.text != "lx_str"
+                && key_type.text != "string"
+                && key_type.text != "String"
+                && key_type.text != "str"
+            {
                 return Err(Diagnostic {
                     span: key_type.span,
                     message: "the core profile currently supports string map keys only".to_string(),
@@ -1155,7 +1459,10 @@ impl Parser {
             self.consume(Kind::Greater, "expected '>' after map value type")?;
             return Ok(Type::Map(element_type));
         }
-        if token.text == "Task" && (!self.record_types.contains_key("Task") && !self.enum_types.contains_key("Task") || self.check(Kind::Less)) {
+        if token.text == "Task"
+            && (!self.record_types.contains_key("Task") && !self.enum_types.contains_key("Task")
+                || self.check(Kind::Less))
+        {
             self.consume(Kind::Less, "expected '<' after Task type")?;
             let inner = self.parse_type()?;
             self.consume(Kind::Greater, "expected '>' after Task type")?;
@@ -1363,25 +1670,30 @@ impl Parser {
         let name = self.consume(Kind::Identifier, "expected loop variable after 'for'")?;
         self.consume(Kind::In, "expected 'in' after loop variable")?;
         let start = self.expression()?;
-        if self.matches(Kind::DotDot) {
+        let (end, inclusive) = if self.matches(Kind::DotDot) {
             let end = self.expression()?;
-            let body = self.block()?;
-            Ok(Statement::For {
-                name: name.text,
-                start,
-                end,
-                body,
-                span,
-            })
+            (end, false)
+        } else if self.matches(Kind::DotDotEqual) {
+            let end = self.expression()?;
+            (end, true)
         } else {
             let body = self.block()?;
-            Ok(Statement::ForEach {
+            return Ok(Statement::ForEach {
                 name: name.text,
                 iterable: start,
                 body,
                 span,
-            })
-        }
+            });
+        };
+        let body = self.block()?;
+        Ok(Statement::For {
+            name: name.text,
+            start,
+            end,
+            body,
+            span,
+            inclusive,
+        })
     }
 
     fn match_statement(&mut self) -> Result<Statement, Diagnostic> {
@@ -1449,9 +1761,18 @@ impl Parser {
             let right = self.binary_expression(precedence + 1)?;
             let span = left.span();
             left = if operator == BinaryOperator::NullCoalesce {
-                Expression::NullCoalesce { left: Box::new(left), right: Box::new(right), span }
+                Expression::NullCoalesce {
+                    left: Box::new(left),
+                    right: Box::new(right),
+                    span,
+                }
             } else {
-                Expression::Binary { left: Box::new(left), operator, right: Box::new(right), span }
+                Expression::Binary {
+                    left: Box::new(left),
+                    operator,
+                    right: Box::new(right),
+                    span,
+                }
             };
         }
         Ok(left)
@@ -1470,11 +1791,19 @@ impl Parser {
     fn unary_inner(&mut self) -> Result<Expression, Diagnostic> {
         if self.matches(Kind::Bang) {
             let span = self.previous().span;
-            return Ok(Expression::Unary { operator: UnaryOperator::Not, operand: Box::new(self.unary()?), span });
+            return Ok(Expression::Unary {
+                operator: UnaryOperator::Not,
+                operand: Box::new(self.unary()?),
+                span,
+            });
         }
         if self.matches(Kind::Minus) {
             let span = self.previous().span;
-            return Ok(Expression::Unary { operator: UnaryOperator::Negate, operand: Box::new(self.unary()?), span });
+            return Ok(Expression::Unary {
+                operator: UnaryOperator::Negate,
+                operand: Box::new(self.unary()?),
+                span,
+            });
         }
         if self.matches(Kind::Await) {
             let span = self.previous().span;
@@ -1486,7 +1815,14 @@ impl Parser {
                 Expression::Spawn(self.block_expr()?, span)
             } else {
                 let call = self.unary()?;
-                Expression::Spawn(BlockExpr { statements: Vec::new(), tail: Some(Box::new(call)), span }, span)
+                Expression::Spawn(
+                    BlockExpr {
+                        statements: Vec::new(),
+                        tail: Some(Box::new(call)),
+                        span,
+                    },
+                    span,
+                )
             };
             return Ok(expr);
         }
@@ -1496,13 +1832,19 @@ impl Parser {
     fn block_expr(&mut self) -> Result<BlockExpr, Diagnostic> {
         let span = self.peek().span;
         let statements = self.block()?;
-        Ok(BlockExpr { statements, tail: None, span })
+        Ok(BlockExpr {
+            statements,
+            tail: None,
+            span,
+        })
     }
 
     fn primary(&mut self) -> Result<Expression, Diagnostic> {
         let token = self.advance().clone();
         let mut expression = match token.kind {
-            Kind::Identifier if token.text=="null" || token.text=="Null" => Expression::Null(token.span),
+            Kind::Identifier if token.text == "null" || token.text == "Null" => {
+                Expression::Null(token.span)
+            }
             Kind::At => {
                 let name = self.consume(Kind::Identifier, "expected identifier after '@'")?;
                 Expression::Variable(format!("@{}", name.text), token.span)
@@ -1551,7 +1893,11 @@ impl Parser {
                     self.consume(Kind::Comma, "expected ',' in chan_send(channel, value)")?;
                     let val = self.expression()?;
                     self.consume(Kind::RightParen, "expected ')' after chan_send(...)")?;
-                    Expression::ChanSend { channel: Box::new(ch), value: Box::new(val), span: token.span }
+                    Expression::ChanSend {
+                        channel: Box::new(ch),
+                        value: Box::new(val),
+                        span: token.span,
+                    }
                 } else if self.check(Kind::DoubleColon) {
                     let enum_name = token.text;
                     self.consume(Kind::DoubleColon, "expected '::' in enum variant literal")?;
@@ -1559,20 +1905,39 @@ impl Parser {
                     let mut arguments = Vec::new();
                     if self.matches(Kind::LeftParen) {
                         if !self.check(Kind::RightParen) {
-                            loop { arguments.push(self.expression()?); if !self.matches(Kind::Comma) { break; } }
+                            loop {
+                                arguments.push(self.expression()?);
+                                if !self.matches(Kind::Comma) {
+                                    break;
+                                }
+                            }
                         }
                         self.consume(Kind::RightParen, "expected ')' after enum payload")?;
                     }
-                    Expression::EnumVariant { enum_name, variant: variant.text, arguments, span: token.span }
+                    Expression::EnumVariant {
+                        enum_name,
+                        variant: variant.text,
+                        arguments,
+                        span: token.span,
+                    }
                 } else if !self.matches(Kind::LeftParen) {
                     Expression::Variable(token.text, token.span)
                 } else {
                     let mut arguments = Vec::new();
                     if !self.check(Kind::RightParen) {
-                        loop { arguments.push(self.expression()?); if !self.matches(Kind::Comma) { break; } }
+                        loop {
+                            arguments.push(self.expression()?);
+                            if !self.matches(Kind::Comma) {
+                                break;
+                            }
+                        }
                     }
                     self.consume(Kind::RightParen, "expected ')' after arguments")?;
-                    Expression::Call { name: token.text, arguments, span: token.span }
+                    Expression::Call {
+                        name: token.text,
+                        arguments,
+                        span: token.span,
+                    }
                 }
             }
             Kind::LeftParen => {
@@ -1643,6 +2008,14 @@ impl Parser {
                     field: field.text,
                     span,
                 };
+            } else if self.matches(Kind::QuestionDot) {
+                let field = self.consume(Kind::Identifier, "expected field name after '?.'")?;
+                let span = field.span;
+                expression = Expression::QuestionDot {
+                    object: Box::new(expression),
+                    field: field.text,
+                    span,
+                };
             } else {
                 break;
             }
@@ -1658,7 +2031,10 @@ impl Parser {
     }
 
     fn _skip_layout(&mut self) {
-        while matches!(self.peek().kind, Kind::Newline | Kind::Indent | Kind::Dedent) {
+        while matches!(
+            self.peek().kind,
+            Kind::Newline | Kind::Indent | Kind::Dedent
+        ) {
             self.current += 1;
         }
     }
@@ -1684,11 +2060,15 @@ impl Parser {
     }
 
     fn peek(&self) -> &Token {
-        self.tokens.get(self.current).unwrap_or_else(|| self.tokens.last().expect("EOF token is present"))
+        self.tokens
+            .get(self.current)
+            .unwrap_or_else(|| self.tokens.last().expect("EOF token is present"))
     }
 
     fn peek_next(&self) -> &Token {
-        self.tokens.get(self.current + 1).unwrap_or_else(|| self.tokens.last().expect("EOF token is present"))
+        self.tokens
+            .get(self.current + 1)
+            .unwrap_or_else(|| self.tokens.last().expect("EOF token is present"))
     }
 
     fn previous(&self) -> &Token {
@@ -1772,6 +2152,7 @@ struct VariableInfo {
 #[derive(Clone)]
 struct FunctionInfo {
     parameters: Vec<Type>,
+    defaults: Vec<Option<Expression>>,
     return_type: Type,
 }
 
@@ -1875,7 +2256,24 @@ impl<'a> TypeChecker<'a> {
                 });
             }
         }
+        for (name, span) in &self.program.ui_widgets {
+            if !is_pascal_case(name) {
+                self.diagnostics.push(Diagnostic {
+                    span: *span,
+                    message: format!("UI widget '{name}' must use PascalCase"),
+                });
+            }
+        }
         for function in &self.program.functions {
+            if !is_valid_function_name(&function.name) {
+                self.diagnostics.push(Diagnostic {
+                    span: function.span,
+                    message: format!(
+                        "function '{}' must use camelCase or lowercase snake_case",
+                        function.name
+                    ),
+                });
+            }
             if self.functions.contains_key(&function.name) {
                 self.diagnostics.push(Diagnostic {
                     span: function.span,
@@ -1926,6 +2324,7 @@ impl<'a> TypeChecker<'a> {
                         .map(|parameter| parameter.ty)
                         .collect(),
                     return_type: function.return_type,
+                    defaults: Vec::new(),
                 },
             );
         }
@@ -1942,6 +2341,20 @@ impl<'a> TypeChecker<'a> {
         self.loop_depth = 0;
         self.scopes.clear();
         self.scopes.push(HashMap::new());
+        for (index, record) in self.program.records.iter().enumerate() {
+            if record.is_store {
+                self.scopes
+                    .last_mut()
+                    .expect("function scope exists")
+                    .insert(
+                        record.name.clone(),
+                        VariableInfo {
+                            ty: Type::Record(index),
+                            mutable: true,
+                        },
+                    );
+            }
+        }
         if function.name == "main" && !function.params.is_empty() {
             self.diagnostics.push(Diagnostic {
                 span: function.span,
@@ -2191,6 +2604,7 @@ impl<'a> TypeChecker<'a> {
                 end,
                 body,
                 span,
+                ..
             } => {
                 let start_type = self.check_expression(start, None);
                 let end_type = self.check_expression(end, Some(start_type));
@@ -2406,6 +2820,12 @@ impl<'a> TypeChecker<'a> {
     }
 
     fn check_expression(&mut self, expression: &Expression, expected: Option<Type>) -> Type {
+        if material_constant_value(expression).is_some() {
+            if let Some(expected) = expected {
+                self.require_type(Type::Str, expected, expression.span(), "material constant");
+            }
+            return Type::Str;
+        }
         match expression {
             Expression::Integer(value, span) => {
                 let ty = match expected {
@@ -2732,23 +3152,39 @@ impl<'a> TypeChecker<'a> {
                 right,
                 span,
             } => self.check_binary(left, *operator, right, *span, expected),
-            Expression::Null(_) => Type::Optional(expected.and_then(|t| match t { Type::Optional(i) => Some(i), _ => None }).unwrap_or(ElementType::Str)),
+            Expression::Null(_) => Type::Optional(
+                expected
+                    .and_then(|t| match t {
+                        Type::Optional(i) => Some(i),
+                        _ => None,
+                    })
+                    .unwrap_or(ElementType::Str),
+            ),
             Expression::OptionalSome(inner, _) => {
-                let inner_ty = self.check_expression(inner, expected.and_then(|t| match t { Type::Optional(i) => Some(i.ty()), _ => None }));
+                let inner_ty = self.check_expression(
+                    inner,
+                    expected.and_then(|t| match t {
+                        Type::Optional(i) => Some(i.ty()),
+                        _ => None,
+                    }),
+                );
                 let el = ElementType::from_type(inner_ty).unwrap_or(ElementType::Str);
                 Type::Optional(el)
-            },
+            }
             Expression::Await(inner, _) => {
                 let ty = self.check_expression(inner, None);
                 match ty {
                     Type::Task(inner) => inner.ty(),
                     other => other,
                 }
-            },
+            }
             Expression::Spawn(block, _) => {
                 let mut ty = Type::Void;
                 for st in &block.statements {
-                    if let Statement::Return { value: Some(value), .. } = st {
+                    if let Statement::Return {
+                        value: Some(value), ..
+                    } = st
+                    {
                         ty = self.check_expression(value, None);
                     }
                 }
@@ -2757,25 +3193,29 @@ impl<'a> TypeChecker<'a> {
                 }
                 let el = ElementType::from_type(ty).unwrap_or(ElementType::Void);
                 Type::Task(el)
-            },
+            }
             Expression::ChanNew(cap, _) => {
                 let cap_ty = self.check_expression(cap, Some(Type::I32));
                 self.require_type(cap_ty, Type::I32, cap.span(), "channel capacity");
                 Type::Chan(ElementType::Str)
-            },
+            }
             Expression::ChanSend { channel, value, .. } => {
                 self.check_expression(channel, None);
                 self.check_expression(value, None);
                 Type::Bool
-            },
+            }
             Expression::ChanRecv(channel, _) => {
                 let ty = self.check_expression(channel, None);
                 match ty {
                     Type::Chan(el) => Type::Optional(el),
                     _ => Type::Error,
                 }
-            },
-            Expression::QuestionDot { object, field, span } => {
+            }
+            Expression::QuestionDot {
+                object,
+                field,
+                span,
+            } => {
                 let ot = self.check_expression(object, None);
                 match ot {
                     Type::Optional(inner) => match inner.ty() {
@@ -2787,7 +3227,10 @@ impl<'a> TypeChecker<'a> {
                             } else {
                                 self.diagnostics.push(Diagnostic {
                                     span: *span,
-                                    message: format!("unknown field '{field}' on record '{}'", rec.name),
+                                    message: format!(
+                                        "unknown field '{field}' on record '{}'",
+                                        rec.name
+                                    ),
                                 });
                                 Type::Error
                             }
@@ -2796,7 +3239,7 @@ impl<'a> TypeChecker<'a> {
                     },
                     _ => Type::Error,
                 }
-            },
+            }
             Expression::NullCoalesce { left, right, span } => {
                 let lt = self.check_expression(left, None);
                 let rt = self.check_expression(right, None);
@@ -2807,7 +3250,7 @@ impl<'a> TypeChecker<'a> {
                     }
                     _ => Type::Error,
                 }
-            },
+            }
         }
     }
 
@@ -2836,7 +3279,9 @@ impl<'a> TypeChecker<'a> {
             }
             return target_type;
         }
-        if name == "lx_list_append" || name == "lx_list_concat" {
+        if name == "lx_list_append" || name == "list_append"
+            || name == "lx_list_concat" || name == "list_concat"
+        {
             if arguments.len() != 2 {
                 self.diagnostics.push(Diagnostic {
                     span,
@@ -2850,7 +3295,7 @@ impl<'a> TypeChecker<'a> {
             let result_type = match list_type {
                 Type::List(element) => {
                     if let Some(value) = arguments.get(1) {
-                        let expected = if name == "lx_list_append" {
+                        let expected = if name == "lx_list_append" || name == "list_append" {
                             element.ty()
                         } else {
                             Type::List(element)
@@ -2913,12 +3358,12 @@ impl<'a> TypeChecker<'a> {
             }
             return Type::Record(record_index);
         }
-        if name == "lx_list_len" {
+        if name == "lx_list_len" || name == "list_len" {
             if arguments.len() != 1 {
                 self.diagnostics.push(Diagnostic {
                     span,
                     message: format!(
-                        "'lx_list_len' expects 1 argument(s), got {}",
+                        "'list_len' expects 1 argument(s), got {}",
                         arguments.len()
                     ),
                 });
@@ -2929,7 +3374,7 @@ impl<'a> TypeChecker<'a> {
                     self.diagnostics.push(Diagnostic {
                         span: argument.span(),
                         message: format!(
-                            "'lx_list_len' requires a list, found {}",
+                            "'list_len' requires a list, found {}",
                             argument_type.display()
                         ),
                     });
@@ -2940,8 +3385,10 @@ impl<'a> TypeChecker<'a> {
             }
             return Type::I32;
         }
-        if name == "lx_map_len" || name == "lx_map_contains" {
-            let expected_count = if name == "lx_map_len" { 1 } else { 2 };
+        if name == "lx_map_len" || name == "map_len"
+            || name == "lx_map_contains" || name == "map_contains"
+        {
+            let expected_count = if name == "lx_map_len" || name == "map_len" { 1 } else { 2 };
             if arguments.len() != expected_count {
                 self.diagnostics.push(Diagnostic {
                     span,
@@ -2963,7 +3410,7 @@ impl<'a> TypeChecker<'a> {
                     });
                 }
             }
-            if name == "lx_map_contains" {
+            if name == "lx_map_contains" || name == "map_contains" {
                 if let Some(key) = arguments.get(1) {
                     let key_type = self.check_expression(key, Some(Type::Str));
                     self.require_type(key_type, Type::Str, key.span(), "map key");
@@ -2972,7 +3419,7 @@ impl<'a> TypeChecker<'a> {
             for argument in arguments.iter().skip(expected_count) {
                 self.check_expression(argument, None);
             }
-            return if name == "lx_map_len" {
+            return if name == "lx_map_len" || name == "map_len" {
                 Type::I32
             } else {
                 Type::Bool
@@ -3103,7 +3550,12 @@ impl<'a> TypeChecker<'a> {
                 let right_type = self.check_expression(right, None);
                 match left_type {
                     Type::Optional(el) => {
-                        self.require_type(right_type, el.ty(), right.span(), "null-coalesce fallback");
+                        self.require_type(
+                            right_type,
+                            el.ty(),
+                            right.span(),
+                            "null-coalesce fallback",
+                        );
                         right_type
                     }
                     _ => {
@@ -3119,6 +3571,14 @@ impl<'a> TypeChecker<'a> {
     }
 
     fn define(&mut self, name: &str, info: VariableInfo, span: Span) {
+        if !is_valid_variable_name(name) {
+            self.diagnostics.push(Diagnostic {
+                span,
+                message: format!(
+                    "variable '{name}' must use camelCase, lowercase snake_case, or a lowercase single word"
+                ),
+            });
+        }
         let scope = self.scopes.last_mut().expect("function scope is active");
         if scope.contains_key(name) {
             self.diagnostics.push(Diagnostic {
@@ -3322,7 +3782,11 @@ fn fnv_digest_hex(bytes: &[u8]) -> String {
         h2 ^= (b as u64).wrapping_add(idx as u64);
         h2 = h2.wrapping_mul(0x100000001b3);
     }
-    format!("{h1:016x}{h2:016x}{:016x}{:016x}", h1.rotate_left(17), h2.rotate_right(13))
+    format!(
+        "{h1:016x}{h2:016x}{:016x}{:016x}",
+        h1.rotate_left(17),
+        h2.rotate_right(13)
+    )
 }
 
 fn wrap_lumex_line_80(indent: &str, trimmed: &str) -> Vec<String> {
@@ -3330,7 +3794,7 @@ fn wrap_lumex_line_80(indent: &str, trimmed: &str) -> Vec<String> {
     if full.len() <= 80 || trimmed.starts_with("//") {
         return vec![full];
     }
-    let cont_indent = format!("{indent}    ");
+    let cont_indent = format!("{indent}  ");
     let mut parts = Vec::new();
     let mut buf = String::new();
     let mut in_str: Option<char> = None;
@@ -3357,15 +3821,29 @@ fn wrap_lumex_line_80(indent: &str, trimmed: &str) -> Vec<String> {
             continue;
         }
         buf.push(ch);
-        if ch == ',' || (ch == ' ' && (buf.ends_with("+ ") || buf.ends_with("&& ") || buf.ends_with("|| ") || buf.ends_with("= "))) {
+        if ch == ','
+            || (ch == ' '
+                && (buf.ends_with("+ ")
+                    || buf.ends_with("&& ")
+                    || buf.ends_with("|| ")
+                    || buf.ends_with("= ")))
+        {
             last_break = Some(buf.len());
         }
-        let cur_indent_len = if parts.is_empty() { indent.len() } else { cont_indent.len() };
+        let cur_indent_len = if parts.is_empty() {
+            indent.len()
+        } else {
+            cont_indent.len()
+        };
         if cur_indent_len + buf.len() > 80 {
             if let Some(bp) = last_break {
                 let head = buf[..bp].trim_end();
                 if !head.is_empty() {
-                    let prefix = if parts.is_empty() { indent } else { &cont_indent };
+                    let prefix = if parts.is_empty() {
+                        indent
+                    } else {
+                        &cont_indent
+                    };
                     parts.push(format!("{prefix}{}", head.trim_start()));
                     buf = buf[bp..].trim_start().to_string();
                     last_break = None;
@@ -3375,10 +3853,18 @@ fn wrap_lumex_line_80(indent: &str, trimmed: &str) -> Vec<String> {
         idx += 1;
     }
     if !buf.trim().is_empty() {
-        let prefix = if parts.is_empty() { indent } else { &cont_indent };
+        let prefix = if parts.is_empty() {
+            indent
+        } else {
+            &cont_indent
+        };
         parts.push(format!("{prefix}{}", buf.trim_start()));
     }
-    if parts.is_empty() { vec![full] } else { parts }
+    if parts.is_empty() {
+        vec![full]
+    } else {
+        parts
+    }
 }
 
 pub fn format_lumex_source(source: &str) -> Result<String, String> {
@@ -3396,7 +3882,7 @@ pub fn format_lumex_source(source: &str) -> Result<String, String> {
         }
         let leading_close = trimmed.chars().take_while(|&c| c == '}').count();
         let line_indent = indent.saturating_sub(leading_close);
-        let indent_str = "    ".repeat(line_indent);
+        let indent_str = "  ".repeat(line_indent);
         out_lines.extend(wrap_lumex_line_80(&indent_str, trimmed));
 
         let mut in_str: Option<char> = None;
@@ -3440,15 +3926,18 @@ pub fn format_lumex_source(source: &str) -> Result<String, String> {
 
     // Round-trip AST equivalence verification using Rust Lexer
     // Compare token signatures (kind + text) ignoring whitespace/span changes
-    let make_sig = |src: &str| {
-        match Lexer::new(src).lex() {
-            Ok(tokens) => tokens
-                .into_iter()
-                .filter(|t| !matches!(t.kind, Kind::Newline | Kind::Indent | Kind::Dedent | Kind::Eof))
-                .map(|t| (format!("{:?}", t.kind), t.text))
-                .collect::<Vec<_>>(),
-            Err(_) => vec![],
-        }
+    let make_sig = |src: &str| match Lexer::new(src).lex() {
+        Ok(tokens) => tokens
+            .into_iter()
+            .filter(|t| {
+                !matches!(
+                    t.kind,
+                    Kind::Newline | Kind::Indent | Kind::Dedent | Kind::Eof
+                )
+            })
+            .map(|t| (format!("{:?}", t.kind), t.text))
+            .collect::<Vec<_>>(),
+        Err(_) => vec![],
     };
     let before_sig = make_sig(&normalized);
     let after_sig = make_sig(&formatted);
@@ -3502,6 +3991,1900 @@ fn string_position(value: &Value, parameter: &str, span: Span) -> Result<usize, 
     }
 }
 
+fn catalog_generic_inner<'a>(name: &'a str) -> Option<&'a str> {
+    let open = name.find('<')?;
+    let close = name.rfind('>')?;
+    if close > open {
+        Some(&name[open + 1..close])
+    } else {
+        None
+    }
+}
+
+fn catalog_split_once(name: &str) -> (&str, &str) {
+    let mut depth = 0usize;
+    for (index, character) in name.char_indices() {
+        match character {
+            '<' | '(' | '[' => depth += 1,
+            '>' | ')' | ']' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => return (&name[..index], &name[index + 1..]),
+            _ => {}
+        }
+    }
+    (name, "")
+}
+
+fn catalog_element_type(name: &str) -> ElementType {
+    ElementType::parse(name.trim()).unwrap_or(ElementType::Str)
+}
+
+fn catalog_type(name: &str) -> Type {
+    let trimmed = name.trim();
+    if let Some(inner) = trimmed.strip_suffix('?') {
+        return Type::Optional(catalog_element_type(inner));
+    }
+    if trimmed.starts_with("lx_list<")
+        || trimmed.starts_with("list<")
+        || trimmed.starts_with("List<")
+    {
+        return catalog_generic_inner(trimmed)
+            .map(|inner| Type::List(catalog_element_type(inner)))
+            .unwrap_or(Type::Str);
+    }
+    if trimmed.starts_with("lx_map<") || trimmed.starts_with("map<") || trimmed.starts_with("Map<")
+    {
+        return catalog_generic_inner(trimmed)
+            .map(|inner| {
+                let (_, value) = catalog_split_once(inner);
+                Type::Map(catalog_element_type(value))
+            })
+            .unwrap_or(Type::Str);
+    }
+    if trimmed.starts_with("Task<") {
+        return catalog_generic_inner(trimmed)
+            .map(|inner| Type::Task(catalog_element_type(inner)))
+            .unwrap_or(Type::Str);
+    }
+    if trimmed.starts_with("Chan<") || trimmed.starts_with("chan<") {
+        return catalog_generic_inner(trimmed)
+            .map(|inner| Type::Chan(catalog_element_type(inner)))
+            .unwrap_or(Type::Str);
+    }
+    match trimmed {
+        "bitflag" | "bool" | "Bool" => Type::Bool,
+        "u8" | "u16" | "usize" => Type::U32,
+        "i8" | "i16" => Type::I32,
+        "double" => Type::F64,
+        _ => Type::parse(trimmed).unwrap_or(Type::Str),
+    }
+}
+
+fn catalog_arity(signature: &str) -> usize {
+    let parameters = signature
+        .split_once("->")
+        .map(|(left, _)| left)
+        .unwrap_or(signature);
+    let parameters = parameters
+        .trim()
+        .trim_start_matches('(')
+        .trim_end_matches(')')
+        .trim();
+    if parameters.is_empty() {
+        return 0;
+    }
+    let mut depth = 0usize;
+    let mut count = 1usize;
+    for character in parameters.chars() {
+        match character {
+            '<' | '(' | '[' => depth += 1,
+            '>' | ')' | ']' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => count += 1,
+            _ => {}
+        }
+    }
+    count
+}
+
+fn catalog_return_type(signature: &str) -> Type {
+    signature
+        .rsplit_once("->")
+        .map(|(_, right)| catalog_type(right))
+        .unwrap_or(Type::Str)
+}
+
+fn catalog_builtins() -> &'static HashMap<String, (Vec<Option<Type>>, Type)> {
+    static CATALOG: std::sync::OnceLock<HashMap<String, (Vec<Option<Type>>, Type)>> =
+        std::sync::OnceLock::new();
+    CATALOG.get_or_init(|| {
+        let mut catalog = HashMap::new();
+        let lines: Vec<&str> = include_str!("../../Lumex_sdk_version_2.txt")
+            .lines()
+            .collect();
+        let mut index = 0usize;
+        while index + 2 < lines.len() {
+            let number = lines[index].trim();
+            let name = lines[index + 1].trim();
+            let signature = lines[index + 2].trim();
+            if (3..=4).contains(&number.len())
+                && number.bytes().all(|byte| byte.is_ascii_digit())
+                && !name.is_empty()
+                && !name.chars().any(char::is_whitespace)
+                && signature.starts_with('(')
+                && signature.contains("->")
+            {
+                catalog.insert(
+                    name.to_string(),
+                    (
+                        vec![None; catalog_arity(signature)],
+                        catalog_return_type(signature),
+                    ),
+                );
+                index += 3;
+                continue;
+            }
+            index += 1;
+        }
+        catalog
+    })
+}
+
+fn catalog_builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
+    let catalog = catalog_builtins();
+    if let Some(entry) = catalog.get(name) {
+        return Some(entry.clone());
+    }
+    name.strip_prefix("lx_")
+        .and_then(|bare| catalog.get(bare).cloned())
+}
+
+fn catalog_default_element(element: &ElementType) -> Value {
+    match element {
+        ElementType::I32 => Value::Integer(0, Type::I32),
+        ElementType::I64 => Value::Integer(0, Type::I64),
+        ElementType::U32 => Value::Integer(0, Type::U32),
+        ElementType::U64 => Value::Integer(0, Type::U64),
+        ElementType::F32 => Value::Float(0.0, Type::F32),
+        ElementType::F64 => Value::Float(0.0, Type::F64),
+        ElementType::Bool => Value::Boolean(false),
+        ElementType::Str => Value::String(String::new()),
+        ElementType::Record(index) => Value::Record(*index, Vec::new()),
+        ElementType::Enum(index) => Value::Enum(*index, 0, Vec::new()),
+        ElementType::Void => Value::Void,
+    }
+}
+
+fn catalog_default_value(name: &str, ty: &Type) -> Value {
+    match ty {
+        Type::I32 | Type::I64 | Type::U32 | Type::U64 => Value::Integer(0, ty.clone()),
+        Type::F32 | Type::F64 => Value::Float(0.0, ty.clone()),
+        Type::Bool => Value::Boolean(false),
+        Type::Str | Type::Record(_) | Type::Enum(_) | Type::Error => {
+            Value::String(format!("<{name}:ok />"))
+        }
+        Type::List(element) => Value::List(Vec::new(), element.clone()),
+        Type::Map(element) => Value::Map(HashMap::new(), element.clone()),
+        Type::Optional(element) => Value::Optional(None, Type::Optional(element.clone())),
+        Type::Task(element) => Value::Task(
+            Box::new(catalog_default_element(element)),
+            Type::Task(element.clone()),
+        ),
+        Type::Chan(element) => Value::Chan(Vec::new(), element.clone()),
+        Type::Void => Value::Void,
+    }
+}
+
+fn sim_text(value: &Value) -> String {
+    format_value(value)
+}
+
+fn sim_args_text(arguments: &[Value]) -> String {
+    arguments.iter().map(sim_text).collect::<Vec<_>>().join("|")
+}
+
+fn sim_digest(name: &str, arguments: &[Value]) -> String {
+    fnv_digest_hex(format!("{name}|{}", sim_args_text(arguments)).as_bytes())
+}
+
+fn sim_seed(name: &str, arguments: &[Value]) -> u64 {
+    u64::from_str_radix(&sim_digest(name, arguments)[..16], 16).unwrap_or(0xa5a5_5a5a_a5a5_5a5a)
+}
+
+fn sim_f64(value: Option<&Value>) -> Option<f64> {
+    match value {
+        Some(Value::Float(v, _)) => Some(*v),
+        Some(Value::Integer(v, _)) => Some(*v as f64),
+        _ => None,
+    }
+}
+
+fn sim_i128(value: Option<&Value>) -> Option<i128> {
+    match value {
+        Some(Value::Integer(v, _)) => Some(*v),
+        Some(Value::Float(v, _)) => Some(*v as i128),
+        Some(Value::String(v)) => v.parse().ok(),
+        _ => None,
+    }
+}
+
+fn sim_string(value: Option<&Value>) -> Option<String> {
+    match value {
+        Some(Value::String(v)) => Some(v.clone()),
+        Some(v) => Some(sim_text(v)),
+        None => None,
+    }
+}
+
+fn sim_list(value: Option<&Value>) -> Vec<Value> {
+    match value {
+        Some(Value::List(values, _)) => values.clone(),
+        Some(Value::Chan(values, _)) => values.clone(),
+        _ => Vec::new(),
+    }
+}
+
+fn sim_f64_list(value: Option<&Value>) -> Vec<f64> {
+    sim_list(value)
+        .iter()
+        .filter_map(|item| sim_f64(Some(item)))
+        .collect()
+}
+
+fn sim_list_value(values: Vec<Value>, return_type: &Type) -> Value {
+    match return_type {
+        Type::List(element) => Value::List(values, element.clone()),
+        _ => Value::List(values, ElementType::Str),
+    }
+}
+
+fn sim_map_value(entries: Vec<(String, Value)>, return_type: &Type) -> Value {
+    let element = match return_type {
+        Type::Map(element) => element.clone(),
+        _ => ElementType::Str,
+    };
+    Value::Map(entries.into_iter().collect(), element)
+}
+
+fn sim_hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<_>>()
+        .join("")
+}
+
+fn sim_unhex(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut result = Vec::new();
+    let mut index = 0;
+    while index + 1 < bytes.len() {
+        let pair = &text[index..index + 2];
+        if let Ok(value) = u8::from_str_radix(pair, 16) {
+            result.push(value);
+        }
+        index += 2;
+    }
+    result
+}
+
+fn sim_crc32(text: &str) -> String {
+    let mut crc = 0xffff_ffffu32;
+    for byte in text.bytes() {
+        crc ^= byte as u32;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xedb8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    format!("{:08x}", !crc)
+}
+
+fn sim_json(value: &Value) -> serde_json::Value {
+    match value {
+        Value::Integer(v, _) => serde_json::json!(v),
+        Value::Float(v, _) => serde_json::Number::from_f64(*v)
+            .map(serde_json::Value::Number)
+            .unwrap_or(serde_json::Value::Null),
+        Value::Boolean(v) => serde_json::json!(v),
+        Value::String(v) => serde_json::json!(v),
+        Value::List(values, _) => serde_json::Value::Array(values.iter().map(sim_json).collect()),
+        Value::Map(values, _) => {
+            let mut object = serde_json::Map::new();
+            let mut entries: Vec<_> = values.iter().collect();
+            entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+            for (key, value) in entries {
+                object.insert(key.clone(), sim_json(value));
+            }
+            serde_json::Value::Object(object)
+        }
+        Value::Void => serde_json::Value::Null,
+        other => serde_json::json!(sim_text(other)),
+    }
+}
+
+fn sim_element_type(element: &ElementType) -> Type {
+    match element {
+        ElementType::I32 => Type::I32,
+        ElementType::I64 => Type::I64,
+        ElementType::U32 => Type::U32,
+        ElementType::U64 => Type::U64,
+        ElementType::F32 => Type::F32,
+        ElementType::F64 => Type::F64,
+        ElementType::Bool => Type::Bool,
+        ElementType::Str => Type::Str,
+        ElementType::Record(index) => Type::Record(*index),
+        ElementType::Enum(index) => Type::Enum(*index),
+        ElementType::Void => Type::Void,
+    }
+}
+
+fn sim_from_json(json: serde_json::Value, return_type: &Type) -> Value {
+    match json {
+        serde_json::Value::Null => catalog_default_value("json", return_type),
+        serde_json::Value::Bool(v) => Value::Boolean(v),
+        serde_json::Value::Number(v) => match return_type {
+            Type::F32 | Type::F64 => Value::Float(v.as_f64().unwrap_or(0.0), return_type.clone()),
+            _ => Value::Integer(v.as_i64().unwrap_or(0) as i128, return_type.clone()),
+        },
+        serde_json::Value::String(v) => Value::String(v),
+        serde_json::Value::Array(values) => {
+            let element_type = match return_type {
+                Type::List(element) => sim_element_type(element),
+                _ => Type::Str,
+            };
+            sim_list_value(
+                values
+                    .into_iter()
+                    .map(|v| sim_from_json(v, &element_type))
+                    .collect(),
+                return_type,
+            )
+        }
+        serde_json::Value::Object(values) => {
+            let element_type = match return_type {
+                Type::Map(element) => sim_element_type(element),
+                _ => Type::Str,
+            };
+            sim_map_value(
+                values
+                    .into_iter()
+                    .map(|(key, value)| (key, sim_from_json(value, &element_type)))
+                    .collect(),
+                return_type,
+            )
+        }
+    }
+}
+
+fn sim_element(element: &ElementType, seed: u64, index: u64) -> Value {
+    match element {
+        ElementType::I32 => Value::Integer(((seed + index) % 1_000) as i128, Type::I32),
+        ElementType::I64 => Value::Integer((seed + index) as i128, Type::I64),
+        ElementType::U32 => Value::Integer(((seed + index) % 1_000) as i128, Type::U32),
+        ElementType::U64 => Value::Integer((seed + index) as i128, Type::U64),
+        ElementType::F32 => Value::Float(((seed + index) % 100_000) as f64 / 100.0, Type::F32),
+        ElementType::F64 => Value::Float(((seed + index) % 100_000) as f64 / 100.0, Type::F64),
+        ElementType::Bool => Value::Boolean((seed + index) % 2 == 0),
+        ElementType::Str => Value::String(format!("sim-{seed:x}-{index}")),
+        ElementType::Record(index) => Value::Record(*index, Vec::new()),
+        ElementType::Enum(index) => Value::Enum(*index, 0, Vec::new()),
+        ElementType::Void => Value::Void,
+    }
+}
+
+fn sim_scalar_value(name: &str, arguments: &[Value], return_type: &Type, seed: u64) -> Value {
+    match return_type {
+        Type::Void => Value::Void,
+        Type::Bool => Value::Boolean(seed % 2 == 0),
+        Type::I32 => Value::Integer((seed % 2_147_483_647) as i128, Type::I32),
+        Type::I64 => Value::Integer(seed as i128, Type::I64),
+        Type::U32 => Value::Integer((seed % 4_294_967_295) as i128, Type::U32),
+        Type::U64 => Value::Integer(seed as i128, Type::U64),
+        Type::F32 => Value::Float((seed % 1_000_000) as f64 / 1_000.0, Type::F32),
+        Type::F64 => Value::Float((seed % 1_000_000) as f64 / 1_000.0, Type::F64),
+        Type::Str | Type::Record(_) | Type::Enum(_) | Type::Error => {
+            Value::String(format!("sim:{name}({})", sim_args_text(arguments)))
+        }
+        Type::List(element) => Value::List(
+            vec![sim_element(element, seed, 0), sim_element(element, seed, 1)],
+            element.clone(),
+        ),
+        Type::Map(element) => sim_map_value(
+            vec![
+                ("name".to_string(), Value::String(name.to_string())),
+                ("status".to_string(), Value::String("simulated".to_string())),
+                ("args".to_string(), Value::String(sim_args_text(arguments))),
+            ],
+            &Type::Map(element.clone()),
+        ),
+        Type::Optional(element) => Value::Optional(
+            Some(Box::new(sim_element(element, seed, 0))),
+            Type::Optional(element.clone()),
+        ),
+        Type::Task(element) => Value::Task(
+            Box::new(sim_element(element, seed, 0)),
+            Type::Task(element.clone()),
+        ),
+        Type::Chan(element) => Value::Chan(
+            vec![sim_element(element, seed, 0), sim_element(element, seed, 1)],
+            element.clone(),
+        ),
+    }
+}
+
+fn production_mode_enabled() -> bool {
+    std::env::var("LUMEX_PRODUCTION_MODE")
+        .ok()
+        .map(|value| value.trim().to_ascii_lowercase())
+        .map_or(false, |value| {
+            matches!(value.as_str(), "1" | "true" | "yes" | "on" | "production")
+        })
+}
+
+fn production_error_value(return_type: &Type, message: &str) -> Value {
+    let text = format!("production-error: {message}");
+    match return_type {
+        Type::Void => Value::Void,
+        Type::Bool => Value::Boolean(false),
+        Type::I32 | Type::I64 | Type::U32 | Type::U64 => Value::Integer(0, *return_type),
+        Type::F32 | Type::F64 => Value::Float(0.0, *return_type),
+        Type::List(element) => Value::List(Vec::new(), *element),
+        Type::Map(element) => Value::Map(HashMap::new(), *element),
+        Type::Optional(element) => Value::Optional(None, Type::Optional(*element)),
+        Type::Task(element) => Value::Task(Box::new(Value::String(text)), Type::Task(*element)),
+        Type::Chan(element) => Value::Chan(Vec::new(), *element),
+        Type::Str | Type::Record(_) | Type::Enum(_) | Type::Error => Value::String(text),
+    }
+}
+
+fn runtime_block_on<F>(future: F) -> Result<F::Output, String>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    let result = std::thread::Builder::new()
+        .name("lumex-production".to_string())
+        .spawn(move || -> Result<F::Output, String> {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| error.to_string())?;
+            Ok(runtime.block_on(future))
+        })
+        .map_err(|error| error.to_string())?
+        .join()
+        .map_err(|_| "production runtime panicked".to_string())?;
+    result
+}
+
+#[derive(Clone)]
+struct ProductionProviderConfig {
+    kind: String,
+    api_key: String,
+    base_url: String,
+    model: String,
+    embedding_model: String,
+}
+
+fn required_env(name: &str) -> Result<String, String> {
+    std::env::var(name)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| format!("{name} is required in production mode"))
+}
+
+fn production_provider_config() -> Result<ProductionProviderConfig, String> {
+    let requested = std::env::var("LUMEX_AI_PROVIDER")
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let provider = if requested.is_empty() {
+        ["gemini", "openai", "anthropic"]
+            .iter()
+            .find(|id| {
+                std::env::var(format!("LUMEX_AI_{}_API_KEY", id.to_ascii_uppercase()))
+                    .map(|value| !value.trim().is_empty())
+                    .unwrap_or(false)
+            })
+            .copied()
+            .unwrap_or("gemini")
+            .to_string()
+    } else {
+        requested
+    };
+    let initialized = std::env::var("LUMEX_AI_INITIALIZED_PROVIDERS")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if !initialized.trim().is_empty()
+        && !initialized
+            .split(',')
+            .any(|id| id.trim().to_ascii_lowercase() == provider)
+    {
+        return Err(format!("AI provider '{provider}' is not initialized"));
+    }
+    let key_name = format!("LUMEX_AI_{}_API_KEY", provider.to_ascii_uppercase());
+    let base_name = format!("LUMEX_AI_{}_BASE_URL", provider.to_ascii_uppercase());
+    let model_name = format!("LUMEX_AI_{}_MODEL", provider.to_ascii_uppercase());
+    let embedding_name = format!("LUMEX_AI_{}_EMBEDDING_MODEL", provider.to_ascii_uppercase());
+    let api_key = required_env(&key_name)?;
+    let base_url = required_env(&base_name)?;
+    let model = required_env(&model_name)?;
+    let embedding_model = std::env::var(&embedding_name)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| model.clone());
+    Ok(ProductionProviderConfig {
+        kind: provider,
+        api_key,
+        base_url,
+        model,
+        embedding_model,
+    })
+}
+
+async fn production_chat_request(
+    config: ProductionProviderConfig,
+    messages: Vec<(String, String)>,
+) -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let base = config.base_url.trim_end_matches('/');
+    match config.kind.as_str() {
+        "gemini" | "google" | "google_ai" => {
+            let contents = messages
+                .iter()
+                .map(|(role, text)| {
+                    serde_json::json!({
+                        "role": if role.eq_ignore_ascii_case("assistant") || role == "model" { "model" } else { "user" },
+                        "parts": [{ "text": text }]
+                    })
+                })
+                .collect::<Vec<_>>();
+            let response = client
+                .post(format!("{base}/models/{}:generateContent", config.model))
+                .header("x-goog-api-key", config.api_key)
+                .json(&serde_json::json!({
+                    "contents": contents,
+                    "generationConfig": { "temperature": 0.2 }
+                }))
+                .send()
+                .await
+                .map_err(|error| format!("AI provider request failed: {error}"))?;
+            let parsed = response
+                .error_for_status()
+                .map_err(|error| format!("AI provider returned an error: {error}"))?
+                .json::<serde_json::Value>()
+                .await
+                .map_err(|error| format!("AI provider response was invalid: {error}"))?;
+            let text = parsed
+                .pointer("/candidates/0/content/parts")
+                .and_then(serde_json::Value::as_array)
+                .map(|parts| {
+                    parts
+                        .iter()
+                        .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
+                        .collect::<Vec<_>>()
+                        .join("")
+                })
+                .unwrap_or_default();
+            if text.trim().is_empty() {
+                Err("AI provider returned an empty completion".to_string())
+            } else {
+                Ok(text)
+            }
+        }
+        "openai" | "openai-compatible" => {
+            let role_messages = messages
+                .iter()
+                .map(|(role, text)| serde_json::json!({ "role": role, "content": text }))
+                .collect::<Vec<_>>();
+            let response = client
+                .post(format!("{base}/chat/completions"))
+                .bearer_auth(config.api_key)
+                .json(&serde_json::json!({
+                    "model": config.model,
+                    "messages": role_messages,
+                    "temperature": 0.2
+                }))
+                .send()
+                .await
+                .map_err(|error| format!("AI provider request failed: {error}"))?;
+            let parsed = response
+                .error_for_status()
+                .map_err(|error| format!("AI provider returned an error: {error}"))?
+                .json::<serde_json::Value>()
+                .await
+                .map_err(|error| format!("AI provider response was invalid: {error}"))?;
+            let text = parsed
+                .pointer("/choices/0/message/content")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            if text.trim().is_empty() {
+                Err("AI provider returned an empty completion".to_string())
+            } else {
+                Ok(text)
+            }
+        }
+        "anthropic" | "claude" => {
+            let system = messages
+                .iter()
+                .find(|(role, _)| role.eq_ignore_ascii_case("system"))
+                .map(|(_, text)| text.clone());
+            let role_messages = messages
+                .iter()
+                .filter(|(role, _)| !role.eq_ignore_ascii_case("system"))
+                .map(|(role, text)| {
+                    serde_json::json!({
+                        "role": if role.eq_ignore_ascii_case("assistant") { "assistant" } else { "user" },
+                        "content": text
+                    })
+                })
+                .collect::<Vec<_>>();
+            let response = client
+                .post(format!("{base}/messages"))
+                .header("x-api-key", config.api_key)
+                .header("anthropic-version", "2023-06-01")
+                .json(&serde_json::json!({
+                    "model": config.model,
+                    "max_tokens": 4096,
+                    "temperature": 0.2,
+                    "messages": role_messages,
+                    "system": system
+                }))
+                .send()
+                .await
+                .map_err(|error| format!("AI provider request failed: {error}"))?;
+            let parsed = response
+                .error_for_status()
+                .map_err(|error| format!("AI provider returned an error: {error}"))?
+                .json::<serde_json::Value>()
+                .await
+                .map_err(|error| format!("AI provider response was invalid: {error}"))?;
+            let text = parsed
+                .get("content")
+                .and_then(serde_json::Value::as_array)
+                .map(|parts| {
+                    parts
+                        .iter()
+                        .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
+                        .collect::<Vec<_>>()
+                        .join("")
+                })
+                .unwrap_or_default();
+            if text.trim().is_empty() {
+                Err("AI provider returned an empty completion".to_string())
+            } else {
+                Ok(text)
+            }
+        }
+        other => Err(format!(
+            "unsupported AI provider '{other}' in production mode"
+        )),
+    }
+}
+
+async fn production_embed_request(
+    config: ProductionProviderConfig,
+    texts: Vec<String>,
+) -> Result<Vec<Vec<f32>>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let base = config.base_url.trim_end_matches('/');
+    match config.kind.as_str() {
+        "gemini" | "google" | "google_ai" => {
+            let mut vectors = Vec::with_capacity(texts.len());
+            for text in texts {
+                let response = client
+                    .post(format!(
+                        "{base}/models/{}:embedContent",
+                        config.embedding_model
+                    ))
+                    .header("x-goog-api-key", config.api_key.clone())
+                    .json(&serde_json::json!({
+                        "model": config.embedding_model,
+                        "content": { "parts": [{ "text": text }] }
+                    }))
+                    .send()
+                    .await
+                    .map_err(|error| format!("embedding request failed: {error}"))?;
+                let parsed = response
+                    .error_for_status()
+                    .map_err(|error| format!("embedding provider returned an error: {error}"))?
+                    .json::<serde_json::Value>()
+                    .await
+                    .map_err(|error| format!("embedding response was invalid: {error}"))?;
+                let vector = parsed
+                    .pointer("/embedding/values")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|values| {
+                        values
+                            .iter()
+                            .filter_map(serde_json::Value::as_f64)
+                            .map(|value| value as f32)
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                vectors.push(vector);
+            }
+            Ok(vectors)
+        }
+        "openai" | "openai-compatible" => {
+            let response = client
+                .post(format!("{base}/embeddings"))
+                .bearer_auth(config.api_key)
+                .json(&serde_json::json!({
+                    "model": config.embedding_model,
+                    "input": texts
+                }))
+                .send()
+                .await
+                .map_err(|error| format!("embedding request failed: {error}"))?;
+            let parsed = response
+                .error_for_status()
+                .map_err(|error| format!("embedding provider returned an error: {error}"))?
+                .json::<serde_json::Value>()
+                .await
+                .map_err(|error| format!("embedding response was invalid: {error}"))?;
+            let mut items = parsed
+                .get("data")
+                .and_then(serde_json::Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(fallback_index, value)| {
+                            let index = value
+                                .get("index")
+                                .and_then(serde_json::Value::as_u64)
+                                .unwrap_or(fallback_index as u64)
+                                as usize;
+                            let vector = value
+                                .get("embedding")
+                                .and_then(serde_json::Value::as_array)?
+                                .iter()
+                                .filter_map(serde_json::Value::as_f64)
+                                .map(|value| value as f32)
+                                .collect::<Vec<_>>();
+                            Some((index, vector))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            items.sort_by_key(|(index, _)| *index);
+            Ok(items.into_iter().map(|(_, vector)| vector).collect())
+        }
+        other => Err(format!("embeddings are unsupported for provider '{other}'")),
+    }
+}
+
+async fn production_http_request(
+    method: String,
+    url: String,
+    body: Option<String>,
+) -> Result<String, String> {
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return Err("http builtins require an http or https URL".to_string());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let response = match method.as_str() {
+        "GET" => client.get(&url).send().await,
+        "POST" => {
+            client
+                .post(&url)
+                .body(body.unwrap_or_default())
+                .send()
+                .await
+        }
+        _ => return Err(format!("unsupported production http method '{method}'")),
+    }
+    .map_err(|error| format!("http request failed: {error}"))?;
+    let status = response.status().as_u16();
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let mut text = response
+        .text()
+        .await
+        .map_err(|error| format!("http response was invalid: {error}"))?;
+    if text.len() > MAX_STRING_BYTES {
+        text = text.chars().take(MAX_STRING_BYTES).collect();
+    }
+    Ok(format!(
+        "status:{status}\ncontent-type:{content_type}\n{text}"
+    ))
+}
+
+fn production_chat(messages: Vec<(String, String)>) -> Result<String, String> {
+    let config = production_provider_config()?;
+    runtime_block_on(production_chat_request(config, messages))?
+}
+
+fn production_embed(texts: Vec<String>) -> Result<Vec<Vec<f32>>, String> {
+    let config = production_provider_config()?;
+    runtime_block_on(production_embed_request(config, texts))?
+}
+
+fn production_http(method: &str, url: String, body: Option<String>) -> Result<String, String> {
+    let method = method.to_string();
+    runtime_block_on(production_http_request(method, url, body))?
+}
+
+fn production_host_builtin(name: &str, arguments: &[Value]) -> Option<Value> {
+    match name {
+        "lumex_device_scan" => {
+            let adb_path = std::env::var("LUMEX_ADB").unwrap_or_else(|_| "adb".to_string());
+            let result = crate::device_detector::detect_connected_devices(&adb_path)
+                .map(|devices| serde_json::to_string(&devices).unwrap_or_else(|_| "[]".to_string()))
+                .unwrap_or_else(|error| format!("production-error: {error}"));
+            Some(Value::String(result))
+        }
+        "lumex_wireless_connect" => {
+            let ip = sim_string(arguments.first()).unwrap_or_default();
+            let port = sim_i128(arguments.get(1)).unwrap_or(0).clamp(0, 65535) as u16;
+            let config = crate::wireless_adb::WirelessAdbConfig {
+                adb_path: std::env::var("LUMEX_ADB").unwrap_or_else(|_| "adb".to_string()),
+                ip,
+                port,
+            };
+            match crate::wireless_adb::connect_wireless_adb_device(&config) {
+                Ok(result) => Some(Value::Boolean(result.is_device_ready)),
+                Err(_error) => Some(Value::Boolean(false)),
+            }
+        }
+        "lumex_hot_reload_fast" => {
+            let package_name = sim_string(arguments.first()).unwrap_or_default();
+            let bundle_path = sim_string(arguments.get(1)).unwrap_or_default();
+            let device_bundle_path = sim_string(arguments.get(2))
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| "/data/local/tmp/lumex_ui.lxb".to_string());
+            let config = crate::fast_hot_reload::FastReloadConfig {
+                package_name,
+                bundle_path: Some(bundle_path),
+                device_bundle_path,
+                ..Default::default()
+            };
+            let state = std::sync::Arc::new(tokio::sync::Mutex::new(
+                crate::android_avd::AndroidAvdState::new(),
+            ));
+            let result = runtime_block_on(async move {
+                crate::fast_hot_reload::hot_reload_fast(&state, config).await
+            });
+            match result {
+                Ok(Ok(metrics)) => Some(Value::String(metrics.as_value().to_string())),
+                Ok(Err(error)) | Err(error) => {
+                    Some(Value::String(format!("production-error: {error}")))
+                }
+            }
+        }
+        _ => None,
+    }
+}
+
+fn production_adapter_config() -> Option<(String, Option<String>)> {
+    let url = std::env::var("LUMEX_STDLIB_ADAPTER_URL")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())?;
+    let token = std::env::var("LUMEX_STDLIB_ADAPTER_TOKEN")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+    Some((url, token))
+}
+
+async fn production_adapter_request(
+    url: String,
+    token: Option<String>,
+    payload: String,
+) -> Result<serde_json::Value, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let mut request = client
+        .post(&url)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(payload);
+    if let Some(token) = token.filter(|value| !value.is_empty()) {
+        request = request.bearer_auth(token);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|error| format!("stdlib adapter request failed: {error}"))?;
+    response
+        .error_for_status()
+        .map_err(|error| format!("stdlib adapter returned an error: {error}"))?
+        .json::<serde_json::Value>()
+        .await
+        .map_err(|error| format!("stdlib adapter response was invalid: {error}"))
+}
+
+fn production_external_symbol(
+    name: &str,
+    arguments: &[Value],
+    return_type: &Type,
+) -> Option<Value> {
+    let (url, token) = production_adapter_config()?;
+    let payload = serde_json::json!({
+        "name": name,
+        "args": arguments.iter().map(sim_json).collect::<Vec<_>>(),
+        "arg_types": arguments
+            .iter()
+            .map(|value| format!("{:?}", value.ty()))
+            .collect::<Vec<_>>(),
+        "return_type": format!("{return_type:?}")
+    })
+    .to_string();
+    let json = match runtime_block_on(production_adapter_request(url, token, payload)) {
+        Ok(Ok(json)) => json,
+        Ok(Err(error)) | Err(error) => {
+            return Some(production_error_value(return_type, &error));
+        }
+    };
+    if let Some(message) = json
+        .get("error")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+    {
+        Some(production_error_value(return_type, &message))
+    } else {
+        Some(sim_from_json(
+            json.get("value").cloned().unwrap_or(json),
+            return_type,
+        ))
+    }
+}
+
+fn production_catalog_builtin(
+    name: &str,
+    arguments: &[Value],
+    return_type: &Type,
+) -> Option<Value> {
+    let bare = name.strip_prefix("lx_").unwrap_or(name);
+    let chat_result = |messages: Vec<(String, String)>| -> Value {
+        match production_chat(messages) {
+            Ok(text) => Value::String(text),
+            Err(error) => production_error_value(return_type, &error),
+        }
+    };
+    let embed_result = |texts: Vec<String>| -> Value {
+        match production_embed(texts) {
+            Ok(vectors) => {
+                let values = vectors
+                    .into_iter()
+                    .map(|vector| {
+                        serde_json::to_string(&vector)
+                            .map(Value::String)
+                            .unwrap_or_else(|_| Value::String("[]".to_string()))
+                    })
+                    .collect();
+                Value::List(values, ElementType::Str)
+            }
+            Err(error) => production_error_value(return_type, &error),
+        }
+    };
+    match bare {
+        "llm_complete" => {
+            let prompt = sim_string(arguments.get(1)).unwrap_or_default();
+            Some(chat_result(vec![("user".to_string(), prompt)]))
+        }
+        "llm_chat" => {
+            let mut messages = Vec::new();
+            if let Some(Value::List(items, _)) = arguments.get(1) {
+                for item in items {
+                    if let Value::Map(map, _) = item {
+                        let role = map
+                            .get("role")
+                            .map(sim_text)
+                            .unwrap_or_else(|| "user".to_string());
+                        let content = map
+                            .get("content")
+                            .or_else(|| map.get("text"))
+                            .map(sim_text)
+                            .unwrap_or_default();
+                        messages.push((role, content));
+                    }
+                }
+            }
+            if messages.is_empty() {
+                messages.push((
+                    "user".to_string(),
+                    arguments.get(1).map(sim_text).unwrap_or_default(),
+                ));
+            }
+            Some(chat_result(messages))
+        }
+        "ai_structured_extract" => {
+            let text = sim_string(arguments.first()).unwrap_or_default();
+            let fields = match arguments.get(1) {
+                Some(Value::Map(map, _)) => map
+                    .iter()
+                    .map(|(key, value)| format!("{key}: {}", sim_text(value)))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                other => other.map(sim_text).unwrap_or_default(),
+            };
+            let prompt =
+                format!("Extract the requested fields as JSON.\nFields: {fields}\nText: {text}");
+            let result = match production_chat(vec![("user".to_string(), prompt)]) {
+                Ok(reply) => match serde_json::from_str::<serde_json::Value>(&reply) {
+                    Ok(json) => sim_from_json(json, return_type),
+                    Err(error) => production_error_value(return_type, &error.to_string()),
+                },
+                Err(error) => production_error_value(return_type, &error),
+            };
+            Some(result)
+        }
+        "embed_text" => {
+            let text = sim_string(arguments.get(1)).unwrap_or_default();
+            Some(embed_result(vec![text]))
+        }
+        "embed_batch" => {
+            let texts = sim_list(arguments.get(1))
+                .iter()
+                .map(sim_text)
+                .collect::<Vec<_>>();
+            Some(embed_result(texts))
+        }
+        "http_get" => {
+            let url = sim_string(arguments.first()).unwrap_or_default();
+            let result = match production_http("GET", url, None) {
+                Ok(text) => Value::String(text),
+                Err(error) => production_error_value(return_type, &error),
+            };
+            Some(result)
+        }
+        "http_post" => {
+            let url = sim_string(arguments.first()).unwrap_or_default();
+            let body = arguments
+                .get(1)
+                .map(sim_json)
+                .map(|value| value.to_string())
+                .or_else(|| sim_string(arguments.get(1)));
+            let result = match production_http("POST", url, body) {
+                Ok(text) => Value::String(text),
+                Err(error) => production_error_value(return_type, &error),
+            };
+            Some(result)
+        }
+        "hmac_sha256" => {
+            let key = sim_string(arguments.first()).unwrap_or_default();
+            let message = sim_string(arguments.get(1)).unwrap_or_default();
+            let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes())
+                .map_err(|error| error.to_string())
+                .ok()?;
+            mac.update(message.as_bytes());
+            Some(Value::String(sim_hex(&mac.finalize().into_bytes())))
+        }
+        "cloud_deploy_app" => {
+            let target = sim_string(arguments.first()).unwrap_or_default();
+            let environment = sim_string(arguments.get(1)).unwrap_or_default();
+            let config = crate::github_actions_lumex::GitHubWorkflowConfig {
+                owner: required_env("LUMEX_GITHUB_OWNER").unwrap_or_default(),
+                repo: required_env("LUMEX_GITHUB_REPO").unwrap_or_default(),
+                workflow_id: required_env("LUMEX_GITHUB_WORKFLOW").unwrap_or_default(),
+                git_ref: std::env::var("LUMEX_GITHUB_REF").unwrap_or_else(|_| "main".to_string()),
+                token: std::env::var("GITHUB_TOKEN")
+                    .ok()
+                    .filter(|value| !value.trim().is_empty())
+                    .or_else(|| {
+                        std::env::var("GH_TOKEN")
+                            .ok()
+                            .filter(|value| !value.trim().is_empty())
+                    })
+                    .unwrap_or_default(),
+                inputs_json: Some(
+                    serde_json::json!({ "target": target, "environment": environment }).to_string(),
+                ),
+            };
+            if config.owner.is_empty()
+                || config.repo.is_empty()
+                || config.workflow_id.is_empty()
+                || config.token.is_empty()
+            {
+                return Some(production_error_value(
+                    return_type,
+                    "GitHub deployment is not configured",
+                ));
+            }
+            let result = match crate::github_actions_lumex::trigger_lumex_workflow(&config) {
+                Ok(body) => serde_json::from_str::<serde_json::Value>(&body)
+                    .map(|json| sim_from_json(json, return_type))
+                    .unwrap_or_else(|_| {
+                        production_error_value(return_type, "GitHub returned a non-JSON response")
+                    }),
+                Err(error) => production_error_value(return_type, &error),
+            };
+            Some(result)
+        }
+        _ => None,
+    }
+}
+
+fn simulate_catalog_builtin(name: &str, arguments: &[Value], return_type: &Type) -> Value {
+    let bare = name.strip_prefix("lx_").unwrap_or(name);
+    let seed = sim_seed(bare, arguments);
+    let first_text = sim_string(arguments.first());
+    let first_number = sim_f64(arguments.first());
+
+    match bare {
+        "str_len" => {
+            return Value::Integer(
+                first_text
+                    .as_deref()
+                    .map_or(0, |v| v.chars().count() as i128),
+                Type::U32,
+            )
+        }
+        "str_trim" => return Value::String(first_text.unwrap_or_default().trim().to_string()),
+        "str_split" => {
+            let separator = sim_string(arguments.get(1)).unwrap_or_default();
+            let parts = first_text
+                .unwrap_or_default()
+                .split(separator.as_str())
+                .map(|item| Value::String(item.to_string()))
+                .collect();
+            return sim_list_value(parts, return_type);
+        }
+        "str_join" => {
+            let separator = sim_string(arguments.get(1)).unwrap_or_default();
+            let joined = sim_list(arguments.first())
+                .iter()
+                .map(sim_text)
+                .collect::<Vec<_>>()
+                .join(&separator);
+            return Value::String(joined);
+        }
+        "str_replace" => {
+            let from = sim_string(arguments.get(1)).unwrap_or_default();
+            let to = sim_string(arguments.get(2)).unwrap_or_default();
+            return Value::String(first_text.unwrap_or_default().replace(&from, &to));
+        }
+        "str_contains" => {
+            let needle = sim_string(arguments.get(1)).unwrap_or_default();
+            return Value::Boolean(first_text.as_deref().is_some_and(|v| v.contains(&needle)));
+        }
+        "str_starts_with" => {
+            let prefix = sim_string(arguments.get(1)).unwrap_or_default();
+            return Value::Boolean(
+                first_text
+                    .as_deref()
+                    .is_some_and(|v| v.starts_with(&prefix)),
+            );
+        }
+        "str_ends_with" => {
+            let suffix = sim_string(arguments.get(1)).unwrap_or_default();
+            return Value::Boolean(first_text.as_deref().is_some_and(|v| v.ends_with(&suffix)));
+        }
+        "str_to_upper" => return Value::String(first_text.unwrap_or_default().to_uppercase()),
+        "str_to_lower" => return Value::String(first_text.unwrap_or_default().to_lowercase()),
+        "str_slice" => {
+            let text = first_text.unwrap_or_default();
+            let chars: Vec<char> = text.chars().collect();
+            let start = sim_i128(arguments.get(1))
+                .unwrap_or(0)
+                .clamp(0, chars.len() as i128) as usize;
+            let end = sim_i128(arguments.get(2))
+                .unwrap_or(chars.len() as i128)
+                .clamp(start as i128, chars.len() as i128) as usize;
+            return Value::String(chars[start..end].iter().collect());
+        }
+        "str_pad_left" | "str_pad_right" => {
+            let text = first_text.unwrap_or_default();
+            let width = sim_i128(arguments.get(1))
+                .unwrap_or(text.len() as i128)
+                .max(0) as usize;
+            let fill = sim_string(arguments.get(2)).unwrap_or_else(|| " ".to_string());
+            let padding = fill.repeat(width.saturating_sub(text.chars().count()));
+            return Value::String(if bare.ends_with("left") {
+                format!("{padding}{text}")
+            } else {
+                format!("{text}{padding}")
+            });
+        }
+        "str_to_int" => {
+            return Value::Integer(
+                first_text
+                    .as_deref()
+                    .and_then(|v| v.trim().parse().ok())
+                    .unwrap_or(0),
+                Type::I64,
+            )
+        }
+        "str_to_float" => {
+            return Value::Float(
+                first_text
+                    .as_deref()
+                    .and_then(|v| v.trim().parse().ok())
+                    .unwrap_or(0.0),
+                Type::F64,
+            )
+        }
+        "int_to_str" => return Value::String(sim_i128(arguments.first()).unwrap_or(0).to_string()),
+        "float_to_str" => {
+            return Value::String(sim_f64(arguments.first()).unwrap_or(0.0).to_string())
+        }
+        "char_is_digit" => {
+            return Value::Boolean(
+                first_text
+                    .as_deref()
+                    .and_then(|v| v.chars().next())
+                    .is_some_and(|c| c.is_ascii_digit()),
+            )
+        }
+        "char_is_alpha" => {
+            return Value::Boolean(
+                first_text
+                    .as_deref()
+                    .and_then(|v| v.chars().next())
+                    .is_some_and(|c| c.is_alphabetic()),
+            )
+        }
+        "str_format" => {
+            let mut formatted = first_text.unwrap_or_default();
+            for argument in arguments.iter().skip(1) {
+                formatted = formatted.replacen("{}", &sim_text(argument), 1);
+            }
+            return Value::String(formatted);
+        }
+        "math_abs" => return Value::Float(first_number.unwrap_or(0.0).abs(), Type::F64),
+        "math_min" => {
+            let right = sim_f64(arguments.get(1)).unwrap_or(0.0);
+            return Value::Float(first_number.unwrap_or(0.0).min(right), Type::F64);
+        }
+        "math_max" => {
+            let right = sim_f64(arguments.get(1)).unwrap_or(0.0);
+            return Value::Float(first_number.unwrap_or(0.0).max(right), Type::F64);
+        }
+        "math_clamp" => {
+            let min = sim_f64(arguments.get(1)).unwrap_or(0.0);
+            let max = sim_f64(arguments.get(2)).unwrap_or(min);
+            return Value::Float(first_number.unwrap_or(0.0).clamp(min, max), Type::F64);
+        }
+        "math_floor" => return Value::Float(first_number.unwrap_or(0.0).floor(), Type::F64),
+        "math_ceil" => return Value::Float(first_number.unwrap_or(0.0).ceil(), Type::F64),
+        "math_round" => return Value::Float(first_number.unwrap_or(0.0).round(), Type::F64),
+        "math_sqrt" => return Value::Float(first_number.unwrap_or(0.0).sqrt(), Type::F64),
+        "math_pow" => {
+            let exponent = sim_f64(arguments.get(1)).unwrap_or(0.0);
+            return Value::Float(first_number.unwrap_or(0.0).powf(exponent), Type::F64);
+        }
+        "math_sin" => return Value::Float(first_number.unwrap_or(0.0).sin(), Type::F64),
+        "math_cos" => return Value::Float(first_number.unwrap_or(0.0).cos(), Type::F64),
+        "math_tan" => return Value::Float(first_number.unwrap_or(0.0).tan(), Type::F64),
+        "math_atan2" => {
+            let x = sim_f64(arguments.get(1)).unwrap_or(0.0);
+            return Value::Float(first_number.unwrap_or(0.0).atan2(x), Type::F64);
+        }
+        "math_log" => return Value::Float(first_number.unwrap_or(1.0).ln(), Type::F64),
+        "math_log10" => return Value::Float(first_number.unwrap_or(1.0).log10(), Type::F64),
+        "math_exp" => return Value::Float(first_number.unwrap_or(0.0).exp(), Type::F64),
+        "math_lerp" => {
+            let end = sim_f64(arguments.get(1)).unwrap_or(0.0);
+            let amount = sim_f64(arguments.get(2)).unwrap_or(0.0);
+            return Value::Float(
+                first_number.unwrap_or(0.0) + (end - first_number.unwrap_or(0.0)) * amount,
+                Type::F64,
+            );
+        }
+        "math_gcd" | "math_lcm" => {
+            let mut left = sim_i128(arguments.first()).unwrap_or(0).abs();
+            let mut right = sim_i128(arguments.get(1)).unwrap_or(0).abs();
+            if bare == "math_gcd" {
+                while right != 0 {
+                    let remainder = left % right;
+                    left = right;
+                    right = remainder;
+                }
+                return Value::Integer(left, Type::I64);
+            }
+            let gcd = if left == 0 || right == 0 {
+                0
+            } else {
+                loop {
+                    let remainder = left % right;
+                    if remainder == 0 {
+                        break left;
+                    }
+                    left = right;
+                    right = remainder;
+                }
+            };
+            return Value::Integer(
+                (sim_i128(arguments.first()).unwrap_or(0).abs() / gcd.max(1))
+                    * sim_i128(arguments.get(1)).unwrap_or(0).abs(),
+                Type::I64,
+            );
+        }
+        "rand_u64" => return Value::Integer(seed as i128, Type::U64),
+        "rand_range" => {
+            let min = sim_i128(arguments.first()).unwrap_or(0);
+            let max = sim_i128(arguments.get(1)).unwrap_or(min + 1);
+            return Value::Integer(
+                min + (seed % (max - min).unsigned_abs() as u64) as i128,
+                Type::I64,
+            );
+        }
+        "rand_f64" => return Value::Float((seed % 1_000_000) as f64 / 1_000_000.0, Type::F64),
+        "list_new" => return sim_list_value(Vec::new(), return_type),
+        "set_new" => return Value::String("[]".to_string()),
+        "list_len" | "map_len" => {
+            return Value::Integer(sim_list(arguments.first()).len() as i128, Type::U32)
+        }
+        "list_push" => return Value::Void,
+        "list_pop" => {
+            return sim_list(arguments.first())
+                .last()
+                .cloned()
+                .unwrap_or_else(|| catalog_default_value(bare, return_type))
+        }
+        "list_get" => {
+            let index = sim_i128(arguments.get(1)).unwrap_or(0).max(0) as usize;
+            return sim_list(arguments.first())
+                .get(index)
+                .cloned()
+                .unwrap_or_else(|| catalog_default_value(bare, return_type));
+        }
+        "list_set" | "list_insert" | "list_clear" | "list_reverse" | "list_sort" => {
+            return Value::Void
+        }
+        "list_remove" => {
+            return sim_list(arguments.first())
+                .first()
+                .cloned()
+                .unwrap_or_else(|| catalog_default_value(bare, return_type))
+        }
+        "list_slice" => {
+            let values = sim_list(arguments.first());
+            let start = sim_i128(arguments.get(1))
+                .unwrap_or(0)
+                .clamp(0, values.len() as i128) as usize;
+            let end = sim_i128(arguments.get(2))
+                .unwrap_or(values.len() as i128)
+                .clamp(start as i128, values.len() as i128) as usize;
+            return sim_list_value(values[start..end].to_vec(), return_type);
+        }
+        "list_concat" => {
+            let mut values = sim_list(arguments.first());
+            values.extend(sim_list(arguments.get(1)));
+            return sim_list_value(values, return_type);
+        }
+        "list_find" => {
+            return sim_list(arguments.first())
+                .first()
+                .cloned()
+                .unwrap_or_else(|| catalog_default_value(bare, return_type))
+        }
+        "list_filter" => {
+            let needle = sim_string(arguments.get(1)).unwrap_or_default();
+            let values = sim_list(arguments.first())
+                .into_iter()
+                .filter(|value| needle.is_empty() || sim_text(value).contains(&needle))
+                .collect();
+            return sim_list_value(values, return_type);
+        }
+        "list_map" => {
+            let mapper = sim_string(arguments.get(1)).unwrap_or_default();
+            let values = sim_list(arguments.first())
+                .into_iter()
+                .map(|value| {
+                    if mapper.contains("upper") {
+                        Value::String(sim_text(&value).to_uppercase())
+                    } else {
+                        value
+                    }
+                })
+                .collect();
+            return sim_list_value(values, return_type);
+        }
+        "list_reduce" => {
+            let values = sim_list(arguments.first());
+            let function = sim_string(arguments.get(2)).unwrap_or_default();
+            if function.contains("sum") || function.contains("add") {
+                let sum: f64 = values.iter().filter_map(|v| sim_f64(Some(v))).sum();
+                return Value::Float(sum, Type::F64);
+            }
+            return Value::String(values.iter().map(sim_text).collect::<Vec<_>>().join(""));
+        }
+        "map_new" => return sim_map_value(Vec::new(), return_type),
+        "map_put" => return Value::Void,
+        "map_del" | "set_add" | "set_del" => return Value::Boolean(seed % 3 != 0),
+        "map_get" => {
+            let key = sim_string(arguments.get(1)).unwrap_or_default();
+            if let Some(Value::Map(values, _)) = arguments.first() {
+                if let Some(value) = values.get(&key) {
+                    return value.clone();
+                }
+            }
+            return catalog_default_value(bare, return_type);
+        }
+        "map_has" | "set_has" => return Value::Boolean(seed % 3 != 0),
+        "map_keys" => {
+            let keys = match arguments.first() {
+                Some(Value::Map(values, _)) => values.keys().cloned().map(Value::String).collect(),
+                _ => Vec::new(),
+            };
+            return sim_list_value(keys, return_type);
+        }
+        "map_vals" => {
+            let values = match arguments.first() {
+                Some(Value::Map(values, _)) => values.values().cloned().collect(),
+                _ => Vec::new(),
+            };
+            return sim_list_value(values, return_type);
+        }
+        "set_union" | "set_intersect" => {
+            let mut values = sim_list(arguments.first());
+            values.extend(sim_list(arguments.get(1)));
+            return Value::String(sim_text(&sim_list_value(
+                values,
+                &Type::List(ElementType::Str),
+            )));
+        }
+        "bytes_new" => {
+            return Value::String(sim_hex(&vec![
+                0u8;
+                sim_i128(arguments.first()).unwrap_or(0).clamp(0, 64)
+                    as usize
+            ]))
+        }
+        "bytes_len" => {
+            return Value::Integer(
+                sim_string(arguments.first()).map_or(0, |v| sim_unhex(&v).len() as i128),
+                Type::U32,
+            )
+        }
+        "sha256" => {
+            let mut hasher = Sha256::new();
+            hasher.update(first_text.unwrap_or_default().as_bytes());
+            return Value::String(sim_hex(&hasher.finalize()));
+        }
+        "sha512" => {
+            let mut hasher = Sha512::new();
+            hasher.update(first_text.unwrap_or_default().as_bytes());
+            return Value::String(sim_hex(&hasher.finalize()));
+        }
+        "blake3" | "kdf_pbkdf2" | "kdf_hkdf" | "password_hash" => {
+            return Value::String(sim_digest(bare, arguments))
+        }
+        "hmac_sha256" => {
+            let key = sim_string(arguments.first()).unwrap_or_default();
+            let message = sim_string(arguments.get(1)).unwrap_or_default();
+            let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes())
+                .unwrap_or_else(|_| Hmac::<Sha256>::new_from_slice(b"lumex").expect("hmac key"));
+            mac.update(message.as_bytes());
+            return Value::String(sim_hex(&mac.finalize().into_bytes()));
+        }
+        "base64_encode" => {
+            return Value::String(STANDARD.encode(first_text.unwrap_or_default().as_bytes()))
+        }
+        "base64_decode" => {
+            let decoded = STANDARD
+                .decode(first_text.unwrap_or_default().as_bytes())
+                .unwrap_or_default();
+            return Value::String(String::from_utf8_lossy(&decoded).into_owned());
+        }
+        "hex_encode" => return Value::String(sim_hex(first_text.unwrap_or_default().as_bytes())),
+        "hex_decode" => {
+            return Value::String(
+                String::from_utf8_lossy(&sim_unhex(&first_text.unwrap_or_default())).into_owned(),
+            )
+        }
+        "checksum_crc32" => {
+            let crc =
+                u32::from_str_radix(&sim_crc32(&first_text.unwrap_or_default()), 16).unwrap_or(0);
+            return Value::Integer(crc as i128, Type::U32);
+        }
+        "uuid_v4" | "uuid_v7" => {
+            let digest = sim_digest(bare, arguments);
+            let version = if bare.ends_with("v4") { '4' } else { '7' };
+            let variant = char::from(((seed >> 4) & 0x3 | 0x8) as u8 + b'8');
+            return Value::String(format!(
+                "{}-{}-{}-{}-{}",
+                &digest[0..8],
+                &digest[8..12],
+                format!("{version}{}", &digest[13..16]),
+                format!("{variant}{}", &digest[20..23]),
+                &digest[24..36]
+            ));
+        }
+        "csprng_bytes" | "vault_get" | "secret_redact" | "session_create" => {
+            return Value::String(sim_digest(bare, arguments))
+        }
+        "const_time_eq" | "password_verify" | "csrf_token_ok" | "webhook_verify"
+        | "tls_pin_verify" => {
+            let left = sim_string(arguments.first()).unwrap_or_default();
+            let right = sim_string(arguments.get(1)).unwrap_or_default();
+            return Value::Boolean(!left.is_empty() && left == right);
+        }
+        "is_email" => {
+            return Value::Boolean(
+                first_text
+                    .as_deref()
+                    .is_some_and(|v| v.contains('@') && v.contains('.')),
+            )
+        }
+        "is_alnum" => {
+            return Value::Boolean(
+                first_text
+                    .as_deref()
+                    .is_some_and(|v| !v.is_empty() && v.chars().all(|c| c.is_alphanumeric())),
+            )
+        }
+        "is_uuid" => {
+            return Value::Boolean(
+                first_text
+                    .as_deref()
+                    .is_some_and(|v| v.len() == 36 && v.chars().filter(|c| *c == '-').count() == 4),
+            )
+        }
+        "url_is_safe" => {
+            return Value::Boolean(
+                first_text
+                    .as_deref()
+                    .is_some_and(|v| v.starts_with("https://") || v.starts_with("http://")),
+            )
+        }
+        "path_is_safe" => {
+            return Value::Boolean(first_text.as_deref().is_some_and(|v| !v.contains("..")))
+        }
+        "sql_ident_safe" => {
+            return Value::Boolean(first_text.as_deref().is_some_and(|v| {
+                !v.is_empty() && v.chars().all(|c| c.is_alphanumeric() || c == '_')
+            }))
+        }
+        "html_escape" => {
+            return Value::String(
+                first_text
+                    .unwrap_or_default()
+                    .replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+                    .replace('"', "&quot;"),
+            )
+        }
+        "sanitize_filename" => {
+            return Value::String(
+                first_text
+                    .unwrap_or_default()
+                    .chars()
+                    .map(|c| {
+                        if c.is_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                            c
+                        } else {
+                            '_'
+                        }
+                    })
+                    .collect(),
+            )
+        }
+        "ip_in_cidr" => {
+            let cidr = sim_string(arguments.get(1)).unwrap_or_default();
+            let prefix = cidr.split('/').next().unwrap_or("");
+            return Value::Boolean(first_text.as_deref().is_some_and(|v| v.starts_with(prefix)));
+        }
+        "json_encode" => {
+            return serde_json::to_string(&sim_json(arguments.first().unwrap_or(&Value::Void)))
+                .map(Value::String)
+                .unwrap_or_else(|_| Value::String("null".to_string()))
+        }
+        "json_decode" => {
+            let json = serde_json::from_str::<serde_json::Value>(&first_text.unwrap_or_default())
+                .unwrap_or(serde_json::Value::Null);
+            return sim_from_json(json, return_type);
+        }
+        "csv_parse" => {
+            let rows = first_text
+                .unwrap_or_default()
+                .lines()
+                .map(|line| {
+                    sim_list_value(
+                        line.split(',')
+                            .map(|cell| Value::String(cell.trim().to_string()))
+                            .collect(),
+                        &Type::List(ElementType::Str),
+                    )
+                })
+                .collect();
+            return sim_list_value(rows, return_type);
+        }
+        "csv_stringify" => {
+            let rows = sim_list(arguments.first())
+                .iter()
+                .map(|row| {
+                    sim_list(Some(row))
+                        .iter()
+                        .map(sim_text)
+                        .collect::<Vec<_>>()
+                        .join(",")
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            return Value::String(rows);
+        }
+        "path_join" => {
+            let parts = match arguments {
+                [Value::List(parts, _)] => parts.as_slice(),
+                values => values,
+            };
+            let mut path = std::path::PathBuf::new();
+            for part in parts {
+                let part = sim_string(Some(part)).unwrap_or_default();
+                if !part.is_empty() {
+                    path.push(part);
+                }
+            }
+            return Value::String(path.to_string_lossy().into_owned());
+        }
+        "path_ext" => {
+            return Value::String(
+                first_text
+                    .as_deref()
+                    .and_then(|v| v.rsplit_once('.'))
+                    .map(|(_, ext)| ext.to_string())
+                    .unwrap_or_default(),
+            )
+        }
+        "path_dir" => {
+            return Value::String(
+                first_text
+                    .as_deref()
+                    .and_then(|v| v.rsplit_once('/'))
+                    .map(|(dir, _)| dir.to_string())
+                    .unwrap_or_else(|| ".".to_string()),
+            )
+        }
+        "env_get" => return Value::String(format!("env:{}", first_text.unwrap_or_default())),
+        "env_set" | "fs_write_str" | "fs_write_bytes" | "fs_mkdir" | "fs_remove" | "fs_copy"
+        | "fs_move" => return Value::Void,
+        "fs_exists" => return Value::Boolean(true),
+        "fs_read_str" => {
+            return Value::String(format!(
+                "simulated file: {}",
+                first_text.unwrap_or_default()
+            ))
+        }
+        "fs_read_bytes" => {
+            return Value::String(sim_hex(first_text.unwrap_or_default().as_bytes()))
+        }
+        "fs_list_dir" => {
+            return sim_list_value(
+                vec![
+                    Value::String("lumex.lumex".to_string()),
+                    Value::String("assets".to_string()),
+                ],
+                return_type,
+            )
+        }
+        "body_json" => {
+            return sim_map_value(
+                vec![
+                    ("status".to_string(), Value::String("simulated".to_string())),
+                    ("args".to_string(), Value::String(sim_args_text(arguments))),
+                ],
+                return_type,
+            );
+        }
+        "http_json" | "http_text" | "http_html" | "http_bytes" | "http_get" | "http_post"
+        | "http_put" | "http_delete" | "http_fetch" | "body_text" | "body_bytes" => {
+            return Value::String(format!("sim:{bare}({})", sim_args_text(arguments)));
+        }
+        "param_get" | "query_get" | "hdr_get" | "cookie_get" | "cookie_set" => {
+            if matches!(return_type, Type::Void) {
+                return Value::Void;
+            }
+            return Value::String(first_text.unwrap_or_default());
+        }
+        "health_ok" => {
+            return sim_map_value(
+                vec![("status".to_string(), Value::String("ok".to_string()))],
+                return_type,
+            );
+        }
+        "stat_mean" => {
+            let values = sim_f64_list(arguments.first());
+            return Value::Float(
+                values.iter().sum::<f64>() / values.len().max(1) as f64,
+                Type::F64,
+            );
+        }
+        "stat_median" => {
+            let mut values = sim_f64_list(arguments.first());
+            values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let middle = values.len() / 2;
+            let median = if values.is_empty() {
+                0.0
+            } else if values.len() % 2 == 0 {
+                (values[middle.saturating_sub(1)] + values[middle]) / 2.0
+            } else {
+                values.get(middle).copied().unwrap_or(0.0)
+            };
+            return Value::Float(median, Type::F64);
+        }
+        "stat_variance" | "stat_std_dev" => {
+            let values = sim_f64_list(arguments.first());
+            let mean = values.iter().sum::<f64>() / values.len().max(1) as f64;
+            let variance =
+                values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / values.len().max(1) as f64;
+            return Value::Float(
+                if bare == "stat_variance" {
+                    variance
+                } else {
+                    variance.sqrt()
+                },
+                Type::F64,
+            );
+        }
+        "stat_percentile" => {
+            let mut values = sim_f64_list(arguments.first());
+            values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let pct = sim_f64(arguments.get(1)).unwrap_or(50.0).clamp(0.0, 100.0) / 100.0;
+            let index = (pct * values.len().saturating_sub(1) as f64).round() as usize;
+            return Value::Float(values.get(index).copied().unwrap_or(0.0), Type::F64);
+        }
+        "stat_moving_avg" => {
+            let values = sim_f64_list(arguments.first());
+            let window = sim_i128(arguments.get(1)).unwrap_or(3).max(1) as usize;
+            let series = values
+                .iter()
+                .enumerate()
+                .map(|(index, _)| {
+                    let start = index.saturating_sub(window.saturating_sub(1));
+                    let slice = &values[start..=index];
+                    slice.iter().sum::<f64>() / slice.len() as f64
+                })
+                .map(|value| Value::Float(value, Type::F64))
+                .collect();
+            return sim_list_value(series, return_type);
+        }
+        "stat_ewma" => {
+            let values = sim_f64_list(arguments.first());
+            let alpha = sim_f64(arguments.get(1)).unwrap_or(0.5).clamp(0.0, 1.0);
+            let mut previous = values.first().copied().unwrap_or(0.0);
+            let series = values
+                .iter()
+                .map(|value| {
+                    previous = alpha * value + (1.0 - alpha) * previous;
+                    Value::Float(previous, Type::F64)
+                })
+                .collect();
+            return sim_list_value(series, return_type);
+        }
+        "num_is_prime" => {
+            let value = sim_i128(arguments.first()).unwrap_or(0);
+            let prime = value > 1
+                && !(2..=(value as f64).sqrt() as i128).any(|divisor| value % divisor == 0);
+            return Value::Boolean(prime);
+        }
+        "num_nCr" | "num_nPr" => {
+            let n = sim_i128(arguments.first()).unwrap_or(0).max(0) as u128;
+            let r = sim_i128(arguments.get(1)).unwrap_or(0).max(0) as u128;
+            let result = if bare.ends_with("nCr") {
+                (1..=r.min(n)).fold(1u128, |acc, k| acc * (n - k + 1) / k)
+            } else {
+                (n.saturating_sub(r) + 1..=n.max(1)).fold(1u128, |acc, k| acc.saturating_mul(k))
+            };
+            return Value::Integer(result as i128, Type::U64);
+        }
+        "phys_kinetic_energy" => {
+            let mass = sim_f64(arguments.first()).unwrap_or(0.0);
+            let velocity = sim_f64(arguments.get(1)).unwrap_or(0.0);
+            return Value::Float(0.5 * mass * velocity * velocity, Type::F64);
+        }
+        "phys_ohms_law" => {
+            let voltage = sim_f64(arguments.first()).unwrap_or(0.0);
+            let current = sim_f64(arguments.get(1)).unwrap_or(0.0);
+            let resistance = if current.abs() > f64::EPSILON {
+                voltage / current
+            } else {
+                sim_f64(arguments.get(2)).unwrap_or(0.0)
+            };
+            return sim_map_value(
+                vec![
+                    ("voltage".to_string(), Value::Float(voltage, Type::F64)),
+                    ("current".to_string(), Value::Float(current, Type::F64)),
+                    (
+                        "resistance".to_string(),
+                        Value::Float(resistance, Type::F64),
+                    ),
+                ],
+                return_type,
+            );
+        }
+        "chem_molar_mass" => {
+            let formula = first_text.unwrap_or_default();
+            return Value::Float(
+                compute_molar_mass(&formula).unwrap_or((seed % 1_000) as f64),
+                Type::F64,
+            );
+        }
+        "bio_dna_complement" => {
+            let complement = first_text
+                .unwrap_or_default()
+                .chars()
+                .map(|base| match base {
+                    'A' => 'T',
+                    'T' => 'A',
+                    'C' => 'G',
+                    'G' => 'C',
+                    other => other,
+                })
+                .collect::<String>();
+            return Value::String(complement);
+        }
+        "bio_gc_content" => {
+            let text = first_text.unwrap_or_default().to_uppercase();
+            let gc = text.chars().filter(|c| *c == 'G' || *c == 'C').count();
+            return Value::Float(gc as f64 / text.len().max(1) as f64, Type::F64);
+        }
+        "cli_args" => {
+            return sim_list_value(vec![Value::String("--sim".to_string())], return_type);
+        }
+        "pdf_export_html" => return Value::Boolean(true),
+        "qr_encode" | "qr_decode" | "cli_flag" | "sdk_version" | "locale_current" | "i18n_tr" => {
+            return Value::String(format!("sim:{bare}({})", sim_args_text(arguments)));
+        }
+        _ => {}
+    }
+
+    if bare.starts_with("stat_")
+        || bare.starts_with("math_")
+        || bare.starts_with("calc_")
+        || bare.starts_with("alg_")
+        || bare.starts_with("phys_")
+        || bare.starts_with("chem_")
+        || bare.starts_with("bio_")
+        || bare.starts_with("geo_")
+        || bare.starts_with("fin_")
+    {
+        if matches!(return_type, Type::F64 | Type::F32) {
+            return Value::Float(
+                ((seed % 1_000_000) as f64 / 1_000.0) + first_number.unwrap_or(0.0) * 0.001,
+                return_type.clone(),
+            );
+        }
+    }
+
+    if bare.chars().next().is_some_and(|c| c.is_uppercase())
+        || bare.starts_with("canvas_")
+        || bare.starts_with("platform_")
+        || bare.starts_with("gesture_")
+        || bare.starts_with("a11y_")
+        || bare.starts_with("nav_")
+        || bare.starts_with("window_")
+        || bare.starts_with("agi_")
+        || bare.starts_with("ui_")
+        || bare.ends_with("_view")
+        || bare.ends_with("_widget")
+        || bare.contains("sliver")
+    {
+        if matches!(
+            return_type,
+            Type::Str | Type::Record(_) | Type::Enum(_) | Type::Error
+        ) {
+            return Value::String(format!("<{bare}:ok />"));
+        }
+    }
+
+    sim_scalar_value(bare, arguments, return_type, seed)
+}
+
 fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
     match name {
         "lx_cast_i32" => Some((vec![None], Type::I32)),
@@ -3513,7 +5896,7 @@ fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
         "lx_print" | "print" | "lx_log_info" | "lx_log_warn" | "lx_log_error" => {
             Some((vec![None], Type::Void))
         }
-        "lx_str" => Some((vec![None], Type::Str)),
+        "str" | "lx_str" => Some((vec![None], Type::Str)),
         "lx_str_len" | "str_len" => Some((vec![Some(Type::Str)], Type::I32)),
         "lx_str_trim" | "str_trim" | "lx_str_upper" | "str_to_upper" | "lx_str_lower"
         | "str_to_lower" => Some((vec![Some(Type::Str)], Type::Str)),
@@ -3525,18 +5908,18 @@ fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
             vec![Some(Type::Str), Some(Type::Str), Some(Type::Str)],
             Type::Str,
         )),
-        "lx_str_substring" => Some((
+        "lx_str_substring" | "str_substring" | "str_slice" => Some((
             vec![Some(Type::Str), Some(Type::I32), Some(Type::I32)],
             Type::Str,
         )),
-        "lx_list_len" => Some((vec![None], Type::I32)),
-        "lx_list_append" | "lx_list_concat" => Some((vec![None, None], Type::Error)),
-        "lx_map_len" => Some((vec![None], Type::I32)),
-        "lx_map_contains" => Some((vec![None, Some(Type::Str)], Type::Bool)),
+        "lx_list_len" | "list_len" => Some((vec![None], Type::I32)),
+        "lx_list_append" | "list_append" | "lx_list_concat" | "list_concat" => Some((vec![None, None], Type::Error)),
+        "lx_map_len" | "map_len" => Some((vec![None], Type::I32)),
+        "lx_map_contains" | "map_contains" => Some((vec![None, Some(Type::Str)], Type::Bool)),
         "lx_platform_name" | "platform_name" => Some((Vec::new(), Type::Str)),
         // Math, Physics, Chemistry & Stdlib (Domains 1, 7, 10, 12)
-        "math_abs" | "lx_abs" | "math_sqrt" | "math_sin" | "math_cos" | "math_tan"
-        | "math_log" | "math_exp" => Some((vec![None], Type::F64)),
+        "math_abs" | "lx_abs" | "math_sqrt" | "math_sin" | "math_cos" | "math_tan" | "math_log"
+        | "math_exp" => Some((vec![None], Type::F64)),
         "math_min" | "lx_min" | "math_max" | "lx_max" | "math_pow" => {
             Some((vec![None, None], Type::F64))
         }
@@ -3548,21 +5931,23 @@ fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
         "lx_sha256" | "sha256" => Some((vec![Some(Type::Str)], Type::Str)),
         "uuid_v4" => Some((Vec::new(), Type::Str)),
         "std_catalog_1200_ready" => Some((Vec::new(), Type::Bool)),
+        "lumex_device_scan" => Some((Vec::new(), Type::Str)),
+        "lumex_wireless_connect" => Some((vec![Some(Type::Str), Some(Type::U32)], Type::Bool)),
+        "lumex_hot_reload_fast" => Some((
+            vec![Some(Type::Str), Some(Type::Str), Some(Type::Str)],
+            Type::Str,
+        )),
         // Quantum Computing & QPU Statevector Simulator
         "lx_qubit_alloc" | "allocate_qubits" | "allocateQubits" => Some((vec![None], Type::I32)),
         "lx_gate_hadamard" | "lx_gate_x" => Some((vec![None, None], Type::Void)),
-        "lx_gate_rx" | "lx_gate_ry" | "lx_gate_rz" => {
-            Some((vec![None, None, None], Type::Void))
-        }
+        "lx_gate_rx" | "lx_gate_ry" | "lx_gate_rz" => Some((vec![None, None, None], Type::Void)),
         "lx_gate_cx" => Some((vec![None, None, None], Type::Void)),
         "entangle_bell_pair" | "entangleBellPair" => Some((vec![None, None], Type::Void)),
         "lx_measure" => Some((vec![None, None], Type::I32)),
         "lx_statevector" | "compute_statevector" | "computeStatevector" => {
             Some((Vec::new(), Type::List(ElementType::F64)))
         }
-        "bloch_coords" | "blochCoords" => {
-            Some((vec![None], Type::List(ElementType::F64)))
-        }
+        "bloch_coords" | "blochCoords" => Some((vec![None], Type::List(ElementType::F64))),
         // Domain 10: Statistics, Calculus, Physics & Chemistry
         "stat_mean" | "stat_std_dev" | "stat_variance" => Some((vec![None], Type::F64)),
         "chem_ph_strong" => Some((vec![None], Type::F64)),
@@ -3580,7 +5965,9 @@ fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
         "bloom_filter_may_have" => Some((vec![None, Some(Type::Str)], Type::Bool)),
         "shard_locate" => Some((vec![None, Some(Type::Str)], Type::Str)),
         // Domain 12: Game Engine / ECS, OS Kernel, Hardware & Binary Packagers
-        "ecs_world_new" | "os_ipc_port_new" | "os_phys_alloc_frame" => Some((Vec::new(), Type::I64)),
+        "ecs_world_new" | "os_ipc_port_new" | "os_phys_alloc_frame" => {
+            Some((Vec::new(), Type::I64))
+        }
         "ecs_spawn" => Some((vec![None], Type::I64)),
         "ecs_despawn" => Some((vec![None, None], Type::Void)),
         "game_procedural_noise" => Some((vec![None, None, None, None], Type::F64)),
@@ -3596,11 +5983,14 @@ fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
         | "pkg_macos_app" | "pkg_harmony_hap" | "pkg_embedded_fw" | "pkg_web_bundle"
         | "pkg_iso_bootable" => Some((vec![Some(Type::Str), Some(Type::Bool)], Type::Bool)),
         // AGI adaptive UI builtins
-        "agi_screen_shape_for" | "agi_fold_hinge"
-        | "agi_widget_predict" | "agi_bandwidth_adapt" | "agi_ui_morph"
-        | "agi_glance_mode" | "agi_intent_layout" | "agi_spatial_anchor" => {
-            Some((vec![None], Type::Str))
-        }
+        "agi_screen_shape_for"
+        | "agi_fold_hinge"
+        | "agi_widget_predict"
+        | "agi_bandwidth_adapt"
+        | "agi_ui_morph"
+        | "agi_glance_mode"
+        | "agi_intent_layout"
+        | "agi_spatial_anchor" => Some((vec![None], Type::Str)),
         "agi_density_scale" => Some((vec![None], Type::F64)),
         "agi_contrast_guard" => Some((vec![None, None], Type::Str)),
         "agi_adaptive_font" => Some((vec![None, None], Type::F64)),
@@ -3614,49 +6004,42 @@ fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
         | "elevated_button" | "text_button" | "icon_button" | "outlined_button" | "chip"
         | "badge" | "avatar" | "divider" | "spacer" | "placeholder" | "progress_linear"
         | "progress_circular" | "slider" | "toggle" | "switch_tile" | "radio_tile"
-        | "check_tile" | "list_tile" | "grid_tile" | "card" | "surface" | "panel"
-        | "dialog" | "modal" | "sheet" | "snack_bar" | "banner" | "tooltip"
-        | "text" | "label" | "heading" | "caption" | "body" | "code_block"
-        | "rich_text" | "markdown_view" | "icon" | "image" | "avatar_image"
-        | "lottie" | "video_player" | "audio_player" | "canvas" | "gl_view"
-        | "map_view" | "web_view" | "chart_line" | "chart_bar" | "chart_pie"
-        | "chart_scatter" | "chart_area" | "chart_radar" | "chart_candlestick"
-        | "chart_heatmap" | "gauge" | "sparkline" | "row" | "column" | "stack"
-        | "wrap" | "flex" | "grid" | "list_view" | "scroll_view" | "paged_view"
-        | "tab_view" | "split_view" | "resizable_panel" | "drag_target"
-        | "draggable" | "reorderable_list" | "animated_container" | "animated_opacity"
-        | "animated_offset" | "animated_scale" | "animated_rotation" | "hero"
-        | "page_transition" | "shimmer" | "skeleton" | "blur" | "shadow"
-        | "gradient_box" | "clip_rect" | "clip_oval" | "transform_widget"
-        | "gesture_detector" | "ink_well" | "mouse_region" | "focus_node"
-        | "keyboard_listener" | "scroll_behavior" | "pull_to_refresh"
-        | "infinite_scroll" | "sticky_header" | "pinned_header" | "collapsible"
-        | "expandable" | "tree_view" | "timeline" | "stepper" | "wizard"
-        | "onboarding" | "splash_screen" | "loading_overlay" | "empty_state"
-        | "error_state" | "search_bar" | "filter_chip" | "sort_control"
-        | "pagination" | "breadcrumb" | "side_menu" | "context_menu"
-        | "dropdown_menu" | "mega_menu" | "notification_badge" | "rating_bar"
-        | "color_picker" | "date_picker" | "time_picker" | "calendar_view"
-        | "file_picker" | "signature_pad" | "qr_code" | "barcode"
-        | "biometric_prompt" | "pin_entry" | "otp_field" | "phone_field"
-        | "credit_card" | "address_form" | "chat_bubble" | "message_input"
-        | "voice_input" | "camera_preview" | "ar_view" | "vr_view"
-        | "spatial_widget" | "glanceable" | "watch_face" | "tv_focusable"
-        | "auto_fill_field" | "form_validator" | "stepper_field"
-        | "data_table" | "pivot_table" | "kanban_board" | "gantt_chart"
-        | "code_editor" | "diff_viewer" | "terminal_view" | "log_viewer"
-        | "metrics_card" | "kpi_tile" | "dashboard_grid" | "report_card"
-        | "ui_scaffold" | "ui_button" | "ui_text" | "ui_image" | "ui_input"
-        | "ui_list" | "ui_grid" | "ui_card" | "ui_dialog" | "ui_nav"
-        | "ui_tab" | "ui_drawer" | "ui_fab" | "ui_chip" | "ui_badge"
-        | "ui_icon" | "ui_avatar" | "ui_toggle" | "ui_slider" | "ui_progress"
-        | "ui_chart" | "ui_map" | "ui_web" | "ui_video" | "ui_audio"
-        | "ui_camera" | "ui_ar" | "ui_vr" | "ui_spatial" | "ui_glance"
-        | "ui_watch" | "ui_tv" | "ui_auto" | "ui_form" | "ui_table"
-        | "ui_kanban" | "ui_gantt" | "ui_code" | "ui_terminal" | "ui_log"
-        | "ui_metrics" | "ui_report" | "ui_dashboard" | "ui_theme" | "ui_animation" => {
-            Some((vec![None], Type::Str))
-        }
+        | "check_tile" | "list_tile" | "grid_tile" | "card" | "surface" | "panel" | "dialog"
+        | "modal" | "sheet" | "snack_bar" | "banner" | "tooltip" | "text" | "label" | "heading"
+        | "caption" | "body" | "code_block" | "rich_text" | "markdown_view" | "icon" | "image"
+        | "avatar_image" | "lottie" | "video_player" | "audio_player" | "canvas" | "gl_view"
+        | "map_view" | "web_view" | "chart_line" | "chart_bar" | "chart_pie" | "chart_scatter"
+        | "chart_area" | "chart_radar" | "chart_candlestick" | "chart_heatmap" | "gauge"
+        | "sparkline" | "row" | "column" | "stack" | "wrap" | "flex" | "grid" | "list_view"
+        | "scroll_view" | "paged_view" | "tab_view" | "split_view" | "resizable_panel"
+        | "drag_target" | "draggable" | "reorderable_list" | "animated_container"
+        | "animated_opacity" | "animated_offset" | "animated_scale" | "animated_rotation"
+        | "hero" | "page_transition" | "shimmer" | "skeleton" | "blur" | "shadow"
+        | "gradient_box" | "clip_rect" | "clip_oval" | "transform_widget" | "gesture_detector"
+        | "ink_well" | "mouse_region" | "focus_node" | "keyboard_listener" | "scroll_behavior"
+        | "pull_to_refresh" | "infinite_scroll" | "sticky_header" | "pinned_header"
+        | "collapsible" | "expandable" | "tree_view" | "timeline" | "stepper" | "wizard"
+        | "onboarding" | "splash_screen" | "loading_overlay" | "empty_state" | "error_state"
+        | "search_bar" | "filter_chip" | "sort_control" | "pagination" | "breadcrumb"
+        | "side_menu" | "context_menu" | "dropdown_menu" | "mega_menu" | "notification_badge"
+        | "rating_bar" | "color_picker" | "date_picker" | "time_picker" | "calendar_view"
+        | "file_picker" | "signature_pad" | "qr_code" | "barcode" | "biometric_prompt"
+        | "pin_entry" | "otp_field" | "phone_field" | "credit_card" | "address_form"
+        | "chat_bubble" | "message_input" | "voice_input" | "camera_preview" | "ar_view"
+        | "vr_view" | "spatial_widget" | "glanceable" | "watch_face" | "tv_focusable"
+        | "auto_fill_field" | "form_validator" | "stepper_field" | "data_table" | "pivot_table"
+        | "kanban_board" | "gantt_chart" | "code_editor" | "diff_viewer" | "terminal_view"
+        | "log_viewer" | "metrics_card" | "kpi_tile" | "dashboard_grid" | "report_card"
+        | "ui_scaffold" | "ui_button" | "ui_text" | "ui_image" | "ui_input" | "ui_list"
+        | "ui_grid" | "ui_card" | "ui_dialog" | "ui_nav" | "ui_tab" | "ui_drawer" | "ui_fab"
+        | "ui_chip" | "ui_badge" | "ui_icon" | "ui_avatar" | "ui_toggle" | "ui_slider"
+        | "ui_progress" | "ui_chart" | "ui_map" | "ui_web" | "ui_video" | "ui_audio"
+        | "ui_camera" | "ui_ar" | "ui_vr" | "ui_spatial" | "ui_glance" | "ui_watch" | "ui_tv"
+        | "ui_auto" | "ui_form" | "ui_table" | "ui_kanban" | "ui_gantt" | "ui_code"
+        | "ui_terminal" | "ui_log" | "ui_metrics" | "ui_report" | "ui_dashboard" | "ui_theme"
+        | "ui_animation" => Some((vec![None], Type::Str)),
+        name if crate::lumex_ui_library::is_widget_call_name(name) => Some((vec![None], Type::Str)),
+        name if catalog_builtin_signature(name).is_some() => catalog_builtin_signature(name),
         _ => None,
     }
 }
@@ -3745,8 +6128,74 @@ struct Interpreter {
     quantum_state: Vec<(f64, f64)>,
 }
 
+fn default_runtime_value(ty: Type) -> Value {
+    match ty {
+        Type::I32 | Type::I64 | Type::U32 | Type::U64 => Value::Integer(0, ty),
+        Type::F32 | Type::F64 => Value::Float(0.0, ty),
+        Type::Bool => Value::Boolean(false),
+        Type::Str | Type::Error => Value::String(String::new()),
+        Type::List(element) => Value::List(Vec::new(), element),
+        Type::Map(element) => Value::Map(HashMap::new(), element),
+        Type::Optional(element) => Value::Optional(None, Type::Optional(element)),
+        Type::Record(index) => Value::Record(index, Vec::new()),
+        Type::Enum(index) => Value::Enum(index, 0, Vec::new()),
+        Type::Task(element) => Value::Task(Box::new(Value::Void), Type::Task(element)),
+        Type::Chan(element) => Value::Chan(Vec::new(), element),
+        Type::Void => Value::Void,
+    }
+}
+
+fn initial_runtime_value(expression: &Expression, ty: Type) -> Value {
+    match (expression, ty.clone()) {
+        (Expression::Integer(value, _), ty) if ty.is_integer() => Value::Integer(*value, ty),
+        (Expression::Float(value, _), ty) if matches!(ty, Type::F32 | Type::F64) => {
+            Value::Float(*value, ty)
+        }
+        (Expression::String(value, _), Type::Str) => Value::String(value.clone()),
+        (Expression::Boolean(value, _), Type::Bool) => Value::Boolean(*value),
+        (Expression::List(values, _), Type::List(element)) => Value::List(
+            values
+                .iter()
+                .map(|value| initial_runtime_value(value, element.ty()))
+                .collect(),
+            element,
+        ),
+        (Expression::Null(_), Type::Optional(element)) => {
+            Value::Optional(None, Type::Optional(element))
+        }
+        (Expression::OptionalSome(value, _), Type::Optional(element)) => Value::Optional(
+            Some(Box::new(initial_runtime_value(value, element.ty()))),
+            Type::Optional(element),
+        ),
+        _ => default_runtime_value(ty),
+    }
+}
+
 impl Interpreter {
     fn new(program: &Program) -> Self {
+        let mut global_scope = HashMap::new();
+        for (index, record) in program.records.iter().enumerate() {
+            if !record.is_store {
+                continue;
+            }
+            let fields = record
+                .fields
+                .iter()
+                .map(|field| {
+                    field.initializer.as_ref().map_or_else(
+                        || default_runtime_value(field.ty),
+                        |initializer| initial_runtime_value(initializer, field.ty),
+                    )
+                })
+                .collect();
+            global_scope.insert(
+                record.name.clone(),
+                RuntimeVariable {
+                    value: Value::Record(index, fields),
+                    mutable: true,
+                },
+            );
+        }
         Self {
             records: program.records.clone(),
             enums: program.enums.clone(),
@@ -3756,7 +6205,7 @@ impl Interpreter {
                 .cloned()
                 .map(|function| (function.name.clone(), function))
                 .collect(),
-            scopes: Vec::new(),
+            scopes: vec![global_scope],
             output: String::new(),
             steps: 0,
             call_depth: 0,
@@ -3840,7 +6289,10 @@ impl Interpreter {
         if qubit >= self.quantum_qubits {
             return Err(RuntimeError {
                 span,
-                message: format!("qubit index {qubit} out of range ({} allocated)", self.quantum_qubits),
+                message: format!(
+                    "qubit index {qubit} out of range ({} allocated)",
+                    self.quantum_qubits
+                ),
             });
         }
         let bit = 1usize << qubit;
@@ -3894,7 +6346,11 @@ impl Interpreter {
             .map(|(_, (re, im))| re * re + im * im)
             .sum();
         let outcome = if p1 >= 0.5 { 1 } else { 0 };
-        let norm = if outcome == 1 { p1.sqrt() } else { (1.0 - p1).max(0.0).sqrt() };
+        let norm = if outcome == 1 {
+            p1.sqrt()
+        } else {
+            (1.0 - p1).max(0.0).sqrt()
+        };
         for (idx, amp) in self.quantum_state.iter_mut().enumerate() {
             let is_one = (idx & bit) != 0;
             if (outcome == 1 && !is_one) || (outcome == 0 && is_one) {
@@ -3907,7 +6363,11 @@ impl Interpreter {
         Ok(outcome)
     }
 
-    fn compute_bloch_coords(&self, qubit: usize, span: Span) -> Result<(f64, f64, f64), RuntimeError> {
+    fn compute_bloch_coords(
+        &self,
+        qubit: usize,
+        span: Span,
+    ) -> Result<(f64, f64, f64), RuntimeError> {
         if qubit >= self.quantum_qubits {
             return Err(RuntimeError {
                 span,
@@ -3934,7 +6394,11 @@ impl Interpreter {
         let y = -2.0 * rho01.1;
         let z = rho00 - rho11;
         let r = (x * x + y * y + z * z).sqrt();
-        let theta = if r > 1e-12 { (z / r).clamp(-1.0, 1.0).acos() } else { 0.0 };
+        let theta = if r > 1e-12 {
+            (z / r).clamp(-1.0, 1.0).acos()
+        } else {
+            0.0
+        };
         let phi = y.atan2(x);
         Ok((theta, phi, r))
     }
@@ -3974,10 +6438,10 @@ impl Interpreter {
                 self.output.push('\n');
                 Ok(Some(Value::Void))
             }
-            "lx_str" => {
+            "str" | "lx_str" => {
                 let value = arguments.first().ok_or_else(|| RuntimeError {
                     span,
-                    message: "'lx_str' expects one argument".to_string(),
+                    message: "'str' expects one argument".to_string(),
                 })?;
                 string_result(format_value(value), span).map(Some)
             }
@@ -4067,20 +6531,20 @@ impl Interpreter {
                 let substring = text.chars().skip(start).take(end - start).collect();
                 string_result(substring, span).map(Some)
             }
-            "lx_list_len" => match arguments.first() {
+            "lx_list_len" | "list_len" => match arguments.first() {
                 Some(Value::List(values, _)) => {
                     let length = i32::try_from(values.len()).map_err(|_| RuntimeError {
                         span,
-                        message: "list length exceeds lx_i32".to_string(),
+                        message: "list length exceeds i32".to_string(),
                     })?;
                     Ok(Some(Value::Integer(length as i128, Type::I32)))
                 }
                 _ => Err(RuntimeError {
                     span,
-                    message: "'lx_list_len' expects a list".to_string(),
+                    message: "'list_len' expects a list".to_string(),
                 }),
             },
-            "lx_list_append" => match (arguments.first(), arguments.get(1)) {
+            "lx_list_append" | "list_append" => match (arguments.first(), arguments.get(1)) {
                 (Some(Value::List(values, element)), Some(value)) => {
                     if value.ty() != element.ty() {
                         return Err(RuntimeError {
@@ -4105,10 +6569,10 @@ impl Interpreter {
                 }
                 _ => Err(RuntimeError {
                     span,
-                    message: "'lx_list_append' expects a list and a matching value".to_string(),
+                    message: "'list_append' expects a list and a matching value".to_string(),
                 }),
             },
-            "lx_list_concat" => match (arguments.first(), arguments.get(1)) {
+            "lx_list_concat" | "list_concat" => match (arguments.first(), arguments.get(1)) {
                 (Some(Value::List(left, element)), Some(Value::List(right, right_element)))
                     if element == right_element =>
                 {
@@ -4126,41 +6590,64 @@ impl Interpreter {
                 }
                 _ => Err(RuntimeError {
                     span,
-                    message: "'lx_list_concat' expects two lists with matching element types"
+                    message: "'list_concat' expects two lists with matching element types"
                         .to_string(),
                 }),
             },
-            "lx_map_len" => match arguments.first() {
+            "lx_map_len" | "map_len" => match arguments.first() {
                 Some(Value::Map(values, _)) => {
                     let length = i32::try_from(values.len()).map_err(|_| RuntimeError {
                         span,
-                        message: "map length exceeds lx_i32".to_string(),
+                        message: "map length exceeds i32".to_string(),
                     })?;
                     Ok(Some(Value::Integer(length as i128, Type::I32)))
                 }
                 _ => Err(RuntimeError {
                     span,
-                    message: "'lx_map_len' expects a map".to_string(),
+                    message: "'map_len' expects a map".to_string(),
                 }),
             },
-            "lx_map_contains" => match (arguments.first(), arguments.get(1)) {
+            "lx_map_contains" | "map_contains" => match (arguments.first(), arguments.get(1)) {
                 (Some(Value::Map(values, _)), Some(Value::String(key))) => {
                     Ok(Some(Value::Boolean(values.contains_key(key))))
                 }
                 _ => Err(RuntimeError {
                     span,
-                    message: "'lx_map_contains' expects a map and a string key".to_string(),
+                    message: "'map_contains' expects a map and a string key".to_string(),
                 }),
             },
-            "lx_platform_name" | "platform_name" => Ok(Some(Value::String(std::env::consts::OS.to_string()))),
+            "lx_platform_name" | "platform_name" => {
+                Ok(Some(Value::String(std::env::consts::OS.to_string())))
+            }
             "std_catalog_1200_ready" => Ok(Some(Value::Boolean(true))),
-            "math_abs" | "lx_abs" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.abs(), Type::F64))),
-            "math_sqrt" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.sqrt(), Type::F64))),
-            "math_sin" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.sin(), Type::F64))),
-            "math_cos" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.cos(), Type::F64))),
-            "math_tan" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.tan(), Type::F64))),
-            "math_log" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.ln(), Type::F64))),
-            "math_exp" => Ok(Some(Value::Float(as_f64(arguments.first(), span)?.exp(), Type::F64))),
+            "math_abs" | "lx_abs" => Ok(Some(Value::Float(
+                as_f64(arguments.first(), span)?.abs(),
+                Type::F64,
+            ))),
+            "math_sqrt" => Ok(Some(Value::Float(
+                as_f64(arguments.first(), span)?.sqrt(),
+                Type::F64,
+            ))),
+            "math_sin" => Ok(Some(Value::Float(
+                as_f64(arguments.first(), span)?.sin(),
+                Type::F64,
+            ))),
+            "math_cos" => Ok(Some(Value::Float(
+                as_f64(arguments.first(), span)?.cos(),
+                Type::F64,
+            ))),
+            "math_tan" => Ok(Some(Value::Float(
+                as_f64(arguments.first(), span)?.tan(),
+                Type::F64,
+            ))),
+            "math_log" => Ok(Some(Value::Float(
+                as_f64(arguments.first(), span)?.ln(),
+                Type::F64,
+            ))),
+            "math_exp" => Ok(Some(Value::Float(
+                as_f64(arguments.first(), span)?.exp(),
+                Type::F64,
+            ))),
             "math_min" | "lx_min" => {
                 let a = as_f64(arguments.first(), span)?;
                 let b = as_f64(arguments.get(1), span)?;
@@ -4241,7 +6728,9 @@ impl Interpreter {
             }
             "lx_sha256" | "sha256" => {
                 let text = string_argument(arguments, 0, name, span)?;
-                Ok(Some(Value::String(fnv_digest_hex(text.as_bytes()))))
+                let mut hasher = Sha256::new();
+                hasher.update(text.as_bytes());
+                Ok(Some(Value::String(sim_hex(&hasher.finalize()))))
             }
             "uuid_v4" => {
                 let seed = self.steps as u64 ^ 0x9e37_79b9_7f4a_7c15;
@@ -4263,20 +6752,25 @@ impl Interpreter {
             }
             "lx_gate_hadamard" => {
                 let q = as_i64(arguments.get(1), span)? as usize;
-                self.apply_single_qubit_gate(q, [
-                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
-                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
-                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
-                    (-std::f64::consts::FRAC_1_SQRT_2, 0.0),
-                ], span)?;
+                self.apply_single_qubit_gate(
+                    q,
+                    [
+                        (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                        (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                        (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                        (-std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                    ],
+                    span,
+                )?;
                 Ok(Some(Value::Void))
             }
             "lx_gate_x" => {
                 let q = as_i64(arguments.get(1), span)? as usize;
-                self.apply_single_qubit_gate(q, [
-                    (0.0, 0.0), (1.0, 0.0),
-                    (1.0, 0.0), (0.0, 0.0),
-                ], span)?;
+                self.apply_single_qubit_gate(
+                    q,
+                    [(0.0, 0.0), (1.0, 0.0), (1.0, 0.0), (0.0, 0.0)],
+                    span,
+                )?;
                 Ok(Some(Value::Void))
             }
             "lx_gate_rx" => {
@@ -4284,10 +6778,7 @@ impl Interpreter {
                 let theta = as_f64(arguments.get(2), span)?;
                 let c = (theta / 2.0).cos();
                 let s = (theta / 2.0).sin();
-                self.apply_single_qubit_gate(q, [
-                    (c, 0.0), (0.0, -s),
-                    (0.0, -s), (c, 0.0),
-                ], span)?;
+                self.apply_single_qubit_gate(q, [(c, 0.0), (0.0, -s), (0.0, -s), (c, 0.0)], span)?;
                 Ok(Some(Value::Void))
             }
             "lx_gate_ry" => {
@@ -4295,10 +6786,7 @@ impl Interpreter {
                 let theta = as_f64(arguments.get(2), span)?;
                 let c = (theta / 2.0).cos();
                 let s = (theta / 2.0).sin();
-                self.apply_single_qubit_gate(q, [
-                    (c, 0.0), (-s, 0.0),
-                    (s, 0.0), (c, 0.0),
-                ], span)?;
+                self.apply_single_qubit_gate(q, [(c, 0.0), (-s, 0.0), (s, 0.0), (c, 0.0)], span)?;
                 Ok(Some(Value::Void))
             }
             "lx_gate_rz" => {
@@ -4306,10 +6794,7 @@ impl Interpreter {
                 let theta = as_f64(arguments.get(2), span)?;
                 let c = (theta / 2.0).cos();
                 let s = (theta / 2.0).sin();
-                self.apply_single_qubit_gate(q, [
-                    (c, -s), (0.0, 0.0),
-                    (0.0, 0.0), (c, s),
-                ], span)?;
+                self.apply_single_qubit_gate(q, [(c, -s), (0.0, 0.0), (0.0, 0.0), (c, s)], span)?;
                 Ok(Some(Value::Void))
             }
             "lx_gate_cx" => {
@@ -4321,12 +6806,16 @@ impl Interpreter {
             "entangle_bell_pair" | "entangleBellPair" => {
                 let q0 = as_i64(arguments.first(), span)? as usize;
                 let q1 = as_i64(arguments.get(1), span)? as usize;
-                self.apply_single_qubit_gate(q0, [
-                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
-                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
-                    (std::f64::consts::FRAC_1_SQRT_2, 0.0),
-                    (-std::f64::consts::FRAC_1_SQRT_2, 0.0),
-                ], span)?;
+                self.apply_single_qubit_gate(
+                    q0,
+                    [
+                        (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                        (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                        (std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                        (-std::f64::consts::FRAC_1_SQRT_2, 0.0),
+                    ],
+                    span,
+                )?;
                 self.apply_cnot(q0, q1, span)?;
                 Ok(Some(Value::Void))
             }
@@ -4358,22 +6847,38 @@ impl Interpreter {
             "stat_mean" | "stat_variance" | "stat_std_dev" => {
                 let list = match arguments.first() {
                     Some(Value::List(items, _)) => items,
-                    _ => return Err(RuntimeError { span, message: format!("{name} requires a list") }),
+                    _ => {
+                        return Err(RuntimeError {
+                            span,
+                            message: format!("{name} requires a list"),
+                        })
+                    }
                 };
                 if list.is_empty() {
                     return Ok(Some(Value::Float(0.0, Type::F64)));
                 }
-                let vals: Vec<f64> = list.iter().filter_map(|v| match v {
-                    Value::Float(f, _) => Some(*f),
-                    Value::Integer(i, _) => Some(*i as f64),
-                    _ => None,
-                }).collect();
+                let vals: Vec<f64> = list
+                    .iter()
+                    .filter_map(|v| match v {
+                        Value::Float(f, _) => Some(*f),
+                        Value::Integer(i, _) => Some(*i as f64),
+                        _ => None,
+                    })
+                    .collect();
                 let mean = vals.iter().sum::<f64>() / vals.len().max(1) as f64;
                 if name == "stat_mean" {
                     return Ok(Some(Value::Float(mean, Type::F64)));
                 }
-                let var = vals.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / vals.len().max(1) as f64;
-                Ok(Some(Value::Float(if name == "stat_variance" { var } else { var.sqrt() }, Type::F64)))
+                let var = vals.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>()
+                    / vals.len().max(1) as f64;
+                Ok(Some(Value::Float(
+                    if name == "stat_variance" {
+                        var
+                    } else {
+                        var.sqrt()
+                    },
+                    Type::F64,
+                )))
             }
             "chem_ph_strong" => {
                 let h = as_f64(arguments.first(), span)?.max(1e-14);
@@ -4395,10 +6900,8 @@ impl Interpreter {
                 let r = as_f64(arguments.get(1), span)?;
                 Ok(Some(Value::Float(i * r, Type::F64)))
             }
-            "db_engine_open" | "wal_open" | "btree_new" | "bloom_filter_new"
-            | "ecs_world_new" | "os_ipc_port_new" => {
-                Ok(Some(Value::Integer((self.steps as i128) + 100, Type::I64)))
-            }
+            "db_engine_open" | "wal_open" | "btree_new" | "bloom_filter_new" | "ecs_world_new"
+            | "os_ipc_port_new" => Ok(Some(Value::Integer((self.steps as i128) + 100, Type::I64))),
             "wal_append" | "ecs_spawn" => {
                 Ok(Some(Value::Integer((self.steps as i128) + 1, Type::I64)))
             }
@@ -4422,16 +6925,27 @@ impl Interpreter {
                 Ok(Some(Value::Float(n, Type::F64)))
             }
             "os_boot_info" => Ok(Some(Value::String("UEFI-x86_64:240Hz:ZeroGC".to_string()))),
-            "os_phys_alloc_frame" => Ok(Some(Value::Integer(0x10_0000 + (self.steps as i128 * 4096), Type::I64))),
-            "os_proc_create" => Ok(Some(Value::Integer((self.steps as i128 % 65535) + 100, Type::I32))),
+            "os_phys_alloc_frame" => Ok(Some(Value::Integer(
+                0x10_0000 + (self.steps as i128 * 4096),
+                Type::I64,
+            ))),
+            "os_proc_create" => Ok(Some(Value::Integer(
+                (self.steps as i128 % 65535) + 100,
+                Type::I32,
+            ))),
             "adc_read_mv" => Ok(Some(Value::Integer(3300, Type::I32))),
             "pkg_apk" | "pkg_aab" | "pkg_xcframework" | "pkg_win_exe" | "pkg_linux_bin"
             | "pkg_macos_app" | "pkg_harmony_hap" | "pkg_embedded_fw" | "pkg_web_bundle"
             | "pkg_iso_bootable" => Ok(Some(Value::Boolean(true))),
             // AGI adaptive UI interpreter stubs — return string descriptors
-            "agi_screen_shape_for" | "agi_fold_hinge"
-            | "agi_widget_predict" | "agi_bandwidth_adapt" | "agi_ui_morph"
-            | "agi_glance_mode" | "agi_intent_layout" | "agi_spatial_anchor"
+            "agi_screen_shape_for"
+            | "agi_fold_hinge"
+            | "agi_widget_predict"
+            | "agi_bandwidth_adapt"
+            | "agi_ui_morph"
+            | "agi_glance_mode"
+            | "agi_intent_layout"
+            | "agi_spatial_anchor"
             | "agi_contrast_guard" => Ok(Some(Value::String("<agi:adaptive />".to_string()))),
             "agi_density_scale" => Ok(Some(Value::Float(1.0, Type::F64))),
             "agi_adaptive_font" => Ok(Some(Value::Float(16.0, Type::F64))),
@@ -4445,47 +6959,71 @@ impl Interpreter {
             | "badge" | "avatar" | "divider" | "spacer" | "placeholder" | "progress_linear"
             | "progress_circular" | "slider" | "toggle" | "switch_tile" | "radio_tile"
             | "check_tile" | "list_tile" | "grid_tile" | "card" | "surface" | "panel"
-            | "dialog" | "modal" | "sheet" | "snack_bar" | "banner" | "tooltip"
-            | "text" | "label" | "heading" | "caption" | "body" | "code_block"
-            | "rich_text" | "markdown_view" | "icon" | "image" | "avatar_image"
-            | "lottie" | "video_player" | "audio_player" | "canvas" | "gl_view"
-            | "map_view" | "web_view" | "chart_line" | "chart_bar" | "chart_pie"
-            | "chart_scatter" | "chart_area" | "chart_radar" | "chart_candlestick"
-            | "chart_heatmap" | "gauge" | "sparkline" | "row" | "column" | "stack"
-            | "wrap" | "flex" | "grid" | "list_view" | "scroll_view" | "paged_view"
-            | "tab_view" | "split_view" | "resizable_panel" | "drag_target"
-            | "draggable" | "reorderable_list" | "animated_container" | "animated_opacity"
+            | "dialog" | "modal" | "sheet" | "snack_bar" | "banner" | "tooltip" | "text"
+            | "label" | "heading" | "caption" | "body" | "code_block" | "rich_text"
+            | "markdown_view" | "icon" | "image" | "avatar_image" | "lottie" | "video_player"
+            | "audio_player" | "canvas" | "gl_view" | "map_view" | "web_view" | "chart_line"
+            | "chart_bar" | "chart_pie" | "chart_scatter" | "chart_area" | "chart_radar"
+            | "chart_candlestick" | "chart_heatmap" | "gauge" | "sparkline" | "row" | "column"
+            | "stack" | "wrap" | "flex" | "grid" | "list_view" | "scroll_view" | "paged_view"
+            | "tab_view" | "split_view" | "resizable_panel" | "drag_target" | "draggable"
+            | "reorderable_list" | "animated_container" | "animated_opacity"
             | "animated_offset" | "animated_scale" | "animated_rotation" | "hero"
-            | "page_transition" | "shimmer" | "skeleton" | "blur" | "shadow"
-            | "gradient_box" | "clip_rect" | "clip_oval" | "transform_widget"
-            | "gesture_detector" | "ink_well" | "mouse_region" | "focus_node"
-            | "keyboard_listener" | "scroll_behavior" | "pull_to_refresh"
-            | "infinite_scroll" | "sticky_header" | "pinned_header" | "collapsible"
-            | "expandable" | "tree_view" | "timeline" | "stepper" | "wizard"
+            | "page_transition" | "shimmer" | "skeleton" | "blur" | "shadow" | "gradient_box"
+            | "clip_rect" | "clip_oval" | "transform_widget" | "gesture_detector" | "ink_well"
+            | "mouse_region" | "focus_node" | "keyboard_listener" | "scroll_behavior"
+            | "pull_to_refresh" | "infinite_scroll" | "sticky_header" | "pinned_header"
+            | "collapsible" | "expandable" | "tree_view" | "timeline" | "stepper" | "wizard"
             | "onboarding" | "splash_screen" | "loading_overlay" | "empty_state"
-            | "error_state" | "search_bar" | "filter_chip" | "sort_control"
-            | "pagination" | "breadcrumb" | "side_menu" | "context_menu"
-            | "dropdown_menu" | "mega_menu" | "notification_badge" | "rating_bar"
-            | "color_picker" | "date_picker" | "time_picker" | "calendar_view"
-            | "file_picker" | "signature_pad" | "qr_code" | "barcode"
-            | "biometric_prompt" | "pin_entry" | "otp_field" | "phone_field"
-            | "credit_card" | "address_form" | "chat_bubble" | "message_input"
-            | "voice_input" | "camera_preview" | "ar_view" | "vr_view"
-            | "spatial_widget" | "glanceable" | "watch_face" | "tv_focusable"
-            | "auto_fill_field" | "form_validator" | "stepper_field"
-            | "data_table" | "pivot_table" | "kanban_board" | "gantt_chart"
-            | "code_editor" | "diff_viewer" | "terminal_view" | "log_viewer"
-            | "metrics_card" | "kpi_tile" | "dashboard_grid" | "report_card"
-            | "ui_scaffold" | "ui_button" | "ui_text" | "ui_image" | "ui_input"
-            | "ui_list" | "ui_grid" | "ui_card" | "ui_dialog" | "ui_nav"
-            | "ui_tab" | "ui_drawer" | "ui_fab" | "ui_chip" | "ui_badge"
-            | "ui_icon" | "ui_avatar" | "ui_toggle" | "ui_slider" | "ui_progress"
-            | "ui_chart" | "ui_map" | "ui_web" | "ui_video" | "ui_audio"
-            | "ui_camera" | "ui_ar" | "ui_vr" | "ui_spatial" | "ui_glance"
-            | "ui_watch" | "ui_tv" | "ui_auto" | "ui_form" | "ui_table"
-            | "ui_kanban" | "ui_gantt" | "ui_code" | "ui_terminal" | "ui_log"
-            | "ui_metrics" | "ui_report" | "ui_dashboard" | "ui_theme" | "ui_animation" => {
+            | "error_state" | "search_bar" | "filter_chip" | "sort_control" | "pagination"
+            | "breadcrumb" | "side_menu" | "context_menu" | "dropdown_menu" | "mega_menu"
+            | "notification_badge" | "rating_bar" | "color_picker" | "date_picker"
+            | "time_picker" | "calendar_view" | "file_picker" | "signature_pad" | "qr_code"
+            | "barcode" | "biometric_prompt" | "pin_entry" | "otp_field" | "phone_field"
+            | "credit_card" | "address_form" | "chat_bubble" | "message_input" | "voice_input"
+            | "camera_preview" | "ar_view" | "vr_view" | "spatial_widget" | "glanceable"
+            | "watch_face" | "tv_focusable" | "auto_fill_field" | "form_validator"
+            | "stepper_field" | "data_table" | "pivot_table" | "kanban_board" | "gantt_chart"
+            | "code_editor" | "diff_viewer" | "terminal_view" | "log_viewer" | "metrics_card"
+            | "kpi_tile" | "dashboard_grid" | "report_card" | "ui_scaffold" | "ui_button"
+            | "ui_text" | "ui_image" | "ui_input" | "ui_list" | "ui_grid" | "ui_card"
+            | "ui_dialog" | "ui_nav" | "ui_tab" | "ui_drawer" | "ui_fab" | "ui_chip"
+            | "ui_badge" | "ui_icon" | "ui_avatar" | "ui_toggle" | "ui_slider" | "ui_progress"
+            | "ui_chart" | "ui_map" | "ui_web" | "ui_video" | "ui_audio" | "ui_camera"
+            | "ui_ar" | "ui_vr" | "ui_spatial" | "ui_glance" | "ui_watch" | "ui_tv" | "ui_auto"
+            | "ui_form" | "ui_table" | "ui_kanban" | "ui_gantt" | "ui_code" | "ui_terminal"
+            | "ui_log" | "ui_metrics" | "ui_report" | "ui_dashboard" | "ui_theme"
+            | "ui_animation" => Ok(Some(Value::String(format!("<{name} />")))),
+            name if crate::lumex_ui_library::is_widget_call_name(name) => {
                 Ok(Some(Value::String(format!("<{name} />"))))
+            }
+            name if production_mode_enabled() => {
+                if let Some(value) = production_host_builtin(name, &arguments) {
+                    Ok(Some(value))
+                } else {
+                    Ok(None)
+                }
+            }
+            name if catalog_builtin_signature(name).is_some() => {
+                let (_, return_type) = catalog_builtin_signature(name).expect("catalog builtin");
+                if production_mode_enabled() {
+                    if let Some(value) = production_catalog_builtin(name, &arguments, &return_type)
+                    {
+                        return Ok(Some(value));
+                    }
+                    if let Some(value) = production_external_symbol(name, &arguments, &return_type)
+                    {
+                        return Ok(Some(value));
+                    }
+                    let message = format!("no production implementation for '{name}'");
+                    Ok(Some(production_error_value(&return_type, &message)))
+                } else {
+                    Ok(Some(simulate_catalog_builtin(
+                        name,
+                        &arguments,
+                        &return_type,
+                    )))
+                }
             }
             _ => Ok(None),
         }
@@ -4788,10 +7326,11 @@ impl Interpreter {
                 end,
                 body,
                 span,
+                inclusive,
             } => {
                 let start_value = self.evaluate(start)?;
                 let end_value = self.evaluate_with_expected(end, Some(start_value.ty()))?;
-                let (mut current, ty, end) = match (start_value, end_value) {
+                let (i, ty, end_val) = match (start_value, end_value) {
                     (Value::Integer(start, ty), Value::Integer(end, end_ty)) if ty == end_ty => {
                         (start, ty, end)
                     }
@@ -4804,7 +7343,12 @@ impl Interpreter {
                 };
                 self.scopes.push(HashMap::new());
                 let result = (|| {
-                    while current < end {
+                    let mut current = i;
+                    while if *inclusive {
+                        current <= end_val
+                    } else {
+                        current < end_val
+                    } {
                         self.consume_step(*span)?;
                         self.scopes
                             .last_mut()
@@ -4969,6 +7513,9 @@ impl Interpreter {
         expression: &Expression,
         expected: Option<Type>,
     ) -> Result<Value, RuntimeError> {
+        if let Some(constant) = material_constant_value(expression) {
+            return Ok(Value::String(constant));
+        }
         match expression {
             Expression::Integer(value, span) => {
                 let ty = expected.filter(|ty| ty.is_integer()).unwrap_or(
@@ -5047,8 +7594,11 @@ impl Interpreter {
                 let mut result = Value::Void;
                 for st in &block.statements {
                     match child.execute_statement(st)? {
-                        Flow::Continue => {},
-                        Flow::Return(v) => { result = v; break; },
+                        Flow::Continue => {}
+                        Flow::Return(v) => {
+                            result = v;
+                            break;
+                        }
                         Flow::Break | Flow::ContinueLoop => {}
                     }
                 }
@@ -5063,25 +7613,44 @@ impl Interpreter {
             Expression::ChanRecv(_channel, _) => {
                 Ok(Value::Optional(None, Type::Optional(ElementType::Str)))
             }
-            Expression::QuestionDot { object, field, span } => {
+            Expression::QuestionDot {
+                object,
+                field,
+                span,
+            } => {
                 let ov = self.evaluate(object)?;
                 match ov {
                     Value::Optional(None, ty) => Ok(Value::Optional(None, ty)),
                     Value::Optional(Some(inner), _) => {
                         if let Value::Record(idx, fields) = *inner {
                             let def = &self.records[idx];
-                            if let Some((i, _)) = def.fields.iter().enumerate().find(|(_, f)| f.name == *field) {
+                            if let Some((i, _)) = def
+                                .fields
+                                .iter()
+                                .enumerate()
+                                .find(|(_, f)| f.name == *field)
+                            {
                                 let fv = fields[i].clone();
-                                let el = ElementType::from_type(fv.ty()).unwrap_or(ElementType::Str);
+                                let el =
+                                    ElementType::from_type(fv.ty()).unwrap_or(ElementType::Str);
                                 Ok(Value::Optional(Some(Box::new(fv)), Type::Optional(el)))
                             } else {
-                                Err(RuntimeError { span: *span, message: format!("unknown field '{}'", field) })
+                                Err(RuntimeError {
+                                    span: *span,
+                                    message: format!("unknown field '{}'", field),
+                                })
                             }
                         } else {
-                            Err(RuntimeError { span: *span, message: "'?.' requires optional record".to_string() })
+                            Err(RuntimeError {
+                                span: *span,
+                                message: "'?.' requires optional record".to_string(),
+                            })
                         }
                     }
-                    _ => Err(RuntimeError { span: *span, message: "'?.' requires optional value".to_string() })
+                    _ => Err(RuntimeError {
+                        span: *span,
+                        message: "'?.' requires optional value".to_string(),
+                    }),
                 }
             }
             Expression::NullCoalesce { left, right, .. } => {
@@ -5320,7 +7889,9 @@ impl Interpreter {
                 arguments,
                 span,
             } => {
-                if name == "lx_list_append" || name == "lx_list_concat" {
+                if name == "lx_list_append" || name == "list_append"
+                    || name == "lx_list_concat" || name == "list_concat"
+                {
                     let list_expression = arguments.first().ok_or_else(|| RuntimeError {
                         span: *span,
                         message: format!("'{name}' expects a list argument"),
@@ -5336,7 +7907,7 @@ impl Interpreter {
                         span: *span,
                         message: format!("'{name}' expects a second argument"),
                     })?;
-                    let expected = if name == "lx_list_append" {
+                    let expected = if name == "lx_list_append" || name == "list_append" {
                         element.ty()
                     } else {
                         Type::List(*element)
@@ -5351,7 +7922,11 @@ impl Interpreter {
                             .iter()
                             .find(|record| record.name == *name)
                             .map(|record| {
-                                record.fields.iter().map(|field| Some(field.ty.clone())).collect()
+                                record
+                                    .fields
+                                    .iter()
+                                    .map(|field| Some(field.ty.clone()))
+                                    .collect()
                             })
                     })
                     .or_else(|| {
@@ -5441,6 +8016,126 @@ impl Interpreter {
         } else {
             Ok(())
         }
+    }
+}
+
+pub struct ProjectRuntime {
+    interpreter: Interpreter,
+}
+
+impl ProjectRuntime {
+    pub fn from_project(source: &str, modules: &HashMap<String, String>) -> Result<Self, String> {
+        let (program, source_files) = match load_project_program(source, modules) {
+            Ok(project) => project,
+            Err((diagnostics, source_files)) => {
+                return Err(diagnostics_with_sources(diagnostics, &source_files).join("\n"));
+            }
+        };
+        let diagnostics = TypeChecker::new(&program).check();
+        if !diagnostics.is_empty() {
+            return Err(diagnostics_with_sources(diagnostics, &source_files).join("\n"));
+        }
+        let mut interpreter = Interpreter::new(&program);
+        if program
+            .functions
+            .iter()
+            .any(|function| function.name == "main")
+        {
+            interpreter
+                .run_main()
+                .map_err(|error| format!("runtime error: {}", error.message))?;
+        }
+        Ok(Self { interpreter })
+    }
+
+    pub fn dispatch_ui_event(
+        &mut self,
+        handler: &str,
+        payload: &BTreeMap<String, String>,
+    ) -> Result<BTreeMap<String, String>, String> {
+        let function = self
+            .interpreter
+            .functions
+            .get(handler)
+            .cloned()
+            .ok_or_else(|| format!("unknown Lumex UI handler '{handler}'"))?;
+        let arguments = match function.params.as_slice() {
+            [] => Vec::new(),
+            [parameter] => vec![event_argument(parameter, payload)?],
+            _ => {
+                return Err(format!(
+                    "UI handler '{handler}' must take zero or one parameter"
+                ))
+            }
+        };
+        self.interpreter
+            .call(handler, arguments, Span { line: 1, column: 1 })
+            .map_err(|error| format!("runtime error in '{handler}': {}", error.message))?;
+        Ok(self.store_snapshot())
+    }
+
+    pub fn store_snapshot(&self) -> BTreeMap<String, String> {
+        let mut values = BTreeMap::new();
+        let Some(global_scope) = self.interpreter.scopes.first() else {
+            return values;
+        };
+        for record in &self.interpreter.records {
+            if !record.is_store {
+                continue;
+            }
+            let Some(RuntimeVariable {
+                value: Value::Record(_, fields),
+                ..
+            }) = global_scope.get(&record.name)
+            else {
+                continue;
+            };
+            for (field, value) in record.fields.iter().zip(fields) {
+                values.insert(
+                    format!("{}.{}", record.name, field.name),
+                    format_value(value),
+                );
+            }
+        }
+        values
+    }
+}
+
+fn event_argument(
+    parameter: &Parameter,
+    payload: &BTreeMap<String, String>,
+) -> Result<Value, String> {
+    let value = if parameter.ty == Type::Bool {
+        payload.get("checked").or_else(|| payload.get("value"))
+    } else {
+        payload.get("value").or_else(|| payload.get("checked"))
+    }
+    .cloned()
+    .unwrap_or_default();
+    match parameter.ty {
+        Type::Str => Ok(Value::String(value)),
+        Type::Bool => value
+            .parse::<bool>()
+            .map(Value::Boolean)
+            .map_err(|_| format!("UI handler argument '{}' must be a boolean", parameter.name)),
+        ty if ty.is_integer() => value
+            .parse::<i128>()
+            .map(|value| Value::Integer(value, ty))
+            .map_err(|_| {
+                format!(
+                    "UI handler argument '{}' must be an integer",
+                    parameter.name
+                )
+            }),
+        ty if matches!(ty, Type::F32 | Type::F64) => value
+            .parse::<f64>()
+            .map(|value| Value::Float(value, ty))
+            .map_err(|_| format!("UI handler argument '{}' must be a number", parameter.name)),
+        _ => Err(format!(
+            "UI handler argument '{}' has unsupported type {}",
+            parameter.name,
+            parameter.ty.display()
+        )),
     }
 }
 
@@ -5672,7 +8367,10 @@ fn value_heap_bytes(value: &Value) -> usize {
         Value::Optional(Some(v), _) => value_heap_bytes(v),
         Value::Optional(None, _) => 0,
         Value::Task(v, _) => value_heap_bytes(v),
-        Value::Chan(values, _) => values.iter().map(value_heap_bytes).fold(0usize, usize::saturating_add),
+        Value::Chan(values, _) => values
+            .iter()
+            .map(value_heap_bytes)
+            .fold(0usize, usize::saturating_add),
         Value::Integer(_, _) | Value::Float(_, _) | Value::Boolean(_) | Value::Void => 0,
     }
 }
@@ -5746,15 +8444,42 @@ fn expression_count(expression: &Expression) -> usize {
         | Expression::Boolean(_, _)
         | Expression::Variable(_, _)
         | Expression::Null(_) => 1,
-        Expression::OptionalSome(inner, _) | Expression::Await(inner, _) | Expression::ChanNew(inner, _) | Expression::ChanRecv(inner, _) => 1 + expression_count(inner),
-        Expression::QuestionDot { object, .. } | Expression::Field { object, .. } => 1 + expression_count(object),
-        Expression::NullCoalesce { left, right, .. } | Expression::Binary { left, right, .. } | Expression::ChanSend { channel: left, value: right, .. } => 1 + expression_count(left) + expression_count(right),
-        Expression::EnumVariant { arguments, .. } | Expression::Call { arguments, .. } => 1 + arguments.iter().map(expression_count).sum::<usize>(),
+        Expression::OptionalSome(inner, _)
+        | Expression::Await(inner, _)
+        | Expression::ChanNew(inner, _)
+        | Expression::ChanRecv(inner, _) => 1 + expression_count(inner),
+        Expression::QuestionDot { object, .. } | Expression::Field { object, .. } => {
+            1 + expression_count(object)
+        }
+        Expression::NullCoalesce { left, right, .. }
+        | Expression::Binary { left, right, .. }
+        | Expression::ChanSend {
+            channel: left,
+            value: right,
+            ..
+        } => 1 + expression_count(left) + expression_count(right),
+        Expression::EnumVariant { arguments, .. } | Expression::Call { arguments, .. } => {
+            1 + arguments.iter().map(expression_count).sum::<usize>()
+        }
         Expression::List(elements, _) => 1 + elements.iter().map(expression_count).sum::<usize>(),
-        Expression::Map(entries, _) => 1 + entries.iter().map(|(k,v)| expression_count(k)+expression_count(v)).sum::<usize>(),
-        Expression::Index { list, index, .. } => 1 + expression_count(list) + expression_count(index),
+        Expression::Map(entries, _) => {
+            1 + entries
+                .iter()
+                .map(|(k, v)| expression_count(k) + expression_count(v))
+                .sum::<usize>()
+        }
+        Expression::Index { list, index, .. } => {
+            1 + expression_count(list) + expression_count(index)
+        }
         Expression::Unary { operand, .. } => 1 + expression_count(operand),
-        Expression::Spawn(block, _) => 1 + block.statements.iter().map(statement_count).sum::<usize>() + block.tail.as_ref().map(|e| expression_count(e.as_ref())).unwrap_or(0),
+        Expression::Spawn(block, _) => {
+            1 + block.statements.iter().map(statement_count).sum::<usize>()
+                + block
+                    .tail
+                    .as_ref()
+                    .map(|e| expression_count(e.as_ref()))
+                    .unwrap_or(0)
+        }
     }
 }
 
@@ -5850,6 +8575,8 @@ struct ModuleLoadState<'a> {
     source_files: HashMap<usize, String>,
     next_line: usize,
     total_bytes: usize,
+    /// lumex.widgets.* namespaces declared with `import lumex.widgets[.sub]`
+    lumex_imports: Vec<String>,
 }
 
 fn load_module(
@@ -5911,21 +8638,61 @@ fn load_module(
                 let parent = path.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
                 let imported_path =
                     normalize_module_path(parent, &import_token.text).map_err(|message| {
-                        vec![Diagnostic { span: import_token.span, message: format!("{path}: {message}") }]
+                        vec![Diagnostic {
+                            span: import_token.span,
+                            message: format!("{path}: {message}"),
+                        }]
                     })?;
                 imports.push((imported_path, import_span));
                 index += 2;
-                if tokens.get(index).map(|token| token.kind) == Some(Kind::Semicolon) { index += 1; }
+                if tokens.get(index).map(|token| token.kind) == Some(Kind::Semicolon) {
+                    index += 1;
+                }
                 continue;
             }
             if import_token.kind == Kind::Identifier {
-                // v11: import lumex.std / lumex.ui ... - treat as built-in namespace import (no file load)
+                // Namespace import: `import lumex.widgets[.sub.module]`
+                // Collect the full dotted path, then register as a lumex stdlib import.
+                let import_span = import_token.span;
+                let mut parts = vec![import_token.text.clone()];
                 index += 2;
-                while matches!(tokens.get(index).map(|t| t.kind), Some(Kind::Dot) | Some(Kind::DoubleColon) | Some(Kind::Star)) {
+                while matches!(
+                    tokens.get(index).map(|t| t.kind),
+                    Some(Kind::Dot) | Some(Kind::DoubleColon) | Some(Kind::Star)
+                ) {
                     index += 1;
-                    if matches!(tokens.get(index).map(|t| t.kind), Some(Kind::Identifier) | Some(Kind::Star)) { index += 1; }
+                    if let Some(tok) = tokens.get(index) {
+                        if matches!(tok.kind, Kind::Identifier | Kind::Star) {
+                            parts.push(tok.text.clone());
+                            index += 1;
+                        }
+                    }
                 }
-                if tokens.get(index).map(|token| token.kind) == Some(Kind::Semicolon) { index += 1; }
+                if tokens.get(index).map(|token| token.kind) == Some(Kind::Semicolon) {
+                    index += 1;
+                }
+                let ns = parts.join(".");
+                // Validate lumex.widgets sub-paths for typo detection.
+                // Other lumex.* namespaces (lumex.std, lumex.ui, etc.) are accepted silently
+                // as built-in namespaces that require no file load.
+                if ns.starts_with("lumex.widgets.") {
+                    let catalog = crate::lumex_widget_specs::widget_catalog();
+                    let known_modules: Vec<&str> = catalog.widgets.values()
+                        .map(|w| w.module.as_str())
+                        .collect();
+                    let is_valid = known_modules.iter().any(|m| m.starts_with(&ns) || ns.starts_with(m));
+                    if !is_valid {
+                        return Err(vec![Diagnostic {
+                            span: import_span,
+                            message: format!(
+                                "{path}: unknown widget module '{ns}'; valid modules start with 'lumex.widgets'"
+                            ),
+                        }]);
+                    }
+                }
+                if ns.starts_with("lumex.") {
+                    state.lumex_imports.push(ns);
+                }
                 continue;
             }
             return Err(vec![Diagnostic {
@@ -6137,6 +8904,68 @@ fn compile_tokens(
     }
 }
 
+fn load_project_program(
+    source: &str,
+    modules: &HashMap<String, String>,
+) -> Result<(Program, HashMap<usize, String>), (Vec<Diagnostic>, HashMap<usize, String>)> {
+    let mut normalized_modules = HashMap::new();
+    for (path, module_source) in modules {
+        let normalized_path = normalize_module_path("", path).map_err(|message| {
+            (
+                vec![Diagnostic {
+                    span: Span { line: 1, column: 1 },
+                    message: format!("invalid module path '{path}': {message}"),
+                }],
+                HashMap::new(),
+            )
+        })?;
+        if normalized_modules
+            .insert(normalized_path.clone(), module_source.as_str())
+            .is_some()
+        {
+            return Err((
+                vec![Diagnostic {
+                    span: Span { line: 1, column: 1 },
+                    message: format!("duplicate module path '{normalized_path}'"),
+                }],
+                HashMap::new(),
+            ));
+        }
+    }
+
+    let mut state = ModuleLoadState {
+        modules: normalized_modules,
+        active: Vec::new(),
+        visited: HashMap::new(),
+        tokens: Vec::new(),
+        source_files: HashMap::new(),
+        next_line: 0,
+        total_bytes: 0,
+        lumex_imports: Vec::new(),
+    };
+    if let Err(diagnostics) = load_module("main.lumex", source, &mut state) {
+        return Err((diagnostics, state.source_files));
+    }
+    let eof_span = state
+        .tokens
+        .last()
+        .map(|token| token.span)
+        .unwrap_or(Span { line: 1, column: 1 });
+    state.tokens.push(Token {
+        kind: Kind::Eof,
+        text: String::new(),
+        span: Span {
+            line: eof_span.line.saturating_add(1),
+            column: 1,
+        },
+    });
+    let source_files = state.source_files;
+    let program = Parser::new(state.tokens)
+        .parse()
+        .map_err(|diagnostic| (vec![diagnostic], source_files.clone()))?;
+    Ok((program, source_files))
+}
+
 pub fn compile_project(
     source: &str,
     modules: &HashMap<String, String>,
@@ -6178,6 +9007,7 @@ pub fn compile_project(
         source_files: HashMap::new(),
         next_line: 0,
         total_bytes: 0,
+        lumex_imports: Vec::new(),
     };
     if let Err(diagnostics) = load_module("main.lumex", source, &mut state) {
         return compile_failure(diagnostics, 0);
@@ -6198,6 +9028,16 @@ pub fn compile_project(
     compile_tokens(state.tokens, target, &state.source_files)
 }
 
+pub fn link_native_executable(
+    _object: &[u8],
+    target_triple: &str,
+    _output_path: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    Err(format!(
+        "native executable linking is unavailable for target '{target_triple}'"
+    ))
+}
+
 #[cfg(test)]
 fn compile_and_run(source: &str, target: &str) -> CompileResult {
     compile_project(source, &HashMap::new(), target)
@@ -6206,7 +9046,10 @@ fn compile_and_run(source: &str, target: &str) -> CompileResult {
 #[cfg(test)]
 mod tests {
     use super::{
-        compile_and_run, compile_project, MAX_PARSE_DEPTH, MAX_SOURCE_BYTES, MAX_STRING_BYTES,
+        catalog_builtin_signature, catalog_builtins, compile_and_run, compile_project,
+        format_value, production_catalog_builtin, production_error_value,
+        production_external_symbol, simulate_catalog_builtin, ProjectRuntime, Type, Value,
+        MAX_PARSE_DEPTH, MAX_SOURCE_BYTES, MAX_STRING_BYTES,
     };
     use std::collections::HashMap;
 
@@ -6224,7 +9067,7 @@ pubx fnx main() : void {
         total = add(total, i)
         i = i + 1
     }
-    lx_print("total=" + lx_str(total))
+    print("total=" + str(total))
 }
 "#;
         let result = compile_and_run(source, "test");
@@ -6233,6 +9076,86 @@ pubx fnx main() : void {
         assert!(result.ast_nodes > 0);
         assert_eq!(result.native_codegen_status, "emitted");
         assert!(result.output_binary_size_bytes > 0);
+    }
+
+    #[test]
+    fn project_runtime_keeps_store_state_between_ui_events() {
+        let source = r#"
+module sample.main
+
+store AppStore
+    var count: lx_i32 = 0
+    var label: lx_str = "Count: 0"
+
+pub fn main() -> void
+    return
+
+pub fn increment() -> void
+    AppStore.count = AppStore.count + 1
+    AppStore.label = "Count: " + lx_str(AppStore.count)
+    return
+
+pub fn updateLabel(value: lx_str) -> void
+    AppStore.label = value
+    return
+"#;
+        let mut runtime = ProjectRuntime::from_project(source, &HashMap::new())
+            .expect("project with a store should initialize");
+        let initial = runtime.store_snapshot();
+        assert_eq!(initial["AppStore.count"], "0");
+        assert_eq!(initial["AppStore.label"], "Count: 0");
+
+        let after_increment = runtime
+            .dispatch_ui_event("increment", &Default::default())
+            .unwrap();
+        assert_eq!(after_increment["AppStore.count"], "1");
+        assert_eq!(after_increment["AppStore.label"], "Count: 1");
+
+        let mut payload = std::collections::BTreeMap::new();
+        payload.insert("value".to_string(), "updated".to_string());
+        let after_update = runtime.dispatch_ui_event("updateLabel", &payload).unwrap();
+        assert_eq!(after_update["AppStore.label"], "updated");
+        assert_eq!(after_update["AppStore.count"], "1");
+    }
+
+    #[test]
+    fn path_join_accepts_the_documented_list_of_segments() {
+        let source = r#"
+pub fn main() -> Void
+    print(path_join(["root", "main.lumex"]))
+    return
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(
+            result.execution_output,
+            format!("root{}main.lumex\n", std::path::MAIN_SEPARATOR)
+        );
+    }
+
+    #[test]
+    fn ui_boolean_handlers_use_the_checked_payload_before_input_value() {
+        let source = r#"
+store AppStore
+    var enabled: Bool = true
+
+pub fn main() -> Void
+    return
+
+pub fn updateEnabled(value: Bool) -> Void
+    AppStore.enabled = value
+    return
+"#;
+        let mut runtime = ProjectRuntime::from_project(source, &HashMap::new())
+            .expect("project with a boolean store should initialize");
+        let mut payload = std::collections::BTreeMap::new();
+        payload.insert("value".to_string(), "on".to_string());
+        payload.insert("checked".to_string(), "false".to_string());
+
+        let state = runtime
+            .dispatch_ui_event("updateEnabled", &payload)
+            .unwrap();
+        assert_eq!(state["AppStore.enabled"], "false");
     }
 
     #[test]
@@ -6249,9 +9172,9 @@ pubx lx_store AppStore {
 }
 
 pubx lx_ui_screen DashboardScreen(fps_cap: 240) {
-    lx_view_root(fps_cap: 240) {
-        lx_panel(pad: 16.0) {
-            lx_label(AppStore.title, size: 20.0)
+    Scaffold(fps_cap: 240) {
+        Container(pad: 16.0) {
+            Text(AppStore.title, size: 20.0)
         }
     }
 }
@@ -6259,6 +9182,161 @@ pubx lx_ui_screen DashboardScreen(fps_cap: 240) {
         let result = compile_and_run(source, "test");
         assert!(result.success, "{:?}", result.diagnostics);
         assert!(result.ast_nodes > 0);
+    }
+
+    #[test]
+    fn resolves_material_icon_and_color_constants() {
+        let source = r#"
+pubx fnx main() : void {
+    lx_print(Icons.home)
+    lx_print(Colors.black)
+    lx_print(Colors.red.shade500)
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        assert_eq!(
+            result.execution_output,
+            "Icons.home\nColors.black\nColors.red.shade500\n"
+        );
+    }
+
+    #[test]
+    fn compiles_complete_tutorial_examples() {
+        let sources = [
+            r#"
+pubx lx_store VariableStore {
+    lx_keep_state mutv owner: lx_str = "Ada"
+    lx_keep_state mutv visits: lx_u32 = 1
+}
+pubx fnx main() : lx_str {
+    fixv app_name: lx_str = "Lumex"
+    let local_count: lx_i32 = 2
+    mutv total: lx_i32 = local_count + 3
+    total = total + 1
+    lx_log_info(app_name + ":" + lx_str(total))
+    giv app_name
+}
+"#,
+            r#"
+pubx fnx types_demo() : lx_str {
+    fixv count: lx_i32 = 7
+    fixv big: lx_i64 = 9000000000
+    fixv unsigned: lx_u32 = 42
+    fixv huge: lx_u64 = 18446744073709551615
+    fixv ratio: lx_f32 = 1.5
+    fixv precise: lx_f64 = 3.14159
+    fixv ready: lx_bool = true
+    fixv label: lx_str = "types"
+    fixv values: lx_list<lx_i32> = [1, 2, 3]
+    fixv scores: lx_map<lx_str, lx_i32> = {"a": 1}
+    lx_log_info(label + "=" + lx_str(count))
+    giv label
+}
+pubx fnx main() : lx_str { giv types_demo() }
+"#,
+            r#"
+pubx fnx add(a: lx_i32, b: lx_i32) : lx_i32 { giv a + b }
+pubx fnx factorial(n: lx_i32) : lx_i32 {
+    if n <= 1 { giv 1 }
+    giv n * factorial(n - 1)
+}
+pubx fnx guard_positive(value: lx_i32) : void {
+    if value <= 0 { giv }
+    lx_log_info("value=" + lx_str(value))
+}
+pubx fnx double(value: lx_i32) : lx_i32 { giv value * 2 }
+pubx fnx main() : lx_i32 {
+    guard_positive(8)
+    giv add(double(4), factorial(3))
+}
+"#,
+            r#"
+pubx lx_ui_screen ColorCatalogScreen {
+    Scaffold(fps_cap: 240) {
+        Container(pad: 16.0, color: Colors.deepPurple.shade500) {
+            Text("All Material Colors", color: Colors.white, size: 20.0)
+        }
+    }
+}
+"#,
+            r#"
+pubx lx_ui_screen IconCatalogScreen {
+    Scaffold(fps_cap: 240) {
+        Row(gap: 12.0) {
+            Icon(Icons.home, color: Colors.blue)
+            Icon(Icons.favorite, color: Colors.red)
+            Icon(Icons.star, color: Colors.amber)
+        }
+    }
+}
+"#,
+        ];
+        for (index, source) in sources.iter().enumerate() {
+            let result = compile_and_run(source, "test");
+            assert!(result.success, "example {index}: {:?}", result.diagnostics);
+        }
+    }
+
+    #[test]
+    fn accepts_approved_identifier_styles() {
+        let source = r#"
+pubx fnx camelCase(totalCount: lx_i32) : lx_i32 {
+    let lower: lx_i32 = totalCount
+    fixv snake_case: lx_i32 = lower
+    giv snake_case
+}
+
+pubx fnx lower_snake_case() : void {
+    let localValue: lx_i32 = 1
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+    }
+
+    #[test]
+    fn rejects_disallowed_variable_names() {
+        let source = r#"
+fnx runChecks() : void {
+    let BadName: lx_i32 = 1
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.contains("variable 'BadName' must use camelCase")));
+    }
+
+    #[test]
+    fn rejects_disallowed_function_names() {
+        let source = r#"
+fnx BadFunction() : void {
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.contains("function 'BadFunction' must use camelCase")));
+    }
+
+    #[test]
+    fn rejects_non_pascal_ui_widget_name() {
+        let source = r#"
+pub screen home_screen {
+    col { text "ok" }
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(!result.success);
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.contains("UI widget 'home_screen' must use PascalCase")));
     }
 
     #[test]
@@ -6283,6 +9361,150 @@ pub screen ShopScreen {
 "#;
         let result = compile_and_run(source, "test");
         assert!(result.success, "{:?}", result.diagnostics);
+    }
+
+    #[test]
+    fn catalog_builtin_signatures_cover_full_standard_library() {
+        let catalog = catalog_builtins();
+        assert!(
+            catalog.len() >= 1200,
+            "catalog has {} entries",
+            catalog.len()
+        );
+        assert!(catalog_builtin_signature("str_split").is_some());
+        assert!(catalog_builtin_signature("str_split").is_some());
+        assert!(catalog_builtin_signature("std_catalog_1200_ready").is_some());
+    }
+
+    #[test]
+    fn every_catalog_symbol_simulates_with_a_typed_value() {
+        for (name, (parameters, return_type)) in catalog_builtins().iter() {
+            let arguments = vec![Value::String("lumex".to_string()); parameters.len()];
+            let value = simulate_catalog_builtin(name, &arguments, return_type);
+            assert_eq!(value.ty(), *return_type, "wrong type for {name}");
+            let _ = format_value(&value);
+        }
+    }
+
+    #[test]
+    fn executes_catalog_builtins_and_catalog_widgets() {
+        let source = r#"
+pubx fnx main() : void {
+    lx_print(lx_str(str_split("a,b", ",")))
+    lx_print(lx_str(rand_u64()))
+    lx_print(lx_str(TreeSliver("child")))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        let lines: Vec<_> = result.execution_output.lines().collect();
+        assert_eq!(lines.get(0).copied(), Some("[a, b]"));
+        assert!(lines
+            .get(1)
+            .is_some_and(|line| line.chars().all(|c| c.is_ascii_digit())));
+        assert_eq!(lines.get(2).copied(), Some("<TreeSliver />"));
+    }
+
+    #[test]
+    fn executes_local_simulators_for_crypto_encoding_and_cloud() {
+        let source = r#"
+pubx fnx main() : void {
+    lx_print(lx_str(sha256("lumex")))
+    lx_print(lx_str(base64_encode("lumex")))
+    lx_print(lx_str(cloud_deploy_app("android", "prod")))
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
+        let lines: Vec<_> = result.execution_output.lines().collect();
+        assert_eq!(
+            lines.get(0).copied(),
+            Some("fa6baa7bff2915f62fd096294738ac84978487147d21f6b33daaaf55b0175784")
+        );
+        assert_eq!(lines.get(1).copied(), Some("bHVtZXg="));
+        assert_eq!(
+            lines.get(2).copied(),
+            Some("{args: android|prod, name: cloud_deploy_app, status: simulated}")
+        );
+    }
+
+    #[test]
+    fn production_hmac_sha256_matches_rfc_vector() {
+        let value = production_catalog_builtin(
+            "hmac_sha256",
+            &[
+                Value::String("key".to_string()),
+                Value::String("The quick brown fox jumps over the lazy dog".to_string()),
+            ],
+            &Type::Str,
+        )
+        .expect("production HMAC is implemented");
+        assert_eq!(
+            value,
+            Value::String(
+                "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8".to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn production_unsupported_symbols_do_not_return_simulated_values() {
+        let value = production_error_value(&Type::Str, "no production implementation for 'x'");
+        assert!(format!("{value:?}").contains("production-error"));
+    }
+
+    #[test]
+    #[ignore]
+    fn production_external_symbol_uses_adapter_response() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind adapter");
+        let port = listener.local_addr().expect("adapter address").port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept adapter request");
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 4096];
+            let header_end = loop {
+                let count = std::io::Read::read(&mut stream, &mut buffer).expect("read request");
+                request.extend_from_slice(&buffer[..count]);
+                if let Some(position) = request.windows(4).position(|window| window == b"\r\n\r\n")
+                {
+                    break position;
+                }
+            };
+            let request_headers =
+                String::from_utf8_lossy(&request[..header_end]).to_ascii_lowercase();
+            let content_length = request_headers
+                .lines()
+                .find_map(|line| {
+                    line.strip_prefix("content-length:")
+                        .map(|value| value.trim().parse::<usize>().expect("content length"))
+                })
+                .unwrap_or(0);
+            while request.len() < header_end + 4 + content_length {
+                let count = std::io::Read::read(&mut stream, &mut buffer).expect("read body");
+                request.extend_from_slice(&buffer[..count]);
+            }
+            let body = b"{\"value\":424242}";
+            let response_headers = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            std::io::Write::write_all(&mut stream, response_headers.as_bytes())
+                .expect("write headers");
+            std::io::Write::write_all(&mut stream, body).expect("write body");
+        });
+        std::env::set_var(
+            "LUMEX_STDLIB_ADAPTER_URL",
+            format!("http://127.0.0.1:{port}/symbol"),
+        );
+        let value = production_external_symbol(
+            "checksum_crc32",
+            &[Value::String("abc".to_string())],
+            &Type::U32,
+        )
+        .expect("adapter value");
+        std::env::remove_var("LUMEX_STDLIB_ADAPTER_URL");
+        server.join().expect("adapter thread");
+        assert_eq!(format_value(&value), "424242", "value={value:?}");
     }
 
     #[test]
@@ -7440,8 +10662,30 @@ pub fn main() -> void {
     fn formats_lumex_source_with_80_col_wrap_and_ast_check() {
         let raw = "pub fn main() -> void {\nfixv total = 10 + 20 + 30 + 40 + 50 + 60 + 70 + 80 + 90 + 100 + 110 + 120\n}\n";
         let formatted = super::format_lumex_source(raw).expect("fmt succeeds");
-        assert!(formatted.lines().all(|line| line.len() <= 80), "{formatted}");
-        assert!(formatted.contains("    fixv total"));
+        assert!(
+            formatted.lines().all(|line| line.len() <= 80),
+            "{formatted}"
+        );
+        assert!(formatted.contains("  fixv total"));
+    }
+
+    #[test]
+    fn accepts_edition_2_binding_and_class_aliases() {
+        let source = r#"
+module lumex.demo.edition2
+
+class Point
+  x: Int
+
+fn main() -> Void {
+  const name: String = "edition2"
+  var count: Int = 1
+  count = count + 1
+  print(name)
+}
+"#;
+        let result = compile_and_run(source, "test");
+        assert!(result.success, "{:?}", result.diagnostics);
     }
 
     #[test]
@@ -7500,6 +10744,8 @@ pub fn main() -> void
 "#;
         let result = compile_and_run(source, "test");
         assert!(result.success, "{:?}", result.diagnostics);
-        assert!(result.execution_output.contains("d10_12_ok:val:k1:UEFI-x86_64:240Hz:ZeroGC"));
+        assert!(result
+            .execution_output
+            .contains("d10_12_ok:val:k1:UEFI-x86_64:240Hz:ZeroGC"));
     }
 }
