@@ -1,0 +1,4 @@
+module lumex_tutorial.frontend.app
+
+pub fn frontend_boot(app_name: String) -> String
+    return app_name + " UI Ready (240Hz)"

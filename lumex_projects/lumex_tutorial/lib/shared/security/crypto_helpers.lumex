@@ -1,0 +1,4 @@
+module lumex_tutorial.shared.security
+
+pub fn safe_token_preview(raw: String) -> String
+    return redact_secret(raw)

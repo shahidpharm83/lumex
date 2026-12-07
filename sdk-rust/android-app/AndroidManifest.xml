@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.lumex.android">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+    <!-- The IDE's agent and build tools call the Lumex backend over HTTP. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="Lumex" android:hasCode="false" android:usesCleartextTraffic="true">
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout">
+            <meta-data android:name="android.app.lib_name" android:value="lumex_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

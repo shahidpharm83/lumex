@@ -1,0 +1,15 @@
+module lumex_ide.backend.agent.agent_store
+
+// Agent state kept between requests. Lists in stores do not persist here, so the
+// retrieval index and cooldowns are kept as delimited strings.
+store AgentState
+    // Retrieval chunks: each chunk is "@@CHUNK@@" + "<path>:<first line>" + newline + text.
+    var index_text: String = ""
+    var index_count: Int = 0
+    var indexed: Bool = false
+    // Keys on cooldown: "<provider>|<key>|<unix ms>;" entries.
+    var cooldowns: String = ""
+    var completion_tokens: Int = 0
+    var requests: Int = 0
+    // Source labels of the last retrieval, comma-separated.
+    var last_sources: String = ""

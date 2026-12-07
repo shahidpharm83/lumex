@@ -1,0 +1,6 @@
+module lumex_ide.target.web
+
+import "../main.lumex"
+
+pub fn target_boot() -> String
+    return "Target booted: web"

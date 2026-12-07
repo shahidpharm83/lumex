@@ -1,0 +1,465 @@
+module lumex.widgets.core.buttons
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — BUTTON WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── ElevatedButton ──────────────────────────────────────────────────────────
+widget ElevatedButton
+    prop child: Widget?
+    prop style: ButtonStyle?
+    prop statesController: MaterialStatesController?
+    prop clipBehavior: Clip?
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    event onPressed: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── FilledButton ────────────────────────────────────────────────────────────
+widget FilledButton
+    prop child: Widget?
+    prop style: ButtonStyle?
+    prop statesController: MaterialStatesController?
+    prop clipBehavior: Clip?
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    event onPressed: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── FilledButton.tonal ──────────────────────────────────────────────────────
+widget FilledButtonTonal
+    prop child: Widget?
+    prop style: ButtonStyle?
+    prop statesController: MaterialStatesController?
+    prop clipBehavior: Clip?
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    event onPressed: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── OutlinedButton ──────────────────────────────────────────────────────────
+widget OutlinedButton
+    prop child: Widget?
+    prop style: ButtonStyle?
+    prop statesController: MaterialStatesController?
+    prop clipBehavior: Clip?
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    event onPressed: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── TextButton ──────────────────────────────────────────────────────────────
+widget TextButton
+    prop child: Widget?
+    prop style: ButtonStyle?
+    prop statesController: MaterialStatesController?
+    prop clipBehavior: Clip?
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    event onPressed: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── IconButton ──────────────────────────────────────────────────────────────
+widget IconButton
+    required prop icon: Widget
+    prop iconSize: Float?
+    prop visualDensity: VisualDensity?
+    prop padding: EdgeInsetsGeometry = EdgeInsets.all(8.0)
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop splashRadius: Float?
+    prop color: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop highlightColor: Color?
+    prop splashColor: Color?
+    prop disabledColor: Color?
+    prop mouseCursor: MouseCursor = SystemMouseCursors.click
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop tooltip: String?
+    prop enableFeedback: Bool?
+    prop constraints: BoxConstraints?
+    prop style: ButtonStyle?
+    prop isSelected: Bool?
+    prop selectedIcon: Widget?
+    prop statesController: MaterialStatesController?
+    event onPressed: Fn() -> Void?
+
+// ─── FloatingActionButton ────────────────────────────────────────────────────
+widget FloatingActionButton
+    prop child: Widget?
+    prop tooltip: String?
+    prop foregroundColor: Color?
+    prop backgroundColor: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop splashColor: Color?
+    prop heroTag: Object? = const _DefaultHeroTag()
+    prop elevation: Float?
+    prop focusElevation: Float?
+    prop hoverElevation: Float?
+    prop highlightElevation: Float?
+    prop disabledElevation: Float?
+    prop mouseCursor: MouseCursor = SystemMouseCursors.click
+    prop mini: Bool = false
+    prop shape: ShapeBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop isExtended: Bool = false
+    prop enableFeedback: Bool?
+    event onPressed: Fn() -> Void?
+
+// ─── FloatingActionButton.extended ───────────────────────────────────────────
+widget FloatingActionButtonExtended
+    required prop label: Widget
+    prop icon: Widget?
+    prop tooltip: String?
+    prop foregroundColor: Color?
+    prop backgroundColor: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop splashColor: Color?
+    prop heroTag: Object?
+    prop elevation: Float?
+    prop focusElevation: Float?
+    prop hoverElevation: Float?
+    prop highlightElevation: Float?
+    prop disabledElevation: Float?
+    prop mouseCursor: MouseCursor = SystemMouseCursors.click
+    prop shape: ShapeBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop isExtended: Bool = true
+    prop extendedIconLabelSpacing: Float?
+    prop extendedPadding: EdgeInsetsGeometry?
+    prop extendedTextStyle: TextStyle?
+    prop enableFeedback: Bool?
+    event onPressed: Fn() -> Void?
+
+// ─── FloatingActionButton.small ──────────────────────────────────────────────
+widget FloatingActionButtonSmall
+    prop child: Widget?
+    prop tooltip: String?
+    prop foregroundColor: Color?
+    prop backgroundColor: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop splashColor: Color?
+    prop heroTag: Object?
+    prop elevation: Float?
+    prop focusElevation: Float?
+    prop hoverElevation: Float?
+    prop disabledElevation: Float?
+    prop mouseCursor: MouseCursor = SystemMouseCursors.click
+    prop shape: ShapeBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop enableFeedback: Bool?
+    event onPressed: Fn() -> Void?
+
+// ─── FloatingActionButton.large ──────────────────────────────────────────────
+widget FloatingActionButtonLarge
+    prop child: Widget?
+    prop tooltip: String?
+    prop foregroundColor: Color?
+    prop backgroundColor: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop splashColor: Color?
+    prop heroTag: Object?
+    prop elevation: Float?
+    prop focusElevation: Float?
+    prop hoverElevation: Float?
+    prop disabledElevation: Float?
+    prop mouseCursor: MouseCursor = SystemMouseCursors.click
+    prop shape: ShapeBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop enableFeedback: Bool?
+    event onPressed: Fn() -> Void?
+
+// ─── BackButton ──────────────────────────────────────────────────────────────
+widget BackButton
+    prop color: Color?
+    prop style: ButtonStyle?
+    event onPressed: Fn() -> Void?
+
+// ─── CloseButton ─────────────────────────────────────────────────────────────
+widget CloseButton
+    prop color: Color?
+    prop style: ButtonStyle?
+    event onPressed: Fn() -> Void?
+
+// ─── DrawerButton ────────────────────────────────────────────────────────────
+widget DrawerButton
+    prop color: Color?
+    prop style: ButtonStyle?
+    event onPressed: Fn() -> Void?
+
+// ─── EndDrawerButton ─────────────────────────────────────────────────────────
+widget EndDrawerButton
+    prop color: Color?
+    prop style: ButtonStyle?
+    event onPressed: Fn() -> Void?
+
+// ─── MaterialButton ──────────────────────────────────────────────────────────
+widget MaterialButton
+    prop child: Widget?
+    prop textColor: Color?
+    prop textTheme: ButtonTextTheme?
+    prop disabledColor: Color?
+    prop disabledTextColor: Color?
+    prop color: Color?
+    prop splashColor: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop highlightColor: Color?
+    prop elevation: Float?
+    prop focusElevation: Float?
+    prop hoverElevation: Float?
+    prop highlightElevation: Float?
+    prop disabledElevation: Float?
+    prop colorBrightness: Brightness?
+    prop padding: EdgeInsetsGeometry?
+    prop visualDensity: VisualDensity?
+    prop shape: ShapeBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop animationDuration: Duration?
+    prop minWidth: Float?
+    prop height: Float?
+    prop enableFeedback: Bool = true
+    event onPressed: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onHighlightChanged: Fn(Bool) -> Void?
+    event onHover: Fn(Bool) -> Void?
+
+// ─── ToggleButtons ───────────────────────────────────────────────────────────
+widget ToggleButtons
+    required prop children: List<Widget>
+    required prop isSelected: List<Bool>
+    prop mouseCursor: MouseCursor = SystemMouseCursors.click
+    prop tapTargetSize: MaterialTapTargetSize?
+    prop textStyle: TextStyle?
+    prop constraints: BoxConstraints?
+    prop color: Color?
+    prop selectedColor: Color?
+    prop disabledColor: Color?
+    prop fillColor: Color?
+    prop focusColor: Color?
+    prop highlightColor: Color?
+    prop hoverColor: Color?
+    prop splashColor: Color?
+    prop focusNodes: List<FocusNode>?
+    prop renderBorder: Bool = true
+    prop direction: Axis = Axis.horizontal
+    prop verticalDirection: VerticalDirection = VerticalDirection.down
+    prop borderColor: Color?
+    prop selectedBorderColor: Color?
+    prop disabledBorderColor: Color?
+    prop borderRadius: BorderRadius?
+    prop borderWidth: Float?
+    event onPressed: Fn(Int) -> Void?
+
+// ─── SegmentedButton ─────────────────────────────────────────────────────────
+widget SegmentedButton<T>
+    required prop segments: List<ButtonSegment<T>>
+    required prop selected: Set<T>
+    prop multiSelectionEnabled: Bool = false
+    prop emptySelectionAllowed: Bool = false
+    prop style: ButtonStyle?
+    prop showSelectedIcon: Bool = true
+    prop selectedIcon: Widget?
+    prop expandedInsets: EdgeInsets?
+    event onSelectionChanged: Fn(Set<T>) -> Void?
+
+// ─── ButtonBar ───────────────────────────────────────────────────────────────
+widget ButtonBar
+    prop alignment: MainAxisAlignment?
+    prop mainAxisSize: MainAxisSize?
+    prop buttonTextTheme: ButtonTextTheme?
+    prop buttonMinWidth: Float?
+    prop buttonHeight: Float?
+    prop buttonPadding: EdgeInsetsGeometry?
+    prop buttonAlignedDropdown: Bool?
+    prop layoutBehavior: ButtonBarLayoutBehavior?
+    prop overflowDirection: VerticalDirection?
+    prop overflowButtonSpacing: Float?
+    prop children: List<Widget> = []
+
+// ─── InkWell ─────────────────────────────────────────────────────────────────
+widget InkWell
+    prop child: Widget?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop highlightColor: Color?
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop splashColor: Color?
+    prop splashFactory: InteractiveInkFeatureFactory?
+    prop radius: Float?
+    prop borderRadius: BorderRadius?
+    prop customBorder: ShapeBorder?
+    prop enableFeedback: Bool = true
+    prop excludeFromSemantics: Bool = false
+    prop focusNode: FocusNode?
+    prop canRequestFocus: Bool = true
+    prop autofocus: Bool = false
+    prop statesController: MaterialStatesController?
+    prop hoverDuration: Duration?
+    event onTap: Fn() -> Void?
+    event onTapDown: Fn(TapDownDetails) -> Void?
+    event onTapUp: Fn(TapUpDetails) -> Void?
+    event onTapCancel: Fn() -> Void?
+    event onDoubleTap: Fn() -> Void?
+    event onDoubleTapDown: Fn(TapDownDetails) -> Void?
+    event onDoubleTapCancel: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onLongPressDown: Fn(LongPressDownDetails) -> Void?
+    event onLongPressCancel: Fn() -> Void?
+    event onLongPressUp: Fn() -> Void?
+    event onLongPressMoveUpdate: Fn(LongPressMoveUpdateDetails) -> Void?
+    event onLongPressStart: Fn(LongPressStartDetails) -> Void?
+    event onLongPressEnd: Fn(LongPressEndDetails) -> Void?
+    event onHighlightChanged: Fn(Bool) -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+    event onSecondaryTap: Fn() -> Void?
+    event onSecondaryTapUp: Fn(TapUpDetails) -> Void?
+    event onSecondaryTapDown: Fn(TapDownDetails) -> Void?
+    event onSecondaryTapCancel: Fn() -> Void?
+
+// ─── InkResponse ─────────────────────────────────────────────────────────────
+widget InkResponse
+    prop child: Widget?
+    prop containedInkWell: Bool = false
+    prop highlightShape: BoxShape = BoxShape.circle
+    prop radius: Float?
+    prop borderRadius: BorderRadius?
+    prop customBorder: ShapeBorder?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop highlightColor: Color?
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop splashColor: Color?
+    prop splashFactory: InteractiveInkFeatureFactory?
+    prop enableFeedback: Bool = true
+    prop excludeFromSemantics: Bool = false
+    prop focusNode: FocusNode?
+    prop canRequestFocus: Bool = true
+    prop autofocus: Bool = false
+    prop hoverDuration: Duration?
+    event onTap: Fn() -> Void?
+    event onTapDown: Fn(TapDownDetails) -> Void?
+    event onTapUp: Fn(TapUpDetails) -> Void?
+    event onTapCancel: Fn() -> Void?
+    event onDoubleTap: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onHighlightChanged: Fn(Bool) -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+    event onSecondaryTap: Fn() -> Void?
+    event onSecondaryTapDown: Fn(TapDownDetails) -> Void?
+    event onSecondaryTapUp: Fn(TapUpDetails) -> Void?
+    event onSecondaryTapCancel: Fn() -> Void?
+
+// ─── GestureDetector ─────────────────────────────────────────────────────────
+widget GestureDetector
+    prop child: Widget?
+    prop behavior: HitTestBehavior?
+    prop excludeFromSemantics: Bool = false
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop trackpadScrollCausesScale: Bool = false
+    prop trackpadScrollToScaleFactor: Offset = kDefaultTrackpadScrollToScaleFactor
+    event onTap: Fn() -> Void?
+    event onTapDown: Fn(TapDownDetails) -> Void?
+    event onTapUp: Fn(TapUpDetails) -> Void?
+    event onTapCancel: Fn() -> Void?
+    event onSecondaryTap: Fn() -> Void?
+    event onSecondaryTapDown: Fn(TapDownDetails) -> Void?
+    event onSecondaryTapUp: Fn(TapUpDetails) -> Void?
+    event onSecondaryTapCancel: Fn() -> Void?
+    event onTertiaryTapDown: Fn(TapDownDetails) -> Void?
+    event onTertiaryTapUp: Fn(TapUpDetails) -> Void?
+    event onTertiaryTapCancel: Fn() -> Void?
+    event onDoubleTap: Fn() -> Void?
+    event onDoubleTapDown: Fn(TapDownDetails) -> Void?
+    event onDoubleTapCancel: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onLongPressDown: Fn(LongPressDownDetails) -> Void?
+    event onLongPressCancel: Fn() -> Void?
+    event onLongPressStart: Fn(LongPressStartDetails) -> Void?
+    event onLongPressMoveUpdate: Fn(LongPressMoveUpdateDetails) -> Void?
+    event onLongPressUp: Fn() -> Void?
+    event onLongPressEnd: Fn(LongPressEndDetails) -> Void?
+    event onSecondaryLongPress: Fn() -> Void?
+    event onSecondaryLongPressDown: Fn(LongPressDownDetails) -> Void?
+    event onSecondaryLongPressCancel: Fn() -> Void?
+    event onSecondaryLongPressStart: Fn(LongPressStartDetails) -> Void?
+    event onSecondaryLongPressMoveUpdate: Fn(LongPressMoveUpdateDetails) -> Void?
+    event onSecondaryLongPressUp: Fn() -> Void?
+    event onSecondaryLongPressEnd: Fn(LongPressEndDetails) -> Void?
+    event onTertiaryLongPress: Fn() -> Void?
+    event onVerticalDragDown: Fn(DragDownDetails) -> Void?
+    event onVerticalDragStart: Fn(DragStartDetails) -> Void?
+    event onVerticalDragUpdate: Fn(DragUpdateDetails) -> Void?
+    event onVerticalDragEnd: Fn(DragEndDetails) -> Void?
+    event onVerticalDragCancel: Fn() -> Void?
+    event onHorizontalDragDown: Fn(DragDownDetails) -> Void?
+    event onHorizontalDragStart: Fn(DragStartDetails) -> Void?
+    event onHorizontalDragUpdate: Fn(DragUpdateDetails) -> Void?
+    event onHorizontalDragEnd: Fn(DragEndDetails) -> Void?
+    event onHorizontalDragCancel: Fn() -> Void?
+    event onPanDown: Fn(DragDownDetails) -> Void?
+    event onPanStart: Fn(DragStartDetails) -> Void?
+    event onPanUpdate: Fn(DragUpdateDetails) -> Void?
+    event onPanEnd: Fn(DragEndDetails) -> Void?
+    event onPanCancel: Fn() -> Void?
+    event onScaleStart: Fn(ScaleStartDetails) -> Void?
+    event onScaleUpdate: Fn(ScaleUpdateDetails) -> Void?
+    event onScaleEnd: Fn(ScaleEndDetails) -> Void?
+    event onForcePressStart: Fn(ForcePressDetails) -> Void?
+    event onForcePressPeak: Fn(ForcePressDetails) -> Void?
+    event onForcePressUpdate: Fn(ForcePressDetails) -> Void?
+    event onForcePressEnd: Fn(ForcePressDetails) -> Void?
+
+// ─── Tooltip ─────────────────────────────────────────────────────────────────
+widget Tooltip
+    prop message: String?
+    prop richMessage: InlineSpan?
+    prop height: Float?
+    prop padding: EdgeInsetsGeometry?
+    prop margin: EdgeInsetsGeometry?
+    prop verticalOffset: Float?
+    prop preferBelow: Bool?
+    prop excludeFromSemantics: Bool?
+    prop decoration: Decoration?
+    prop textStyle: TextStyle?
+    prop textAlign: TextAlign?
+    prop waitDuration: Duration?
+    prop showDuration: Duration?
+    prop exitDuration: Duration?
+    prop enableTapToDismiss: Bool = true
+    prop triggerMode: TooltipTriggerMode?
+    prop enableFeedback: Bool?
+    prop child: Widget?
+    event onTriggered: Fn() -> Void?

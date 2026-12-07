@@ -1,0 +1,16 @@
+module lumex_ide.backend.config
+
+pub fn default_pool_size() -> Int
+    return 8
+
+pub fn min_pool_size() -> Int
+    return 2
+
+pub fn max_pool_size() -> Int
+    return 32
+
+pub fn pool_url(scheme: String, path: String) -> String
+    return scheme + "://" + path
+
+pub fn pool_label(size: Int) -> String
+    return "pool(size=" + str(size) + ")"

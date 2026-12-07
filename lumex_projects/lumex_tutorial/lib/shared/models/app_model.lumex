@@ -1,0 +1,6 @@
+module lumex_tutorial.shared.models
+
+class AppInfo
+    name: String
+    version: String
+    fps_cap: Int

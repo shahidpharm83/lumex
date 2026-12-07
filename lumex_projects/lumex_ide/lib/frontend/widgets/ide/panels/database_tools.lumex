@@ -1,0 +1,60 @@
+module lumex_ide.frontend.widgets.ide.panels.database_tools
+
+ui DatabaseToolsPanel
+    Card
+        widgetId: "database-tools"
+        Column
+            widgetId: "database-tools-content"
+            Text "DATABASE MANAGER"
+                widgetId: "database-tools-title"
+                style: bodyMedium
+            Text "Lumex ORM · schemas, query playground, seed data and backups."
+                widgetId: "database-tools-subtitle"
+                style: caption
+            Wrap
+                widgetId: "database-engine-buttons"
+                Button "SQLite"
+                    widgetId: "db-engine-sqlite"
+                    onTap: setDatabaseEngineSqlite
+                Button "Postgres"
+                    widgetId: "db-engine-postgres"
+                    onTap: setDatabaseEnginePostgres
+                Button "MySQL"
+                    widgetId: "db-engine-mysql"
+                    onTap: setDatabaseEngineMysql
+                Button "LibSQL"
+                    widgetId: "db-engine-libsql"
+                    onTap: setDatabaseEngineLibsql
+            TextField
+                widgetId: "database-connection"
+                semanticsLabel: "Connection"
+                hintText: "Local or remote database URL"
+                onChanged: updateDatabaseConnection
+            TextField
+                widgetId: "database-query"
+                semanticsLabel: "Query"
+                hintText: "SELECT * FROM users;"
+                onChanged: updateDatabaseQuery
+            Wrap
+                widgetId: "database-actions"
+                Button "Connect"
+                    widgetId: "database-connect"
+                    onTap: connectDatabase
+                Button "Run Query"
+                    widgetId: "database-run-query"
+                    onTap: runDatabaseQuery
+                Button "Seed"
+                    widgetId: "database-seed"
+                    onTap: seedDatabase
+                Button "Backup"
+                    widgetId: "database-backup"
+                    onTap: backupDatabase
+                Button "Insert ORM"
+                    widgetId: "database-insert-orm"
+                    onTap: insertOrmSnippet
+                Button "Close"
+                    widgetId: "database-close"
+                    onTap: closeDatabaseManager
+            Text "Tables: users · sessions · items · migrations"
+                widgetId: "database-tables"
+                style: caption

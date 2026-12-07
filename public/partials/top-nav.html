@@ -1,0 +1,52 @@
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between sticky top-0 z-50">
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-2">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                    <i class="fa-solid fa-bolt text-white text-lg"></i>
+                </div>
+                <span class="text-xl font-black tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">LUMEX IDE STUDIO</span>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <button onclick="openProjectWizard()" class="hidden md:flex items-center space-x-2 text-xs font-semibold px-3 py-2 rounded-lg border border-emerald-700 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/50 transition" title="Create a new Lumex project">
+                <i class="fa-solid fa-plus"></i>
+                <span>New Project</span>
+            </button>
+            <button onclick="openDatabaseManager()" class="w-9 h-9 rounded-lg border border-sky-700 bg-sky-950/40 text-sky-300 hover:bg-sky-900/50 transition flex items-center justify-center" title="Database Manager" aria-label="Database Manager">
+                <i class="fa-solid fa-database"></i>
+            </button>
+            <select id="langSelect" onchange="switchLanguage(this.value)" class="bg-slate-800 border border-slate-700 text-xs rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-indigo-500">
+                <option value="en">English</option>
+                <option value="bn">বাংলা (Bengali)</option>
+                <option value="es">Español</option>
+                <option value="ar">العربية</option>
+                <option value="hi">हिन्दी</option>
+                <option value="zh">简体中文</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+            </select>
+            <button type="button" id="sdkManagerAppBtn" onclick="sdkManagerOpen()" class="w-9 h-9 rounded-lg border border-amber-700 bg-amber-950/40 text-amber-300 hover:bg-amber-900/50 transition flex items-center justify-center" title="Virtual Device SDK Manager" aria-label="Virtual Device SDK Manager">
+                <i class="fa-solid fa-toolbox"></i>
+            </button>
+            <button onclick="runCompilation({ mode: 'build' })" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-md shadow-slate-900/30 transition flex items-center space-x-2">
+                <i class="fa-solid fa-hammer"></i>
+                <span id="btnBuildText">Build</span>
+            </button>
+            <button onclick="runCompilation()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-md shadow-indigo-600/30 transition flex items-center space-x-2">
+                <i class="fa-solid fa-play"></i>
+                <span id="btnRunText">Run</span>
+            </button>
+            <div id="runTargetSwitch" class="flex items-center gap-0.5 bg-slate-900 border border-slate-700 rounded-lg p-0.5" role="group" aria-label="Run on">
+                <button type="button" data-run-target="emulator" onclick="setRunTargetMode('emulator')" class="px-2 py-1.5 rounded-md text-[10px] font-semibold transition flex items-center gap-1 bg-indigo-600 text-white shadow" title="Run on emulator" aria-pressed="true"><i class="fa-solid fa-mobile-screen"></i><span>Emu</span></button>
+                <button type="button" data-run-target="cloud" onclick="handleCloudRunTargetClick()" class="px-2 py-1.5 rounded-md text-[10px] font-semibold transition flex items-center gap-1 text-slate-400 hover:text-slate-200 hover:bg-slate-800" title="Run on cloud GitHub Actions" aria-pressed="false"><i id="runCloudIcon" class="fa-solid fa-cloud text-slate-500"></i><span>Cloud</span><span id="runCloudAuthDot" class="inline-block h-1.5 w-1.5 rounded-full bg-slate-500" title="GitHub not connected"></span></button>
+                <button type="button" data-run-target="device" onclick="openRunTargetModal('device')" class="px-2 py-1.5 rounded-md text-[10px] font-semibold transition flex items-center gap-1 text-slate-400 hover:text-slate-200 hover:bg-slate-800" title="Run on real device over USB or wireless debugging" aria-pressed="false"><i class="fa-solid fa-plug"></i><span>Device</span></button>
+            </div>
+            <button onclick="runTests()" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-md shadow-emerald-700/30 transition flex items-center space-x-2">
+                <i class="fa-solid fa-check"></i>
+                <span>Run Tests</span>
+            </button>
+        </div>
+    </header>

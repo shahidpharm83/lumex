@@ -1,0 +1,10 @@
+module lumex_tutorial.main
+
+import lumex.std
+import "frontend/frontend_app.lumex"
+import "backend/server_main.lumex"
+
+pub fn main() -> Void
+    print(frontend_boot("lumex_tutorial"))
+    print(backend_health_banner())
+    return

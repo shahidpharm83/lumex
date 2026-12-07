@@ -1,0 +1,33 @@
+module lumex_tutorial.frontend.screens
+
+pub screen CatalogControls
+    column
+        widgetId: "catalog-controls"
+        text "Catalog controls"
+            widgetId: "catalog-controls-title"
+        TextField
+            widgetId: "email-field"
+            semanticsLabel: "Email address"
+            onChanged: updateEmail
+        Checkbox
+            widgetId: "email-opt-in"
+            title: "Send me product updates"
+            value: false
+            onChanged: setEmailOptIn
+        Switch
+            widgetId: "notifications"
+            title: "Enable notifications"
+            value: true
+            onChanged: setNotifications
+        Slider
+            widgetId: "volume"
+            min: 0
+            max: 100
+            value: 30
+            onChanged: setVolume
+        LinearProgressIndicator
+            widgetId: "upload-progress"
+            value: 0.6
+        Icon
+            widgetId: "settings-icon"
+            icon: "settings"

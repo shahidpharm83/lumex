@@ -1,0 +1,6 @@
+module lumex_tutorial.target.macos
+
+import "../lib/main.lumex"
+
+pub fn target_boot() -> String
+    return "Target booted: macos"

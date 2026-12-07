@@ -1,0 +1,40 @@
+
+    <div id="databaseModal" class="app-modal" onclick="if(event.target===this) closeDatabaseManager()">
+        <div class="app-box" style="width:min(1080px,100%)">
+            <div class="px-5 py-3 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
+                <div>
+                    <div class="text-sm font-bold text-sky-300 flex items-center gap-2"><i class="fa-solid fa-database"></i><span>Database Manager</span></div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">Lumex ORM · schemas, query playground, seed data and backups</div>
+                </div>
+                <button onclick="closeDatabaseManager()" class="text-slate-500 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="db-shell">
+                    <div class="db-sidebar">
+                        <div class="form-field mb-2"><label for="dbEngineSelect">Database type</label><select id="dbEngineSelect" onchange="dbSetEngine(this.value)"></select></div>
+                        <div id="dbEngineList" class="grid grid-cols-2 gap-1 mb-3"></div>
+                        <div class="form-field mb-3"><label for="dbConnectionSelect">Connection</label><select id="dbConnectionSelect" onchange="dbConnect()"><option value="local">local · app_data.lumexdb</option><option value="device">device · emulator</option><option value="remote">remote · staging</option></select></div>
+                        <button onclick="dbConnect()" class="w-full mb-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-[11px] font-semibold"><i class="fa-solid fa-plug mr-1"></i>Connect</button>
+                    <div class="flex items-center justify-between text-[10px] text-slate-400 mb-2"><span class="font-bold uppercase">Tables</span><button onclick="dbNewTable()" class="text-sky-400 hover:text-sky-300"><i class="fa-solid fa-plus mr-1"></i>New</button></div>
+                    <div id="dbTableList"></div>
+                    <div id="dbSchemaInfo" class="mt-4 text-[10px] text-slate-500 leading-relaxed border-t border-slate-800 pt-3"></div>
+                </div>
+                <div class="db-main">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2 text-[11px]"><span class="db-pill" id="dbStatus">connected</span><span class="text-slate-500" id="dbStats">0 tables</span></div>
+                        <div class="flex items-center gap-2 text-[10px]">
+                            <button onclick="dbRunQuery()" class="px-2.5 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white"><i class="fa-solid fa-play mr-1"></i>Run Query</button>
+                            <button onclick="dbSeed()" class="px-2.5 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white"><i class="fa-solid fa-seedling mr-1"></i>Seed</button>
+                            <button onclick="dbBackup()" class="px-2.5 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-white"><i class="fa-solid fa-download mr-1"></i>Backup</button>
+                            <button onclick="dbInsertOrm()" class="px-2.5 py-1.5 rounded bg-violet-700 hover:bg-violet-600 text-white"><i class="fa-solid fa-file-code mr-1"></i>Insert ORM</button>
+                        </div>
+                    </div>
+                    <textarea id="dbQueryEditor" class="db-query" spellcheck="false">SELECT * FROM users;</textarea>
+                    <div id="dbResults" class="db-results"></div>
+                </div>
+            </div>
+            <div class="px-5 py-3 border-t border-slate-800 bg-slate-950 flex items-center justify-between">
+                <span class="text-[10px] text-slate-500">Schema and data are auto-saved with your workspace.</span>
+                <button onclick="closeDatabaseManager()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-semibold">Close</button>
+            </div>
+        </div>
+    </div>

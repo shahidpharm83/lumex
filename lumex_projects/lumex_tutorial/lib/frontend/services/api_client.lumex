@@ -1,0 +1,4 @@
+module lumex_tutorial.frontend.services
+
+pub fn health_endpoint() -> String
+    return "/api/health"

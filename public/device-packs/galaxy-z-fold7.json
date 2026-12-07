@@ -1,0 +1,29 @@
+{
+  "schema": "lumex-device-pack/1",
+  "id": "galaxy-z-fold7",
+  "name": "Samsung Galaxy Z Fold7",
+  "vendor": "Samsung",
+  "group": "Foldable",
+  "category": "phone",
+  "os": "android",
+  "engine": "One UI 8 / Android 16 Fold",
+  "display": { "width": 1752, "height": 1976, "dpr": 2.6, "refreshHz": 120, "colorDepth": 10 },
+  "viewport": { "width": 674, "height": 760 },
+  "chrome": {
+    "bezel": 6,
+    "radius": 22,
+    "statusBar": 24,
+    "navBar": 18,
+    "cutout": { "type": "hole", "shape": "circle", "x": 0.5, "y": 11, "size": 9 },
+    "safeArea": { "top": 34, "right": 14, "bottom": 22, "left": 14 }
+  },
+  "fold": 2,
+  "hinge": {
+    "panels": 2,
+    "seamWidth": 6,
+    "angles": [180, 90, 0],
+    "postures": ["flat", "half", "cover"],
+    "coverViewport": { "width": 402, "height": 870 },
+    "coverDisplay": { "width": 1044, "height": 2262, "dpr": 2.6 }
+  }
+}

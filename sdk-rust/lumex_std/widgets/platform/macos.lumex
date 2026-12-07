@@ -1,0 +1,260 @@
+module lumex.widgets.platform.macos
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — macOS PLATFORM ADAPTER
+// AppKit / SwiftUI / macOS HIG / Vibrancy
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum MacOSVibrancyEffect
+    Titlebar
+    Selection
+    Menu
+    Popover
+    Sidebar
+    HeaderView
+    Sheet
+    WindowBackground
+    HudWindow
+    FullScreenUI
+    Tooltip
+    ContentBackground
+    UnderWindowBackground
+    UnderPageBackground
+    Dark
+    MediumLight
+    UltraDark
+
+enum MacOSWindowStyle
+    Regular
+    Unified
+    UnifiedCompact
+    Expanded
+    Preference
+
+enum MacOSToolbarDisplayMode
+    Automatic
+    IconAndLabel
+    IconOnly
+    LabelOnly
+
+store MacOSTheme
+    var brightness: Brightness = Brightness.light
+    var accentColor: Color = Color(0xFF007AFF)
+    var controlAccentColor: Color = Color(0xFF007AFF)
+    var controlColor: Color = Color(0xFFFFFFFF)
+    var controlBackgroundColor: Color = Color(0xFFFFFFFF)
+    var windowBackgroundColor: Color = Color(0xFFECECEC)
+    var underPageBackgroundColor: Color = Color(0xFF969696)
+    var selectedContentBackgroundColor: Color = Color(0xFF007AFF)
+    var unemphasizedSelectedContentBackgroundColor: Color = Color(0xFFD8D8D8)
+    var selectedMenuItemColor: Color = Color(0xFF007AFF)
+    var gridColor: Color = Color(0xFFE6E6E6)
+    var headerColor: Color = Color(0xFFF6F6F6)
+    var separatorColor: Color = Color(0x33000000)
+    var labelColor: Color = Color(0xFF000000)
+    var secondaryLabelColor: Color = Color(0x993D3D3D)
+    var tertiaryLabelColor: Color = Color(0x663C3C3C)
+    var quaternaryLabelColor: Color = Color(0x333C3C3C)
+    var textColor: Color = Color(0xFF000000)
+    var textBackgroundColor: Color = Color(0xFFFFFFFF)
+    var linkColor: Color = Color(0xFF0068DA)
+    var placeholderTextColor: Color = Color(0x993C3C3C)
+    var disabledControlTextColor: Color = Color(0x40000000)
+    var selectedTextColor: Color = Color(0xFF000000)
+    var selectedTextBackgroundColor: Color = Color(0xFF87CEEB)
+    var highlightColor: Color = Color(0xFFFFFFFF)
+    var shadowColor: Color = Color(0xFF000000)
+
+widget MacOSApp
+    required prop child: Widget
+    prop theme: MacOSThemeData?
+    prop darkTheme: MacOSThemeData?
+    prop title: String = ""
+    prop routes: Map<String, Fn(BuildContext) -> Widget> = {}
+    prop locale: Locale?
+    prop windowStyle: MacOSWindowStyle = MacOSWindowStyle.Regular
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+widget MacOSScaffold
+    prop titleBar: Widget?
+    prop sidebar: Widget?
+    prop body: Widget?
+    prop endSidebar: Widget?
+    prop backgroundColor: Color?
+    prop children: List<MacOSResizablePane> = []
+
+widget MacOSResizablePane
+    required prop child: Widget
+    prop windowBreakpoint: Float = 0.0
+    prop minSize: Float = 100.0
+    prop maxSize: Float = 400.0
+    prop resizableSide: MacOSResizableSide = MacOSResizableSide.right
+    prop isResizable: Bool = true
+    prop startSize: Float = 200.0
+
+enum MacOSResizableSide
+    Left
+    Right
+    Top
+    Bottom
+    None
+
+widget MacOSTitleBar
+    prop title: Widget?
+    prop leading: Widget?
+    prop actions: List<Widget>?
+    prop centerTitle: Bool = false
+    prop backgroundColor: Color?
+    prop height: Float = 52.0
+    prop decoration: BoxDecoration?
+    prop enableBlur: Bool = true
+    prop toolbarStyle: MacOSWindowStyle = MacOSWindowStyle.Regular
+
+widget MacOSTextField
+    prop controller: TextEditingController?
+    prop placeholder: String?
+    prop enabled: Bool = true
+    prop obscureText: Bool = false
+    prop focusNode: FocusNode?
+    prop style: TextStyle?
+    prop textAlign: TextAlign = TextAlign.start
+    prop maxLines: Int? = 1
+    prop readOnly: Bool = false
+    prop autofocus: Bool = false
+    event onChanged: Fn(String) -> Void?
+    event onSubmitted: Fn(String) -> Void?
+
+widget MacOSButton
+    required prop child: Widget
+    prop style: MacOSButtonStyle = MacOSButtonStyle.primary
+    prop enabled: Bool = true
+    prop autofocus: Bool = false
+    event onPressed: Fn() -> Void?
+
+enum MacOSButtonStyle
+    Primary
+    Destructive
+    Plain
+
+widget MacOSIconButton
+    required prop icon: Widget
+    prop backgroundColor: Color?
+    prop enabled: Bool = true
+    prop tooltip: String?
+    prop boxConstraints: BoxConstraints = BoxConstraints(minHeight: 20.0, minWidth: 20.0, maxWidth: 30.0, maxHeight: 30.0)
+    event onPressed: Fn() -> Void?
+
+widget MacOSCheckbox
+    prop value: Bool?
+    prop tristate: Bool = false
+    prop enabled: Bool = true
+    prop autofocus: Bool = false
+    event onChanged: Fn(Bool) -> Void?
+
+widget MacOSRadioButton<T>
+    required prop value: T
+    required prop groupValue: T?
+    prop enabled: Bool = true
+    event onChanged: Fn(T) -> Void?
+
+widget MacOSSwitch
+    required prop value: Bool
+    prop enabled: Bool = true
+    event onChanged: Fn(Bool) -> Void?
+
+widget MacOSSlider
+    required prop value: Float
+    prop min: Float = 0.0
+    prop max: Float = 1.0
+    prop divisions: Int?
+    prop enabled: Bool = true
+    prop discrete: Bool = false
+    prop vertical: Bool = false
+    prop ticks: Int?
+    event onChanged: Fn(Float) -> Void?
+    event onChangeStart: Fn(Float) -> Void?
+    event onChangeEnd: Fn(Float) -> Void?
+
+widget MacOSPopupButton<T>
+    required prop items: List<MacOSPopupMenuItem<T>>
+    prop value: T?
+    prop enabled: Bool = true
+    prop style: TextStyle?
+    prop itemWidth: Float = 100.0
+    event onChanged: Fn(T) -> Void?
+
+widget MacOSPopupMenuItem<T>
+    required prop value: T
+    required prop child: Widget
+    prop enabled: Bool = true
+
+widget MacOSPulldownButton
+    required prop items: List<MacOSPulldownMenuItem>
+    required prop title: Widget
+    prop enabled: Bool = true
+
+widget MacOSPulldownMenuItem
+    required prop title: Widget
+    prop subtitle: Widget?
+    prop image: Widget?
+    prop enabled: Bool = true
+    event onTap: Fn() -> Void?
+
+widget MacOSSheet
+    required prop child: Widget
+    prop backgroundColor: Color?
+    prop height: Float?
+
+widget MacOSAlertDialog
+    required prop title: Widget
+    prop content: Widget?
+    prop primaryButton: MacOSDialogAction?
+    prop secondaryButton: MacOSDialogAction?
+
+widget MacOSDialogAction
+    required prop child: Widget
+    prop isDefault: Bool = false
+    prop isDestructive: Bool = false
+    event onPressed: Fn() -> Void?
+
+// Vibrancy material for macOS blur backgrounds
+widget MacOSVibrancy
+    required prop child: Widget
+    prop effect: MacOSVibrancyEffect = MacOSVibrancyEffect.WindowBackground
+    prop blendMode: BlendMode = BlendMode.srcOver
+    prop enabled: Bool = true
+
+widget MacOSToolbar
+    prop leading: Widget?
+    prop items: List<MacOSToolbarItem> = []
+    prop trailing: Widget?
+    prop displayMode: MacOSToolbarDisplayMode = MacOSToolbarDisplayMode.Automatic
+    prop allowsUserCustomization: Bool = false
+
+widget MacOSToolbarItem
+    required prop icon: Widget
+    prop label: String?
+    prop tooltip: String?
+    event onPressed: Fn() -> Void?
+
+widget MacOSSidebar
+    required prop items: List<MacOSSidebarItem>
+    prop selectedItemId: String?
+    prop minWidth: Float = 200.0
+    prop maxWidth: Float = 400.0
+    prop startWidth: Float? = 250.0
+    prop backgroundColor: Color?
+    event itemSelected: Fn(String) -> Void?
+
+widget MacOSSidebarItem
+    required prop id: String
+    required prop label: Widget
+    prop leading: Widget?
+    prop trailing: Widget?
+    prop unreadCount: Int?
+    prop children: List<MacOSSidebarItem> = []
+    prop disclosureItems: List<MacOSSidebarItem>?
+
+pub fn macOSLightTheme() -> MacOSThemeData
+pub fn macOSDarkTheme() -> MacOSThemeData
+pub fn macOSSystemAccentColor() -> Future<Color>

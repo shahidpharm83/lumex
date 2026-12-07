@@ -1,0 +1,25 @@
+module lumex_ide.frontend.diagnostics_service
+
+import "api_client.lumex"
+
+pub fn check(path: String) -> String
+    return str(type_check_file(path))
+
+pub fn format(source: String) -> String
+    return ast_format(source, 100)
+
+pub fn summary(count: Int) -> String
+    if count == 0
+        return "No problems detected"
+    return str(count) + " problems detected"
+
+pub fn status_badge(product: String, failed: Bool) -> String
+    if failed
+        return product + " · failed"
+    return product + " · healthy"
+
+pub fn route(path: String) -> String
+    return endpoint(path)
+
+pub fn run_tests(root: String) -> String
+    return str(test_run_all(root))

@@ -1,0 +1,53 @@
+module lumex_ide.frontend.agent_service
+
+import "api_client.lumex"
+
+pub fn status() -> String
+    return http_get(endpoint("/api/agent/status"))
+
+pub fn usage() -> String
+    return http_get(endpoint("/api/agent/usage"))
+
+pub fn models() -> String
+    return http_get(endpoint("/api/agent/models"))
+
+pub fn save_provider(provider: String) -> String
+    return http_post(endpoint("/api/agent/provider"), json_pair("provider", json_escape(provider)))
+
+pub fn save_model(model: String) -> String
+    return http_post(endpoint("/api/agent/model"), json_pair("model", json_escape(model)))
+
+pub fn save_key(provider: String, key: String) -> String
+    return http_post(
+        endpoint("/api/agent/key"),
+        "{\"provider\":\"" + json_escape(provider) + "\",\"key\":\"" + json_escape(key) + "\"}"
+    )
+
+pub fn repo_map(root: String) -> String
+    return agent_repo_map(root)
+
+pub fn plan(prompt: String, map: String) -> String
+    return agent_plan(prompt, map)
+
+pub fn selected_label(provider: String, model: String) -> String
+    if model == ""
+        return provider
+    return provider + " · " + model
+
+pub fn built_in_providers() -> List<String>
+    return ["openai", "gemini", "xai", "anthropic", "alibaba", "deepseek"]
+
+pub fn default_models(provider: String) -> List<String>
+    if provider == "openai"
+        return ["gpt-5", "gpt-5-mini", "o4"]
+    if provider == "gemini"
+        return ["gemini-2.5-pro", "gemini-2.5-flash"]
+    if provider == "xai"
+        return ["grok-4", "grok-3"]
+    if provider == "anthropic"
+        return ["claude-opus-4", "claude-sonnet-4"]
+    if provider == "alibaba"
+        return ["qwen3-max", "qwen3-coder"]
+    if provider == "deepseek"
+        return ["deepseek-chat", "deepseek-reasoner"]
+    return ["default"]

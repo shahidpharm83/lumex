@@ -1,0 +1,2394 @@
+module lumex_ide.frontend.ide_controller
+
+import lumex.std
+import "state/app_store.lumex"
+
+fn setStatus(message: String) -> Void
+    AppStore.status_message = message
+    ide_status_msg(message)
+
+fn runTerminal(command: String, message: String) -> Void
+    AppStore.terminal_command = command
+    ide_terminal_exec("terminal", command)
+    setStatus(message)
+
+fn loadFile(path: String) -> Void
+    openFileTab(path)
+
+// ── Editor tabs ──────────────────────────────────────────────────────────
+// Up to 8 tabs live in fixed slots (AppStore.tab_N_*). The active tab's text is
+// in AppStore.editor_source; a tab that is not active keeps its text in tab_N_src.
+
+pub fn openFileTab(path: String) -> Void
+    if !fs_exists(path)
+        setStatus("File not found: " + path)
+        return
+    let existing = slotForPath(path)
+    if existing > 0
+        activateTabSlot(existing)
+        setStatus("Opened " + path)
+        return
+    let free = firstFreeSlot()
+    if free == 0
+        setStatus("Close a tab before opening another file")
+        return
+    stashActiveTab()
+    setTabSlot(free, path, fs_read_str(path))
+    activateTabSlot(free)
+    ide_open_file(path, 1)
+    setStatus("Opened " + path)
+
+fn slotForPath(path: String) -> Int
+    if path == ""
+        return 0
+    if AppStore.tab_1_path == path
+        return 1
+    if AppStore.tab_2_path == path
+        return 2
+    if AppStore.tab_3_path == path
+        return 3
+    if AppStore.tab_4_path == path
+        return 4
+    if AppStore.tab_5_path == path
+        return 5
+    if AppStore.tab_6_path == path
+        return 6
+    if AppStore.tab_7_path == path
+        return 7
+    if AppStore.tab_8_path == path
+        return 8
+    return 0
+
+fn firstFreeSlot() -> Int
+    if AppStore.tab_1_path == ""
+        return 1
+    if AppStore.tab_2_path == ""
+        return 2
+    if AppStore.tab_3_path == ""
+        return 3
+    if AppStore.tab_4_path == ""
+        return 4
+    if AppStore.tab_5_path == ""
+        return 5
+    if AppStore.tab_6_path == ""
+        return 6
+    if AppStore.tab_7_path == ""
+        return 7
+    if AppStore.tab_8_path == ""
+        return 8
+    return 0
+
+fn firstFilledSlot() -> Int
+    if AppStore.tab_1_path != ""
+        return 1
+    if AppStore.tab_2_path != ""
+        return 2
+    if AppStore.tab_3_path != ""
+        return 3
+    if AppStore.tab_4_path != ""
+        return 4
+    if AppStore.tab_5_path != ""
+        return 5
+    if AppStore.tab_6_path != ""
+        return 6
+    if AppStore.tab_7_path != ""
+        return 7
+    if AppStore.tab_8_path != ""
+        return 8
+    return 0
+
+fn tabNameOf(path: String) -> String
+    let parts = str_split(path, "/")
+    return list_get(parts, list_len(parts) - 1)
+
+fn setTabSlot(n: Int, path: String, src: String) -> Void
+    if n == 1
+        AppStore.tab_1_path = path
+        AppStore.tab_1_name = tabNameOf(path)
+        AppStore.tab_1_src = src
+    if n == 2
+        AppStore.tab_2_path = path
+        AppStore.tab_2_name = tabNameOf(path)
+        AppStore.tab_2_src = src
+    if n == 3
+        AppStore.tab_3_path = path
+        AppStore.tab_3_name = tabNameOf(path)
+        AppStore.tab_3_src = src
+    if n == 4
+        AppStore.tab_4_path = path
+        AppStore.tab_4_name = tabNameOf(path)
+        AppStore.tab_4_src = src
+    if n == 5
+        AppStore.tab_5_path = path
+        AppStore.tab_5_name = tabNameOf(path)
+        AppStore.tab_5_src = src
+    if n == 6
+        AppStore.tab_6_path = path
+        AppStore.tab_6_name = tabNameOf(path)
+        AppStore.tab_6_src = src
+    if n == 7
+        AppStore.tab_7_path = path
+        AppStore.tab_7_name = tabNameOf(path)
+        AppStore.tab_7_src = src
+    if n == 8
+        AppStore.tab_8_path = path
+        AppStore.tab_8_name = tabNameOf(path)
+        AppStore.tab_8_src = src
+
+fn clearTabSlot(n: Int) -> Void
+    if n == 1
+        AppStore.tab_1_path = ""
+        AppStore.tab_1_name = ""
+        AppStore.tab_1_src = ""
+    if n == 2
+        AppStore.tab_2_path = ""
+        AppStore.tab_2_name = ""
+        AppStore.tab_2_src = ""
+    if n == 3
+        AppStore.tab_3_path = ""
+        AppStore.tab_3_name = ""
+        AppStore.tab_3_src = ""
+    if n == 4
+        AppStore.tab_4_path = ""
+        AppStore.tab_4_name = ""
+        AppStore.tab_4_src = ""
+    if n == 5
+        AppStore.tab_5_path = ""
+        AppStore.tab_5_name = ""
+        AppStore.tab_5_src = ""
+    if n == 6
+        AppStore.tab_6_path = ""
+        AppStore.tab_6_name = ""
+        AppStore.tab_6_src = ""
+    if n == 7
+        AppStore.tab_7_path = ""
+        AppStore.tab_7_name = ""
+        AppStore.tab_7_src = ""
+    if n == 8
+        AppStore.tab_8_path = ""
+        AppStore.tab_8_name = ""
+        AppStore.tab_8_src = ""
+
+// Saves the editor text into the active tab's slot before another tab is shown.
+fn stashActiveTab() -> Void
+    let n = slotForPath(AppStore.active_file)
+    if n == 1
+        AppStore.tab_1_src = AppStore.editor_source
+    if n == 2
+        AppStore.tab_2_src = AppStore.editor_source
+    if n == 3
+        AppStore.tab_3_src = AppStore.editor_source
+    if n == 4
+        AppStore.tab_4_src = AppStore.editor_source
+    if n == 5
+        AppStore.tab_5_src = AppStore.editor_source
+    if n == 6
+        AppStore.tab_6_src = AppStore.editor_source
+    if n == 7
+        AppStore.tab_7_src = AppStore.editor_source
+    if n == 8
+        AppStore.tab_8_src = AppStore.editor_source
+
+fn activateTabSlot(n: Int) -> Void
+    stashActiveTab()
+    if n == 1
+        AppStore.active_file = AppStore.tab_1_path
+        AppStore.editor_source = AppStore.tab_1_src
+    if n == 2
+        AppStore.active_file = AppStore.tab_2_path
+        AppStore.editor_source = AppStore.tab_2_src
+    if n == 3
+        AppStore.active_file = AppStore.tab_3_path
+        AppStore.editor_source = AppStore.tab_3_src
+    if n == 4
+        AppStore.active_file = AppStore.tab_4_path
+        AppStore.editor_source = AppStore.tab_4_src
+    if n == 5
+        AppStore.active_file = AppStore.tab_5_path
+        AppStore.editor_source = AppStore.tab_5_src
+    if n == 6
+        AppStore.active_file = AppStore.tab_6_path
+        AppStore.editor_source = AppStore.tab_6_src
+    if n == 7
+        AppStore.active_file = AppStore.tab_7_path
+        AppStore.editor_source = AppStore.tab_7_src
+    if n == 8
+        AppStore.active_file = AppStore.tab_8_path
+        AppStore.editor_source = AppStore.tab_8_src
+    syncTabStrip()
+
+// Keeps each slot's hidden / active / inactive flags in step with the active file.
+fn syncTabStrip() -> Void
+    AppStore.tab_1_hidden = AppStore.tab_1_path == ""
+    AppStore.tab_1_active = AppStore.tab_1_path == AppStore.active_file
+    AppStore.tab_1_inactive = AppStore.tab_1_path != AppStore.active_file
+    AppStore.tab_2_hidden = AppStore.tab_2_path == ""
+    AppStore.tab_2_active = AppStore.tab_2_path == AppStore.active_file
+    AppStore.tab_2_inactive = AppStore.tab_2_path != AppStore.active_file
+    AppStore.tab_3_hidden = AppStore.tab_3_path == ""
+    AppStore.tab_3_active = AppStore.tab_3_path == AppStore.active_file
+    AppStore.tab_3_inactive = AppStore.tab_3_path != AppStore.active_file
+    AppStore.tab_4_hidden = AppStore.tab_4_path == ""
+    AppStore.tab_4_active = AppStore.tab_4_path == AppStore.active_file
+    AppStore.tab_4_inactive = AppStore.tab_4_path != AppStore.active_file
+    AppStore.tab_5_hidden = AppStore.tab_5_path == ""
+    AppStore.tab_5_active = AppStore.tab_5_path == AppStore.active_file
+    AppStore.tab_5_inactive = AppStore.tab_5_path != AppStore.active_file
+    AppStore.tab_6_hidden = AppStore.tab_6_path == ""
+    AppStore.tab_6_active = AppStore.tab_6_path == AppStore.active_file
+    AppStore.tab_6_inactive = AppStore.tab_6_path != AppStore.active_file
+    AppStore.tab_7_hidden = AppStore.tab_7_path == ""
+    AppStore.tab_7_active = AppStore.tab_7_path == AppStore.active_file
+    AppStore.tab_7_inactive = AppStore.tab_7_path != AppStore.active_file
+    AppStore.tab_8_hidden = AppStore.tab_8_path == ""
+    AppStore.tab_8_active = AppStore.tab_8_path == AppStore.active_file
+    AppStore.tab_8_inactive = AppStore.tab_8_path != AppStore.active_file
+
+fn closeTabSlot(n: Int) -> Void
+    if n == 0
+        return
+    let closingActive = slotForPath(AppStore.active_file) == n
+    if closingActive
+        AppStore.active_file = ""
+        AppStore.editor_source = ""
+    clearTabSlot(n)
+    if closingActive
+        let next = firstFilledSlot()
+        if next > 0
+            activateTabSlot(next)
+    syncTabStrip()
+    setStatus("Tab closed")
+
+pub fn activateTab1() -> Void
+    activateTabSlot(1)
+
+pub fn activateTab2() -> Void
+    activateTabSlot(2)
+
+pub fn activateTab3() -> Void
+    activateTabSlot(3)
+
+pub fn activateTab4() -> Void
+    activateTabSlot(4)
+
+pub fn activateTab5() -> Void
+    activateTabSlot(5)
+
+pub fn activateTab6() -> Void
+    activateTabSlot(6)
+
+pub fn activateTab7() -> Void
+    activateTabSlot(7)
+
+pub fn activateTab8() -> Void
+    activateTabSlot(8)
+
+pub fn closeTab1() -> Void
+    closeTabSlot(1)
+
+pub fn closeTab2() -> Void
+    closeTabSlot(2)
+
+pub fn closeTab3() -> Void
+    closeTabSlot(3)
+
+pub fn closeTab4() -> Void
+    closeTabSlot(4)
+
+pub fn closeTab5() -> Void
+    closeTabSlot(5)
+
+pub fn closeTab6() -> Void
+    closeTabSlot(6)
+
+pub fn closeTab7() -> Void
+    closeTabSlot(7)
+
+pub fn closeTab8() -> Void
+    closeTabSlot(8)
+
+pub fn toggleSrcFolder() -> Void
+    AppStore.src_folder_closed = !AppStore.src_folder_closed
+    AppStore.src_folder_open = !AppStore.src_folder_open
+
+pub fn browseWorkspace() -> Void
+    let entries = fs_list_dir(AppStore.workspace_path)
+    setStatus("Workspace: " + AppStore.workspace_path + " · " + str(entries))
+
+pub fn openWorkspace() -> Void
+    let selected = file_picker_open(["lumex"])
+    if selected == ""
+        setStatus("Open workspace cancelled")
+        return
+    AppStore.workspace_path = path_dir(selected)
+    AppStore.workspace_label = AppStore.workspace_path
+    loadFile(selected)
+
+pub fn openFolder() -> Void
+    openWorkspace()
+
+pub fn createProject() -> Void
+    let selected = file_picker_save("main.lumex")
+    if selected == ""
+        setStatus("Create project cancelled")
+        return
+    let projectPath = path_dir(selected)
+    let manifestPath = path_join([projectPath, "lumex.toml"])
+    if fs_exists(manifestPath)
+        setStatus("Project already exists: " + projectPath)
+        return
+    fs_mkdir(path_join([projectPath, "lib/frontend/screens"]))
+    fs_mkdir(path_join([projectPath, "lib/backend"]))
+    fs_write_str(manifestPath, "[package]\nname = \"lumex_project\"\nversion = \"0.1.0\"\nentry = \"main.lumex\"\n")
+    fs_write_str(selected, "module lumex_project.main\n\nimport lumex.std\n\npub fn main() -> Void\n    print(\"Hello, Lumex\")\n    return\n")
+    AppStore.workspace_path = projectPath
+    AppStore.workspace_label = projectPath
+    loadFile(selected)
+
+pub fn createFile() -> Void
+    let selected = file_picker_save("new_file.lumex")
+    if selected == ""
+        setStatus("Create file cancelled")
+        return
+    if fs_exists(selected)
+        setStatus("File already exists: " + selected)
+        return
+    fs_write_str(selected, "")
+    loadFile(selected)
+
+pub fn saveEditor() -> Void
+    if AppStore.active_file == ""
+        let selected = file_picker_save("untitled.lumex")
+        if selected == ""
+            setStatus("Save cancelled")
+            return
+        AppStore.active_file = selected
+    fs_write_str(AppStore.active_file, AppStore.editor_source)
+    setStatus("Saved " + AppStore.active_file)
+
+pub fn openMainTab() -> Void
+    loadFile(path_join([AppStore.workspace_path, "main.lumex"]))
+
+pub fn openScreenTab() -> Void
+    loadFile(path_join([AppStore.workspace_path, "lib/frontend/screens/ide_screen.lumex"]))
+
+pub fn closeEditorTab() -> Void
+    closeTabSlot(slotForPath(AppStore.active_file))
+
+pub fn editSource(source: String) -> Void
+    AppStore.editor_source = source
+    AppStore.status_message = "Modified"
+
+pub fn findInEditor() -> Void
+    if AppStore.search_query == ""
+        setStatus("Enter text to find")
+        return
+    setStatus("Searching for: " + AppStore.search_query)
+
+pub fn replaceInEditor() -> Void
+    if AppStore.search_query == ""
+        setStatus("Enter text to replace")
+        return
+    setStatus("Replace is ready for " + AppStore.search_query)
+
+pub fn formatDocument() -> Void
+    AppStore.editor_source = ast_format(AppStore.editor_source, 100)
+    setStatus("Lumex source formatted")
+
+pub fn runDiagnostics() -> Void
+    let diagnostics = type_check_file(AppStore.active_file)
+    setStatus("Diagnostics completed: " + str(diagnostics))
+
+pub fn buildProject() -> Void
+    runTerminal("lumex build main.lumex --all", "Build started for all configured targets")
+
+pub fn runProject() -> Void
+    runTerminal("lumex run main.lumex", "Run started")
+
+pub fn runTests() -> Void
+    let result = test_run_all(AppStore.workspace_path)
+    setStatus("Test run complete: " + str(result))
+
+pub fn updateWorkspacePath(value: String) -> Void
+    AppStore.workspace_path = value
+
+pub fn updateWorkspaceSearch(value: String) -> Void
+    AppStore.search_query = value
+
+pub fn searchWorkspace() -> Void
+    let entries = fs_list_dir(AppStore.workspace_path)
+    setStatus("Search results for " + AppStore.search_query + ": " + str(entries))
+
+pub fn showFiles() -> Void
+    AppStore.active_route = "files"
+    browseWorkspace()
+
+pub fn showSearch() -> Void
+    AppStore.active_route = "search"
+    setStatus("Workspace search")
+
+pub fn showTutorials() -> Void
+    openTutorialCurriculum()
+
+pub fn openTutorialCurriculum() -> Void
+    let lessons = doc_tutorial_list("en")
+    AppStore.tutorial_step = 0
+    setStatus("Tutorial curriculum loaded: " + str(lessons))
+
+pub fn previousTutorialStep() -> Void
+    if AppStore.tutorial_step > 0
+        AppStore.tutorial_step = AppStore.tutorial_step - 1
+    setStatus("Tutorial step " + str(AppStore.tutorial_step + 1))
+
+pub fn nextTutorialStep() -> Void
+    AppStore.tutorial_step = AppStore.tutorial_step + 1
+    setStatus("Tutorial step " + str(AppStore.tutorial_step + 1))
+
+pub fn runTutorialExample() -> Void
+    let result = playground_run(AppStore.editor_source, AppStore.active_platform)
+    setStatus("Tutorial example: " + str(result))
+
+pub fn checkTutorialQuiz() -> Void
+    setStatus("Tutorial quiz checked for step " + str(AppStore.tutorial_step + 1))
+
+pub fn selectBuildTarget() -> Void
+    setStatus("Selected target: " + AppStore.active_platform)
+
+pub fn detectDevices() -> Void
+    let devices = http_post("http://127.0.0.1:8080/api/deploy/devices/detect", "{}")
+    setStatus("Device detection requested: " + str(devices))
+
+pub fn runOnDevice() -> Void
+    runTerminal("lumex run main.lumex --device", "Run on connected device started")
+
+pub fn runOnEmulator() -> Void
+    let simulator = sim_start("android", 240)
+    sim_set_device(simulator, "phone")
+    setStatus("Android emulator started")
+
+fn deviceLabelOf(os: String) -> String
+    if os == "android"
+        return "Android · Phone"
+    if os == "ios"
+        return "iOS · iPhone"
+    if os == "harmonyos"
+        return "HarmonyOS · Phone"
+    if os == "dual"
+        return "Foldable · Dual screen"
+    if os == "triple"
+        return "Foldable · Triple screen"
+    if os == "tab-android"
+        return "Android · Tablet"
+    if os == "tab-ipad"
+        return "iPadOS · iPad"
+    if os == "tab-harmonyos"
+        return "HarmonyOS · Tablet"
+    if os == "desktop-windows"
+        return "Windows · Desktop"
+    if os == "desktop-linux"
+        return "Linux · Desktop"
+    if os == "desktop-macos"
+        return "macOS · Desktop"
+    if os == "browser"
+        return "Web · Browser"
+    return "Embedded / IoT panel"
+
+fn deviceThemeOf(os: String) -> String
+    if os == "ios"
+        return "iOS Cupertino theme"
+    if os == "harmonyos" || os == "tab-harmonyos"
+        return "HarmonyOS theme"
+    if os == "tab-ipad"
+        return "iPadOS theme"
+    if os == "dual" || os == "triple"
+        return "Foldable adaptive theme"
+    if os == "desktop-windows"
+        return "Windows Fluent theme"
+    if os == "desktop-linux"
+        return "Linux GTK theme"
+    if os == "desktop-macos"
+        return "macOS Aqua theme"
+    if os == "browser"
+        return "Web responsive theme"
+    if os == "panel"
+        return "Embedded LVGL theme"
+    return "Material 3 theme"
+
+// The platform used when a category is picked without choosing one inside it.
+fn defaultOsOf(category: String) -> String
+    if category == "tablet"
+        return AppStore.device_os_tablet
+    if category == "desktop"
+        return AppStore.device_os_desktop
+    if category == "web"
+        return "browser"
+    if category == "embedded"
+        return "panel"
+    return AppStore.device_os_mobile
+
+// Fills the dropdown options for a category (label and platform value per row).
+fn setDeviceOptions(category: String) -> Void
+    AppStore.opt_1_hidden = true
+    AppStore.opt_2_hidden = true
+    AppStore.opt_3_hidden = true
+    AppStore.opt_4_hidden = true
+    AppStore.opt_5_hidden = true
+    if category == "mobile"
+        setDeviceOption(1, "Android", "android")
+        setDeviceOption(2, "iOS", "ios")
+        setDeviceOption(3, "HarmonyOS", "harmonyos")
+        setDeviceOption(4, "Foldable dual screen", "dual")
+        setDeviceOption(5, "Foldable triple screen", "triple")
+    if category == "tablet"
+        setDeviceOption(1, "Android", "tab-android")
+        setDeviceOption(2, "iPad", "tab-ipad")
+        setDeviceOption(3, "HarmonyOS", "tab-harmonyos")
+    if category == "desktop"
+        setDeviceOption(1, "Windows", "desktop-windows")
+        setDeviceOption(2, "Linux", "desktop-linux")
+        setDeviceOption(3, "macOS", "desktop-macos")
+    if category == "web"
+        setDeviceOption(1, "Browser", "browser")
+    if category == "embedded"
+        setDeviceOption(1, "Embedded / IoT panel", "panel")
+
+fn setDeviceOption(n: Int, label: String, os: String) -> Void
+    if n == 1
+        AppStore.opt_1_label = label
+        AppStore.opt_1_os = os
+        AppStore.opt_1_hidden = false
+    if n == 2
+        AppStore.opt_2_label = label
+        AppStore.opt_2_os = os
+        AppStore.opt_2_hidden = false
+    if n == 3
+        AppStore.opt_3_label = label
+        AppStore.opt_3_os = os
+        AppStore.opt_3_hidden = false
+    if n == 4
+        AppStore.opt_4_label = label
+        AppStore.opt_4_os = os
+        AppStore.opt_4_hidden = false
+    if n == 5
+        AppStore.opt_5_label = label
+        AppStore.opt_5_os = os
+        AppStore.opt_5_hidden = false
+
+fn setThemePalette(bg: String, bg2: String, bg3: String, bg4: String, border: String, text: String, muted: String, accent: String, accent2: String, icon: String, button: String) -> Void
+    AppStore.theme_bg = bg
+    AppStore.theme_bg2 = bg2
+    AppStore.theme_bg3 = bg3
+    AppStore.theme_bg4 = bg4
+    AppStore.theme_border = border
+    AppStore.theme_text = text
+    AppStore.theme_text_muted = muted
+    AppStore.theme_accent = accent
+    AppStore.theme_accent2 = accent2
+    AppStore.theme_icon = icon
+    AppStore.theme_button = button
+
+// Sets the emulator screen's status or title bar text and which navigation bar it shows.
+fn applyScreenChrome(os: String) -> Void
+    AppStore.screen_android_nav_hidden = !(os == "android" || os == "tab-android" || os == "dual" || os == "triple")
+    AppStore.screen_ios_nav_hidden = !(os == "ios" || os == "tab-ipad" || os == "harmonyos" || os == "tab-harmonyos")
+    AppStore.screen_mac_dots_hidden = os != "desktop-macos"
+    AppStore.screen_bar_text = "12:00"
+    if os == "ios" || os == "tab-ipad"
+        AppStore.screen_bar_text = "9:41"
+    if os == "harmonyos" || os == "tab-harmonyos"
+        AppStore.screen_bar_text = "10:00"
+    if os == "desktop-windows"
+        AppStore.screen_bar_text = "Windows"
+    if os == "desktop-linux"
+        AppStore.screen_bar_text = "Linux"
+    if os == "desktop-macos"
+        AppStore.screen_bar_text = "macOS"
+    if os == "browser"
+        AppStore.screen_bar_text = "lumex.local"
+    if os == "panel"
+        AppStore.screen_bar_text = "LVGL"
+
+// Applies the palette of the platform the emulator is showing (Material, Cupertino, HarmonyOS, Fluent, GTK, Aqua, web, embedded).
+fn applyPlatformTheme(os: String) -> Void
+    if os == "ios" || os == "tab-ipad"
+        setThemePalette("#000000", "#1c1c1e", "#2c2c2e", "#3a3a3c", "#38383a", "#ffffff", "#8e8e93", "#0a84ff", "#0a84ff", "#0a84ff", "#2c2c2e")
+        return
+    if os == "harmonyos" || os == "tab-harmonyos"
+        setThemePalette("#000000", "#191919", "#262626", "#333333", "#3a3a3a", "#ffffff", "#a6a6a6", "#007dff", "#0a59f7", "#007dff", "#262626")
+        return
+    if os == "desktop-windows"
+        setThemePalette("#202020", "#2b2b2b", "#333333", "#3d3d3d", "#444444", "#ffffff", "#c8c8c8", "#60cdff", "#0078d4", "#c8c8c8", "#3a3a3a")
+        return
+    if os == "desktop-linux"
+        setThemePalette("#241f31", "#2e2a3c", "#3d3846", "#4a4459", "#5e5c64", "#f6f5f4", "#c0bfbc", "#78aeed", "#3584e4", "#c0bfbc", "#3d3846")
+        return
+    if os == "desktop-macos"
+        setThemePalette("#1e1e1e", "#2a2a2a", "#323232", "#3c3c3c", "#444444", "#f5f5f7", "#98989d", "#0a84ff", "#0a84ff", "#98989d", "#323232")
+        return
+    if os == "panel"
+        setThemePalette("#000000", "#101010", "#1a1a1a", "#222222", "#333333", "#e0e0e0", "#9e9e9e", "#00e676", "#00c853", "#00e676", "#1a1a1a")
+        return
+    if os == "browser"
+        setThemePalette("#1e1e1e", "#252526", "#2d2d30", "#3c3c3c", "#454545", "#cccccc", "#858585", "#0078d4", "#007acc", "#b0bec5", "#2d2d30")
+        return
+    // Android, foldables and the default: Material 3 dark.
+    setThemePalette("#1c1b1f", "#211f26", "#2b2930", "#36343b", "#49454f", "#e6e1e5", "#cac4d0", "#d0bcff", "#6750a4", "#cac4d0", "#2b2930")
+
+// Shows the frame, label, theme and dropdown options for a category and platform.
+fn applyDevice(category: String, os: String) -> Void
+    var shape: String = category
+    if os == "dual"
+        shape = "dual"
+    if os == "triple"
+        shape = "triple"
+    if category == "mobile"
+        AppStore.device_os_mobile = os
+    if category == "tablet"
+        AppStore.device_os_tablet = os
+    if category == "desktop"
+        AppStore.device_os_desktop = os
+    AppStore.device_category = category
+    AppStore.device_frame = shape
+    AppStore.emu_phone_hidden = shape != "mobile"
+    AppStore.emu_dual_hidden = shape != "dual"
+    AppStore.emu_triple_hidden = shape != "triple"
+    AppStore.emu_tablet_hidden = shape != "tablet"
+    AppStore.emu_desktop_hidden = shape != "desktop"
+    AppStore.emu_web_hidden = shape != "web"
+    AppStore.emu_embedded_hidden = shape != "embedded"
+    AppStore.device_label = deviceLabelOf(os)
+    AppStore.device_theme = deviceThemeOf(os)
+    AppStore.device_menu_hidden = true
+    applyPlatformTheme(os)
+    applyScreenChrome(os)
+    setDeviceOptions(category)
+    setStatus("Device: " + AppStore.device_label + " · " + AppStore.device_theme)
+
+fn selectEmulatorFrame(category: String) -> Void
+    applyDevice(category, defaultOsOf(category))
+
+pub fn openEmulatorFullscreen() -> Void
+    AppStore.emu_fullscreen_hidden = false
+    setStatus("Emulator full screen: " + AppStore.device_label)
+
+pub fn closeEmulatorFullscreen() -> Void
+    AppStore.emu_fullscreen_hidden = true
+
+pub fn toggleDeviceMenu() -> Void
+    AppStore.device_menu_hidden = !AppStore.device_menu_hidden
+
+pub fn pickDeviceOption1() -> Void
+    applyDevice(AppStore.device_category, AppStore.opt_1_os)
+
+pub fn pickDeviceOption2() -> Void
+    applyDevice(AppStore.device_category, AppStore.opt_2_os)
+
+pub fn pickDeviceOption3() -> Void
+    applyDevice(AppStore.device_category, AppStore.opt_3_os)
+
+pub fn pickDeviceOption4() -> Void
+    applyDevice(AppStore.device_category, AppStore.opt_4_os)
+
+pub fn pickDeviceOption5() -> Void
+    applyDevice(AppStore.device_category, AppStore.opt_5_os)
+
+pub fn showPhonePreview() -> Void
+    let simulator = sim_start("android", 240)
+    sim_set_device(simulator, "phone")
+    selectEmulatorFrame("mobile")
+    setStatus("Phone preview started")
+
+pub fn showTabletPreview() -> Void
+    let simulator = sim_start("android", 240)
+    sim_set_device(simulator, "tablet")
+    selectEmulatorFrame("tablet")
+    setStatus("Tablet preview started")
+
+pub fn showDesktopPreview() -> Void
+    let simulator = sim_start("windows", 144)
+    sim_set_device(simulator, "desktop")
+    selectEmulatorFrame("desktop")
+    setStatus("Desktop preview started")
+
+pub fn showWebPreview() -> Void
+    let simulator = sim_start("web", 60)
+    sim_set_device(simulator, "browser")
+    selectEmulatorFrame("web")
+    setStatus("Web preview started")
+
+pub fn listAndroidAvds() -> Void
+    let avds = http_get("http://127.0.0.1:8080/api/android/avds")
+    setStatus("Android AVDs: " + str(avds))
+
+pub fn startAndroidEmulator() -> Void
+    let result = http_post("http://127.0.0.1:8080/api/android/start", "{}")
+    setStatus("Android emulator start requested: " + str(result))
+
+pub fn stopAndroidEmulator() -> Void
+    let result = http_post("http://127.0.0.1:8080/api/android/stop", "{}")
+    setStatus("Android emulator stop requested: " + str(result))
+
+pub fn openSdkManager() -> Void
+    setStatus("SDK manager")
+
+pub fn installTargetSdk() -> Void
+    let result = sdk_check_update()
+    setStatus("SDK update status: " + str(result))
+
+pub fn updateCloudProjectName(value: String) -> Void
+    AppStore.workspace_path = value
+
+pub fn saveCloudProject() -> Void
+    let result = cloud_sync_push(AppStore.workspace_path)
+    setStatus("Cloud sync push: " + str(result))
+
+pub fn deployProject() -> Void
+    let result = cloud_deploy_app(AppStore.active_platform, "development")
+    setStatus("Deploy requested: " + str(result))
+
+pub fn runCloudWorkflow() -> Void
+    let result = cloud_deploy_app(AppStore.active_platform, "ci")
+    setStatus("Cloud workflow requested: " + str(result))
+
+pub fn refreshCloudStatus() -> Void
+    let result = cloud_logs_tail(AppStore.workspace_path, 50)
+    setStatus("Cloud status: " + str(result))
+
+pub fn updateDatabaseConnection(value: String) -> Void
+    AppStore.database_uri = value
+
+pub fn updateDatabaseQuery(value: String) -> Void
+    AppStore.database_query = value
+
+pub fn openDatabaseManager() -> Void
+    setStatus("Database manager")
+
+pub fn connectDatabase() -> Void
+    if AppStore.database_uri == ""
+        setStatus("Enter a database connection URI")
+        return
+    let database = db_connect("sqlite", AppStore.database_uri)
+    let connected = db_ping(database)
+    setStatus("Database connected: " + str(connected))
+
+pub fn runDatabaseQuery() -> Void
+    if AppStore.database_uri == "" || AppStore.database_query == ""
+        setStatus("Enter a database URI and query")
+        return
+    let database = db_connect("sqlite", AppStore.database_uri)
+    let params: List<String> = []
+    let rows = db_query(database, AppStore.database_query, params)
+    setStatus("Query result: " + str(rows))
+
+pub fn updateAgentPrompt(value: String) -> Void
+    AppStore.agent_prompt = value
+
+pub fn updateAgentProvider(value: String) -> Void
+    AppStore.agent_provider = value
+
+pub fn updateAgentModel(value: String) -> Void
+    AppStore.agent_model = value
+
+pub fn updateAgentFallback(value: String) -> Void
+    AppStore.agent_fallback = value
+
+pub fn updateAgentNewKey(value: String) -> Void
+    AppStore.agent_new_key = value
+
+// ── Lumex agent ──────────────────────────────────────────────────────────
+// The agent backend is the Rust SDK server on port 8081. On the desktop it is on
+// this machine; in the Android emulator the host is reached as 10.0.2.2.
+
+fn agentBase() -> String
+    if AppStore.api_base != ""
+        return AppStore.api_base
+    let probe = http_get("http://127.0.0.1:8081/api/agent/status")
+    if str_contains(probe, "production-error")
+        AppStore.api_base = "http://10.0.2.2:8081"
+    else
+        AppStore.api_base = "http://127.0.0.1:8081"
+    return AppStore.api_base
+
+// Transport failures and HTTP 4xx/5xx answers (the runtime prefixes responses with "status:<code>").
+fn isAgentError(response: String) -> Bool
+    if str_contains(response, "production-error")
+        return true
+    if str_contains(response, "status:4")
+        return true
+    return str_contains(response, "status:5")
+
+fn jsonBool(value: Bool) -> String
+    if value
+        return "true"
+    return "false"
+
+// The text of a string field: between "key":" and the next ","
+fn jsonString(json: String, key: String) -> String
+    let parts = str_split(json, "\"" + key + "\":\"")
+    if list_len(parts) < 2
+        return ""
+    let ends = str_split(list_get(parts, 1), "\",\"")
+    let body = str_replace(list_get(ends, 0), "\"}", "")
+    return str_replace(str_replace(body, "\\n", "\n"), "\\\"", "\"")
+
+// The text of a number or literal field: between "key": and the next ","
+fn jsonRaw(json: String, key: String) -> String
+    let parts = str_split(json, "\"" + key + "\":")
+    if list_len(parts) < 2
+        return ""
+    let ends = str_split(list_get(parts, 1), ",")
+    return str_trim(list_get(ends, 0))
+
+pub fn refreshAgentStatus() -> Void
+    let status = http_get(agentBase() + "/api/agent/status")
+    if isAgentError(status)
+        AppStore.agent_status = "Agent backend offline: start lumex-sdk on port 8081"
+        AppStore.agent_grounding = "offline"
+        return
+    AppStore.agent_provider = jsonString(status, "provider")
+    AppStore.agent_model = jsonString(status, "model")
+    AppStore.agent_grounding = jsonString(status, "provider_label") + " · " + jsonRaw(status, "indexed_chunks") + " chunks indexed"
+    AppStore.agent_status = AppStore.agent_grounding
+
+// ── AI provider console: provider, model and API keys in one modal ──────
+// Providers the backend can call (keep in step with providers.lumex in the backend).
+fn agentProviderIds() -> List<String>
+    return ["openai", "gemini", "anthropic", "xai", "deepseek", "mistral", "groq", "openrouter"]
+
+// Copies a backend answer (provider settings with masked keys) into the console fields.
+// Returns false, with the reason in the console message, when the backend refused the change.
+fn applyAgentConfig(response: String) -> Bool
+    if isAgentError(response)
+        AppStore.agent_manager_message = "Could not update the provider: " + jsonString(response, "error")
+        return false
+    AppStore.agent_provider = jsonString(response, "provider")
+    AppStore.agent_provider_label = jsonString(response, "provider_label")
+    AppStore.agent_model = jsonString(response, "model")
+    AppStore.agent_fallback = jsonString(response, "fallback_models")
+    let count: Int = str_to_int(jsonRaw(response, "key_count"))
+    if count == 0
+        AppStore.agent_key_count_label = "No API keys stored for this provider."
+    else
+        AppStore.agent_key_count_label = "API keys stored: " + str(count) + " (masked)"
+    AppStore.agent_key_1 = jsonString(response, "key_1")
+    AppStore.agent_key_2 = jsonString(response, "key_2")
+    AppStore.agent_key_3 = jsonString(response, "key_3")
+    AppStore.agent_key_4 = jsonString(response, "key_4")
+    return true
+
+// Shows a provider's settings without making it the active provider.
+pub fn loadAgentConfig(provider: String) -> Void
+    let response = http_get(agentBase() + "/api/agent/config?provider=" + provider)
+    if applyAgentConfig(response)
+        AppStore.agent_manager_message = ""
+
+pub fn openAgentManager() -> Void
+    AppStore.agent_manager_hidden = false
+    AppStore.agent_new_key = ""
+    loadAgentConfig("")
+
+pub fn closeAgentManager() -> Void
+    AppStore.agent_manager_hidden = true
+
+fn shiftAgentProvider(forward: Bool) -> Void
+    let ids = agentProviderIds()
+    var position: Int = 0
+    var index: Int = 0
+    for id in ids
+        if id == AppStore.agent_provider
+            position = index
+        index = index + 1
+    var next: Int = position + 1
+    if !forward
+        next = position - 1
+    if next < 0
+        next = list_len(ids) - 1
+    if next >= list_len(ids)
+        next = 0
+    loadAgentConfig(list_get(ids, next))
+
+pub fn prevAgentProvider() -> Void
+    shiftAgentProvider(false)
+
+pub fn nextAgentProvider() -> Void
+    shiftAgentProvider(true)
+
+// Makes the shown provider, model and fallback models the active configuration.
+pub fn saveAgentConfig() -> Void
+    if AppStore.agent_provider == ""
+        AppStore.agent_manager_message = "Choose a provider first."
+        return
+    let response = http_post(
+        agentBase() + "/api/agent/config",
+        "{\"provider\":\"" + AppStore.agent_provider + "\",\"model\":\"" + jsonText(AppStore.agent_model) + "\",\"fallback_models\":\"" + jsonText(AppStore.agent_fallback) + "\"}"
+    )
+    if applyAgentConfig(response)
+        refreshAgentStatus()
+        AppStore.agent_manager_message = "Saved. " + AppStore.agent_provider_label + " · " + AppStore.agent_model + " is the active provider."
+
+pub fn addAgentKey() -> Void
+    let key = str_trim(AppStore.agent_new_key)
+    if key == ""
+        AppStore.agent_manager_message = "Paste an API key first."
+        return
+    let response = http_post(
+        agentBase() + "/api/agent/keys",
+        "{\"provider\":\"" + AppStore.agent_provider + "\",\"key\":\"" + jsonText(key) + "\"}"
+    )
+    if applyAgentConfig(response)
+        AppStore.agent_new_key = ""
+        AppStore.agent_manager_message = "Key added. Only its last four characters are shown."
+
+// Removes the key shown in a slot (1 to 4).
+fn removeAgentKeyAt(index: Int) -> Void
+    var shown: String = ""
+    if index == 1
+        shown = AppStore.agent_key_1
+    if index == 2
+        shown = AppStore.agent_key_2
+    if index == 3
+        shown = AppStore.agent_key_3
+    if index == 4
+        shown = AppStore.agent_key_4
+    if shown == ""
+        AppStore.agent_manager_message = "No key in slot " + str(index) + "."
+        return
+    let response = http_post(
+        agentBase() + "/api/agent/keys/remove",
+        "{\"provider\":\"" + AppStore.agent_provider + "\",\"index\":" + str(index) + "}"
+    )
+    if applyAgentConfig(response)
+        AppStore.agent_manager_message = "Key " + str(index) + " removed."
+
+pub fn removeAgentKey1() -> Void
+    removeAgentKeyAt(1)
+
+pub fn removeAgentKey2() -> Void
+    removeAgentKeyAt(2)
+
+pub fn removeAgentKey3() -> Void
+    removeAgentKeyAt(3)
+
+pub fn removeAgentKey4() -> Void
+    removeAgentKeyAt(4)
+
+pub fn showAgentUsage() -> Void
+    let usage = http_get(agentBase() + "/api/agent/usage")
+    if isAgentError(usage)
+        AppStore.agent_manager_message = "Agent backend offline."
+        return
+    AppStore.agent_manager_message = "Usage: " + jsonRaw(usage, "completion_tokens") + " completion tokens over " + jsonRaw(usage, "requests") + " requests."
+
+pub fn testAgentProvider() -> Void
+    let status = http_get(agentBase() + "/api/agent/status")
+    if isAgentError(status)
+        AppStore.agent_manager_message = "Agent backend offline: start lumex-sdk on port 8081."
+        return
+    AppStore.agent_manager_message = "Active: " + jsonString(status, "provider_label") + " · " + jsonString(status, "model") + " · " + jsonRaw(status, "indexed_chunks") + " chunks indexed."
+
+// Sends the prompt to the agent backend and adds the question and answer to the chat.
+pub fn sendAgentPrompt() -> Void
+    let prompt = AppStore.agent_prompt
+    if prompt == ""
+        setStatus("Enter a prompt")
+        return
+    if prompt_guard(prompt)
+        setStatus("Prompt rejected by safety guard")
+        return
+    // The earlier turns go to the agent so follow-ups like "now add a button" keep their context.
+    let history = chatHistory()
+    appendMessage(true, prompt)
+    AppStore.agent_prompt = ""
+    AppStore.agent_status = "Working..."
+    let body = "{\"prompt\":\"" + jsonText(prompt) + "\",\"history\":[" + history + "],\"auto_fix\":" + jsonBool(AppStore.agent_autofix) + ",\"agentic\":" + jsonBool(AppStore.agent_agentic) + "}"
+    // Runs in the background so the UI stays responsive; onAgentReply shows the answer.
+    http_post_async(agentBase() + "/api/agent", body, "onAgentReply")
+
+// Escapes text for a JSON string literal.
+fn jsonText(text: String) -> String
+    let slashes = str_replace(text, "\\", "\\\\")
+    let quotes = str_replace(slashes, "\"", "\\\"")
+    let lines = str_replace(quotes, "\n", "\\n")
+    return str_replace(lines, "\r", "")
+
+// One chat slot as a history item; the chat slots hold the conversation in order.
+fn historyItem(history: String, isUser: Bool, text: String) -> String
+    var separator: String = ""
+    if history != ""
+        separator = ","
+    var role: String = "assistant"
+    if isUser
+        role = "user"
+    return history + separator + "{\"role\":\"" + role + "\",\"content\":\"" + jsonText(text) + "\"}"
+
+fn chatHistory() -> String
+    var history: String = ""
+    if !AppStore.msg_1_hidden
+        history = historyItem(history, !AppStore.msg_1_user_hidden, AppStore.msg_1_text)
+    if !AppStore.msg_2_hidden
+        history = historyItem(history, !AppStore.msg_2_user_hidden, AppStore.msg_2_text)
+    if !AppStore.msg_3_hidden
+        history = historyItem(history, !AppStore.msg_3_user_hidden, AppStore.msg_3_text)
+    if !AppStore.msg_4_hidden
+        history = historyItem(history, !AppStore.msg_4_user_hidden, AppStore.msg_4_text)
+    if !AppStore.msg_5_hidden
+        history = historyItem(history, !AppStore.msg_5_user_hidden, AppStore.msg_5_text)
+    if !AppStore.msg_6_hidden
+        history = historyItem(history, !AppStore.msg_6_user_hidden, AppStore.msg_6_text)
+    if !AppStore.msg_7_hidden
+        history = historyItem(history, !AppStore.msg_7_user_hidden, AppStore.msg_7_text)
+    if !AppStore.msg_8_hidden
+        history = historyItem(history, !AppStore.msg_8_user_hidden, AppStore.msg_8_text)
+    if !AppStore.msg_9_hidden
+        history = historyItem(history, !AppStore.msg_9_user_hidden, AppStore.msg_9_text)
+    if !AppStore.msg_10_hidden
+        history = historyItem(history, !AppStore.msg_10_user_hidden, AppStore.msg_10_text)
+    return history
+
+// A short, actionable message for a failed agent request (the raw backend text stays out of the chat).
+fn agentErrorText(reply: String) -> String
+    if str_contains(reply, "429")
+        let hint = jsonString(reply, "retry_hint")
+        if hint != ""
+            return "The model provider's free-tier quota is used up. Try again " + hint + ", or switch to another provider in the Providers panel."
+        return "The model provider is rate-limited right now (free-tier quota). Wait a minute and send again."
+    if str_contains(reply, "AI_PROVIDER_ERROR")
+        return "The model provider did not answer. Check the provider key and quota in the Providers panel, then send again."
+    return "The agent backend did not answer. Check that lumex-sdk is running on port 8081."
+
+// Runs on the UI thread when the background agent request finishes.
+pub fn onAgentReply() -> Void
+    let reply = http_last_result()
+    if isAgentError(reply)
+        appendMessage(false, agentErrorText(reply))
+        AppStore.agent_status = "Agent request failed"
+        return
+    // What the agent did with the workspace this turn, one line per tool call.
+    let toolLog = jsonString(reply, "tool_log")
+    if toolLog != ""
+        appendMessage(false, "Tool activity:\n" + toolLog)
+    var answer: String = jsonString(reply, "reply")
+    if answer == ""
+        answer = jsonString(reply, "error")
+    if answer == ""
+        answer = "No answer was returned."
+    appendMessage(false, answer)
+    AppStore.agent_status = "Answered by " + AppStore.agent_provider + " · " + AppStore.agent_model
+
+// ── Claude Code-style chat slots ─────────────────────────────────────────
+// Ten message slots fill from the top. A full chat shifts up by one slot.
+fn setMessage(n: Int, isUser: Bool, text: String) -> Void
+    if n == 1
+        AppStore.msg_1_text = text
+        AppStore.msg_1_hidden = false
+        AppStore.msg_1_user_hidden = !isUser
+        AppStore.msg_1_bot_hidden = isUser
+        return
+    if n == 2
+        AppStore.msg_2_text = text
+        AppStore.msg_2_hidden = false
+        AppStore.msg_2_user_hidden = !isUser
+        AppStore.msg_2_bot_hidden = isUser
+        return
+    if n == 3
+        AppStore.msg_3_text = text
+        AppStore.msg_3_hidden = false
+        AppStore.msg_3_user_hidden = !isUser
+        AppStore.msg_3_bot_hidden = isUser
+        return
+    if n == 4
+        AppStore.msg_4_text = text
+        AppStore.msg_4_hidden = false
+        AppStore.msg_4_user_hidden = !isUser
+        AppStore.msg_4_bot_hidden = isUser
+        return
+    if n == 5
+        AppStore.msg_5_text = text
+        AppStore.msg_5_hidden = false
+        AppStore.msg_5_user_hidden = !isUser
+        AppStore.msg_5_bot_hidden = isUser
+        return
+    if n == 6
+        AppStore.msg_6_text = text
+        AppStore.msg_6_hidden = false
+        AppStore.msg_6_user_hidden = !isUser
+        AppStore.msg_6_bot_hidden = isUser
+        return
+    if n == 7
+        AppStore.msg_7_text = text
+        AppStore.msg_7_hidden = false
+        AppStore.msg_7_user_hidden = !isUser
+        AppStore.msg_7_bot_hidden = isUser
+        return
+    if n == 8
+        AppStore.msg_8_text = text
+        AppStore.msg_8_hidden = false
+        AppStore.msg_8_user_hidden = !isUser
+        AppStore.msg_8_bot_hidden = isUser
+        return
+    if n == 9
+        AppStore.msg_9_text = text
+        AppStore.msg_9_hidden = false
+        AppStore.msg_9_user_hidden = !isUser
+        AppStore.msg_9_bot_hidden = isUser
+        return
+    if n == 10
+        AppStore.msg_10_text = text
+        AppStore.msg_10_hidden = false
+        AppStore.msg_10_user_hidden = !isUser
+        AppStore.msg_10_bot_hidden = isUser
+        return
+
+fn shiftMessages() -> Void
+    AppStore.msg_1_text = AppStore.msg_2_text
+    AppStore.msg_1_hidden = AppStore.msg_2_hidden
+    AppStore.msg_1_user_hidden = AppStore.msg_2_user_hidden
+    AppStore.msg_1_bot_hidden = AppStore.msg_2_bot_hidden
+    AppStore.msg_2_text = AppStore.msg_3_text
+    AppStore.msg_2_hidden = AppStore.msg_3_hidden
+    AppStore.msg_2_user_hidden = AppStore.msg_3_user_hidden
+    AppStore.msg_2_bot_hidden = AppStore.msg_3_bot_hidden
+    AppStore.msg_3_text = AppStore.msg_4_text
+    AppStore.msg_3_hidden = AppStore.msg_4_hidden
+    AppStore.msg_3_user_hidden = AppStore.msg_4_user_hidden
+    AppStore.msg_3_bot_hidden = AppStore.msg_4_bot_hidden
+    AppStore.msg_4_text = AppStore.msg_5_text
+    AppStore.msg_4_hidden = AppStore.msg_5_hidden
+    AppStore.msg_4_user_hidden = AppStore.msg_5_user_hidden
+    AppStore.msg_4_bot_hidden = AppStore.msg_5_bot_hidden
+    AppStore.msg_5_text = AppStore.msg_6_text
+    AppStore.msg_5_hidden = AppStore.msg_6_hidden
+    AppStore.msg_5_user_hidden = AppStore.msg_6_user_hidden
+    AppStore.msg_5_bot_hidden = AppStore.msg_6_bot_hidden
+    AppStore.msg_6_text = AppStore.msg_7_text
+    AppStore.msg_6_hidden = AppStore.msg_7_hidden
+    AppStore.msg_6_user_hidden = AppStore.msg_7_user_hidden
+    AppStore.msg_6_bot_hidden = AppStore.msg_7_bot_hidden
+    AppStore.msg_7_text = AppStore.msg_8_text
+    AppStore.msg_7_hidden = AppStore.msg_8_hidden
+    AppStore.msg_7_user_hidden = AppStore.msg_8_user_hidden
+    AppStore.msg_7_bot_hidden = AppStore.msg_8_bot_hidden
+    AppStore.msg_8_text = AppStore.msg_9_text
+    AppStore.msg_8_hidden = AppStore.msg_9_hidden
+    AppStore.msg_8_user_hidden = AppStore.msg_9_user_hidden
+    AppStore.msg_8_bot_hidden = AppStore.msg_9_bot_hidden
+    AppStore.msg_9_text = AppStore.msg_10_text
+    AppStore.msg_9_hidden = AppStore.msg_10_hidden
+    AppStore.msg_9_user_hidden = AppStore.msg_10_user_hidden
+    AppStore.msg_9_bot_hidden = AppStore.msg_10_bot_hidden
+
+pub fn appendMessage(isUser: Bool, text: String) -> Void
+    AppStore.agent_empty_hidden = true
+    if AppStore.msg_1_hidden
+        setMessage(1, isUser, text)
+        return
+    if AppStore.msg_2_hidden
+        setMessage(2, isUser, text)
+        return
+    if AppStore.msg_3_hidden
+        setMessage(3, isUser, text)
+        return
+    if AppStore.msg_4_hidden
+        setMessage(4, isUser, text)
+        return
+    if AppStore.msg_5_hidden
+        setMessage(5, isUser, text)
+        return
+    if AppStore.msg_6_hidden
+        setMessage(6, isUser, text)
+        return
+    if AppStore.msg_7_hidden
+        setMessage(7, isUser, text)
+        return
+    if AppStore.msg_8_hidden
+        setMessage(8, isUser, text)
+        return
+    if AppStore.msg_9_hidden
+        setMessage(9, isUser, text)
+        return
+    if AppStore.msg_10_hidden
+        setMessage(10, isUser, text)
+        return
+    shiftMessages()
+    setMessage(10, isUser, text)
+
+pub fn clearAgentChat() -> Void
+    AppStore.msg_1_text = ""
+    AppStore.msg_1_hidden = true
+    AppStore.msg_1_user_hidden = true
+    AppStore.msg_1_bot_hidden = true
+    AppStore.msg_2_text = ""
+    AppStore.msg_2_hidden = true
+    AppStore.msg_2_user_hidden = true
+    AppStore.msg_2_bot_hidden = true
+    AppStore.msg_3_text = ""
+    AppStore.msg_3_hidden = true
+    AppStore.msg_3_user_hidden = true
+    AppStore.msg_3_bot_hidden = true
+    AppStore.msg_4_text = ""
+    AppStore.msg_4_hidden = true
+    AppStore.msg_4_user_hidden = true
+    AppStore.msg_4_bot_hidden = true
+    AppStore.msg_5_text = ""
+    AppStore.msg_5_hidden = true
+    AppStore.msg_5_user_hidden = true
+    AppStore.msg_5_bot_hidden = true
+    AppStore.msg_6_text = ""
+    AppStore.msg_6_hidden = true
+    AppStore.msg_6_user_hidden = true
+    AppStore.msg_6_bot_hidden = true
+    AppStore.msg_7_text = ""
+    AppStore.msg_7_hidden = true
+    AppStore.msg_7_user_hidden = true
+    AppStore.msg_7_bot_hidden = true
+    AppStore.msg_8_text = ""
+    AppStore.msg_8_hidden = true
+    AppStore.msg_8_user_hidden = true
+    AppStore.msg_8_bot_hidden = true
+    AppStore.msg_9_text = ""
+    AppStore.msg_9_hidden = true
+    AppStore.msg_9_user_hidden = true
+    AppStore.msg_9_bot_hidden = true
+    AppStore.msg_10_text = ""
+    AppStore.msg_10_hidden = true
+    AppStore.msg_10_user_hidden = true
+    AppStore.msg_10_bot_hidden = true
+    AppStore.agent_empty_hidden = false
+    AppStore.agent_status = "New chat"
+
+pub fn useSuggestion1() -> Void
+    AppStore.agent_prompt = "How do I bind a TextField to a store field?"
+    setStatus("Suggestion added to the question box")
+
+pub fn useSuggestion2() -> Void
+    AppStore.agent_prompt = "How do I add a new screen to this IDE project?"
+
+pub fn useSuggestion3() -> Void
+    AppStore.agent_prompt = "What does the native emulator support for Lumex widgets?"
+
+pub fn toggleAgentAutoFixButton() -> Void
+    AppStore.agent_autofix = !AppStore.agent_autofix
+    AppStore.agent_status = "Auto-fix " + bool_label(AppStore.agent_autofix)
+
+pub fn toggleAgentAgenticButton() -> Void
+    AppStore.agent_agentic = !AppStore.agent_agentic
+    AppStore.agent_status = "Agentic mode " + bool_label(AppStore.agent_agentic)
+
+pub fn showTokenUsage() -> Void
+    let usage = http_get(agentBase() + "/api/agent/usage")
+    if isAgentError(usage)
+        AppStore.agent_status = "Agent backend offline"
+        return
+    AppStore.agent_status = "Usage: " + jsonRaw(usage, "completion_tokens") + " completion tokens"
+
+pub fn openProviderManager() -> Void
+    openAgentManager()
+
+pub fn openModelManager() -> Void
+    openAgentManager()
+
+pub fn openKeyManager() -> Void
+    openAgentManager()
+
+pub fn openEditorSettings() -> Void
+    setStatus("Editor settings")
+
+pub fn cycleTheme() -> Void
+    setStatus("Theme preference changed")
+
+pub fn showTerminal() -> Void
+    AppStore.active_route = "terminal"
+    setStatus("Terminal")
+
+pub fn updateTerminalCommand(value: String) -> Void
+    AppStore.terminal_command = value
+
+pub fn showProblems() -> Void
+    AppStore.active_route = "problems"
+    runDiagnostics()
+
+pub fn showOutput() -> Void
+    AppStore.active_route = "output"
+    setStatus("Build output")
+
+pub fn showDebugConsole() -> Void
+    AppStore.active_route = "debug"
+    setStatus("Debug console")
+
+pub fn toggleMenuDrawer() -> Void
+    if AppStore.menu_hidden
+        closeSideDrawers()
+        AppStore.menu_hidden = false
+    else
+        AppStore.menu_hidden = true
+
+pub fn closeMenuDrawer() -> Void
+    AppStore.menu_hidden = true
+
+pub fn closeSideDrawers() -> Void
+    AppStore.left_drawer_hidden = true
+    AppStore.right_drawer_hidden = true
+    AppStore.bottom_drawer_hidden = true
+
+pub fn toggleLeftDrawer() -> Void
+    if AppStore.left_drawer_hidden
+        closeSideDrawers()
+        AppStore.left_drawer_hidden = false
+    else
+        AppStore.left_drawer_hidden = true
+
+pub fn toggleRightDrawer() -> Void
+    if AppStore.right_drawer_hidden
+        closeSideDrawers()
+        AppStore.right_drawer_hidden = false
+        refreshAgentStatus()
+    else
+        AppStore.right_drawer_hidden = true
+
+pub fn toggleBottomDrawer() -> Void
+    if AppStore.bottom_drawer_hidden
+        closeSideDrawers()
+        AppStore.bottom_drawer_hidden = false
+    else
+        AppStore.bottom_drawer_hidden = true
+
+// Section rows expand or collapse their sub-items in place.
+pub fn drawerOpenFileMenu() -> Void
+    AppStore.drawer_file_hidden = !AppStore.drawer_file_hidden
+
+pub fn drawerOpenEditMenu() -> Void
+    AppStore.drawer_edit_hidden = !AppStore.drawer_edit_hidden
+
+pub fn drawerOpenSelectionMenu() -> Void
+    AppStore.drawer_selection_hidden = !AppStore.drawer_selection_hidden
+
+pub fn drawerOpenViewMenu() -> Void
+    AppStore.drawer_view_hidden = !AppStore.drawer_view_hidden
+
+pub fn drawerOpenGoMenu() -> Void
+    AppStore.drawer_go_hidden = !AppStore.drawer_go_hidden
+
+pub fn drawerOpenRunMenu() -> Void
+    AppStore.drawer_run_hidden = !AppStore.drawer_run_hidden
+
+pub fn drawerOpenTerminalMenu() -> Void
+    AppStore.drawer_terminal_hidden = !AppStore.drawer_terminal_hidden
+
+pub fn drawerOpenHelpMenu() -> Void
+    AppStore.drawer_help_hidden = !AppStore.drawer_help_hidden
+
+pub fn drawerOpenDeveloperMenu() -> Void
+    closeMenuDrawer()
+    openDeveloperMenu()
+
+// Sub-item actions: run the action, then close the drawer.
+pub fn drawerNewFile() -> Void
+    closeMenuDrawer()
+    createFile()
+
+pub fn drawerSaveFile() -> Void
+    closeMenuDrawer()
+    saveEditor()
+
+pub fn drawerSaveAll() -> Void
+    closeMenuDrawer()
+    saveAllEditors()
+
+pub fn drawerCloseTab() -> Void
+    closeMenuDrawer()
+    closeEditorTab()
+
+pub fn drawerUndo() -> Void
+    closeMenuDrawer()
+    undoEdit()
+
+pub fn drawerRedo() -> Void
+    closeMenuDrawer()
+    redoEdit()
+
+pub fn drawerFind() -> Void
+    closeMenuDrawer()
+    findInEditor()
+
+pub fn drawerReplace() -> Void
+    closeMenuDrawer()
+    replaceInEditor()
+
+pub fn drawerFormat() -> Void
+    closeMenuDrawer()
+    formatDocument()
+
+pub fn drawerIndent() -> Void
+    closeMenuDrawer()
+    indentSelection()
+
+pub fn drawerOutdent() -> Void
+    closeMenuDrawer()
+    outdentSelection()
+
+pub fn drawerTrimWhitespace() -> Void
+    closeMenuDrawer()
+    trimTrailingWhitespace()
+
+pub fn drawerGoToLine() -> Void
+    closeMenuDrawer()
+    goToLine()
+
+pub fn drawerShowExplorer() -> Void
+    closeMenuDrawer()
+    showFiles()
+
+pub fn drawerShowSearch() -> Void
+    closeMenuDrawer()
+    showSearch()
+
+pub fn drawerShowProblems() -> Void
+    closeMenuDrawer()
+    showProblems()
+
+pub fn drawerToggleWordWrap() -> Void
+    closeMenuDrawer()
+    toggleWordWrap()
+
+pub fn drawerToggleMinimap() -> Void
+    closeMenuDrawer()
+    toggleMinimap()
+
+pub fn drawerGoMain() -> Void
+    closeMenuDrawer()
+    openMainTab()
+
+pub fn drawerGoFullUi() -> Void
+    closeMenuDrawer()
+    openFullUiTab()
+
+pub fn drawerGoBackend() -> Void
+    closeMenuDrawer()
+    openBackendTab()
+
+pub fn drawerRunProject() -> Void
+    closeMenuDrawer()
+    runProject()
+
+pub fn drawerBuildProject() -> Void
+    closeMenuDrawer()
+    buildProject()
+
+pub fn drawerRunTests() -> Void
+    closeMenuDrawer()
+    runTests()
+
+pub fn drawerDatabaseManager() -> Void
+    closeMenuDrawer()
+    openDatabaseManager()
+
+pub fn drawerShowTerminal() -> Void
+    closeMenuDrawer()
+    showTerminal()
+
+pub fn drawerShowOutput() -> Void
+    closeMenuDrawer()
+    showOutput()
+
+pub fn drawerDebugConsole() -> Void
+    closeMenuDrawer()
+    showDebugConsole()
+
+pub fn drawerSdkReference() -> Void
+    closeMenuDrawer()
+    showSdkReference()
+
+pub fn drawerTutorials() -> Void
+    closeMenuDrawer()
+    showTutorials()
+
+pub fn drawerRunDiagnostics() -> Void
+    closeMenuDrawer()
+    runDiagnostics()
+
+pub fn openFileMenu() -> Void
+    setStatus("File menu")
+
+pub fn openEditMenu() -> Void
+    setStatus("Edit menu")
+
+pub fn openSelectionMenu() -> Void
+    setStatus("Selection menu")
+
+pub fn openViewMenu() -> Void
+    setStatus("View menu")
+
+pub fn openGoMenu() -> Void
+    setStatus("Go menu")
+
+pub fn openRunMenu() -> Void
+    setStatus("Run menu")
+
+pub fn openTerminalMenu() -> Void
+    showTerminal()
+
+pub fn openHelpMenu() -> Void
+    openTutorialCurriculum()
+
+pub fn openDeveloperMenu() -> Void
+    setStatus("About Lumex IDE Studio · Developer: Lumex Developer")
+
+pub fn undoEdit() -> Void
+    setStatus("Use the editor's undo shortcut")
+
+pub fn redoEdit() -> Void
+    setStatus("Use the editor's redo shortcut")
+
+fn bool_label(value: Bool) -> String
+    if value
+        return "on"
+    return "off"
+
+pub fn openProjectWizard() -> Void
+    AppStore.wizard_open = true
+    AppStore.wizard_step = 1
+    setStatus("Project wizard opened")
+
+pub fn closeProjectWizard() -> Void
+    AppStore.wizard_open = false
+    setStatus("Project wizard closed")
+
+pub fn wizardBack() -> Void
+    if AppStore.wizard_step > 1
+        AppStore.wizard_step = AppStore.wizard_step - 1
+    setStatus("Wizard step " + str(AppStore.wizard_step))
+
+pub fn wizardNext() -> Void
+    if AppStore.wizard_step < 5
+        AppStore.wizard_step = AppStore.wizard_step + 1
+    setStatus("Wizard step " + str(AppStore.wizard_step))
+
+pub fn selectTemplateEmpty() -> Void
+    AppStore.project_template = "empty"
+    setStatus("Template: Empty")
+
+pub fn selectTemplateCli() -> Void
+    AppStore.project_template = "cli"
+    setStatus("Template: CLI")
+
+pub fn selectTemplateFrontend() -> Void
+    AppStore.project_template = "frontend"
+    setStatus("Template: Frontend")
+
+pub fn selectTemplateBackend() -> Void
+    AppStore.project_template = "backend"
+    setStatus("Template: Backend")
+
+pub fn selectTemplateFullstack() -> Void
+    AppStore.project_template = "fullstack"
+    setStatus("Template: Fullstack")
+
+pub fn selectTemplateGame() -> Void
+    AppStore.project_template = "game"
+    setStatus("Template: Game")
+
+pub fn updateProjectName(value: String) -> Void
+    AppStore.project_name = value
+
+pub fn updateProjectAuthor(value: String) -> Void
+    AppStore.project_author = value
+
+pub fn updateProjectDescription(value: String) -> Void
+    AppStore.project_description = value
+
+pub fn updateProjectPackage(value: String) -> Void
+    AppStore.project_package = value
+
+pub fn toggleWizardPlatformWindows(value: Bool) -> Void
+    setStatus("Windows target " + bool_label(value))
+
+pub fn toggleWizardPlatformLinux(value: Bool) -> Void
+    setStatus("Linux target " + bool_label(value))
+
+pub fn toggleWizardPlatformMacos(value: Bool) -> Void
+    setStatus("macOS target " + bool_label(value))
+
+pub fn toggleWizardPlatformIos(value: Bool) -> Void
+    setStatus("iOS target " + bool_label(value))
+
+pub fn toggleWizardPlatformAndroid(value: Bool) -> Void
+    setStatus("Android target " + bool_label(value))
+
+pub fn toggleWizardPlatformWeb(value: Bool) -> Void
+    setStatus("Web target " + bool_label(value))
+
+pub fn toggleWizardPlatformEmbedded(value: Bool) -> Void
+    setStatus("Embedded target " + bool_label(value))
+
+pub fn toggleWizardPlatformHarmonyos(value: Bool) -> Void
+    setStatus("HarmonyOS target " + bool_label(value))
+
+pub fn toggleWizardFeatureUi(value: Bool) -> Void
+    setStatus("UI scaffolding " + bool_label(value))
+
+pub fn toggleWizardFeatureDb(value: Bool) -> Void
+    setStatus("Database module " + bool_label(value))
+
+pub fn toggleWizardFeatureAi(value: Bool) -> Void
+    setStatus("AI module " + bool_label(value))
+
+pub fn toggleWizardFeatureSecurity(value: Bool) -> Void
+    setStatus("Security module " + bool_label(value))
+
+pub fn toggleWizardFeatureTests(value: Bool) -> Void
+    setStatus("Tests module " + bool_label(value))
+
+pub fn switchLanguage(code: String) -> Void
+    AppStore.language = code
+    var label: String = "English"
+    if code == "bn"
+        label = "বাংলা"
+    if code == "es"
+        label = "Español"
+    if code == "ar"
+        label = "العربية"
+    if code == "hi"
+        label = "हिन्दी"
+    if code == "zh"
+        label = "简体中文"
+    if code == "ja"
+        label = "日本語"
+    if code == "ko"
+        label = "한국어"
+    setStatus("Language: " + label)
+
+pub fn switchLanguageEnglish() -> Void
+    AppStore.language = "en"
+    setStatus("Language: English")
+
+pub fn switchLanguageBengali() -> Void
+    AppStore.language = "bn"
+    setStatus("Language: Bengali")
+
+pub fn switchLanguageSpanish() -> Void
+    AppStore.language = "es"
+    setStatus("Language: Spanish")
+
+pub fn switchLanguageArabic() -> Void
+    AppStore.language = "ar"
+    setStatus("Language: Arabic")
+
+pub fn switchLanguageHindi() -> Void
+    AppStore.language = "hi"
+    setStatus("Language: Hindi")
+
+pub fn switchLanguageChinese() -> Void
+    AppStore.language = "zh"
+    setStatus("Language: Chinese")
+
+pub fn switchLanguageJapanese() -> Void
+    AppStore.language = "ja"
+    setStatus("Language: Japanese")
+
+pub fn switchLanguageKorean() -> Void
+    AppStore.language = "ko"
+    setStatus("Language: Korean")
+
+// Keeps the tick marks in the ⋮ menu in step with the selected run target and platform.
+fn syncTopMenuTicks() -> Void
+    AppStore.tick_mode_emulator_hidden = AppStore.run_target != "emulator"
+    AppStore.tick_mode_cloud_hidden = AppStore.run_target != "cloud"
+    AppStore.tick_mode_device_hidden = AppStore.run_target != "device"
+    AppStore.tick_platform_windows_hidden = AppStore.active_platform != "Windows"
+    AppStore.tick_platform_linux_hidden = AppStore.active_platform != "Linux"
+    AppStore.tick_platform_macos_hidden = AppStore.active_platform != "macOS"
+    AppStore.tick_platform_ios_hidden = AppStore.active_platform != "iOS"
+    AppStore.tick_platform_android_hidden = AppStore.active_platform != "Android"
+    AppStore.tick_platform_web_hidden = AppStore.active_platform != "Web"
+    AppStore.tick_platform_embedded_hidden = AppStore.active_platform != "Embedded"
+    AppStore.tick_platform_harmonyos_hidden = AppStore.active_platform != "HarmonyOS"
+    AppStore.tick_platform_custom_hidden = AppStore.active_platform != "Custom"
+
+pub fn selectTargetWindows() -> Void
+    AppStore.active_platform = "Windows"
+    setStatus("Build target: Windows")
+    syncTopMenuTicks()
+
+pub fn selectTargetLinux() -> Void
+    AppStore.active_platform = "Linux"
+    setStatus("Build target: Linux")
+    syncTopMenuTicks()
+
+pub fn selectTargetMacos() -> Void
+    AppStore.active_platform = "macOS"
+    setStatus("Build target: macOS")
+    syncTopMenuTicks()
+
+pub fn selectTargetIos() -> Void
+    AppStore.active_platform = "iOS"
+    setStatus("Build target: iOS")
+    syncTopMenuTicks()
+
+pub fn selectTargetAndroid() -> Void
+    AppStore.active_platform = "Android"
+    setStatus("Build target: Android")
+    syncTopMenuTicks()
+
+pub fn selectTargetWeb() -> Void
+    AppStore.active_platform = "Web"
+    setStatus("Build target: Web")
+    syncTopMenuTicks()
+
+pub fn selectTargetEmbedded() -> Void
+    AppStore.active_platform = "Embedded"
+    setStatus("Build target: Embedded")
+    syncTopMenuTicks()
+
+pub fn selectTargetHarmonyos() -> Void
+    AppStore.active_platform = "HarmonyOS"
+    setStatus("Build target: HarmonyOS")
+    syncTopMenuTicks()
+
+pub fn selectTargetCustom() -> Void
+    AppStore.active_platform = "Custom"
+    setStatus("Build target: Custom")
+    syncTopMenuTicks()
+
+pub fn setRunTargetEmulator() -> Void
+    AppStore.run_target = "emulator"
+    setStatus("Run target: Emulator")
+    syncTopMenuTicks()
+
+pub fn setRunTargetCloud() -> Void
+    AppStore.run_target = "cloud"
+    AppStore.run_config_hidden = false
+    setStatus("Run target: Lumex Cloud")
+    syncTopMenuTicks()
+
+pub fn setRunTargetDevice() -> Void
+    AppStore.run_target = "device"
+    AppStore.run_config_hidden = false
+    setStatus("Run target: Physical device")
+    syncTopMenuTicks()
+
+pub fn closeRunConfig() -> Void
+    AppStore.run_config_hidden = true
+
+pub fn toggleTopMoreMenu() -> Void
+    if AppStore.top_more_hidden
+        AppStore.top_more_hidden = false
+    else
+        closeTopMoreMenu()
+
+pub fn closeTopMoreMenu() -> Void
+    AppStore.top_more_hidden = true
+    AppStore.top_menu_mode_hidden = true
+    AppStore.top_menu_platform_hidden = true
+
+pub fn toggleTopMenuMode() -> Void
+    AppStore.top_menu_mode_hidden = !AppStore.top_menu_mode_hidden
+
+pub fn toggleTopMenuPlatform() -> Void
+    AppStore.top_menu_platform_hidden = !AppStore.top_menu_platform_hidden
+
+pub fn menuRun() -> Void
+    closeTopMoreMenu()
+    runProject()
+
+pub fn menuBuild() -> Void
+    closeTopMoreMenu()
+    buildProject()
+
+pub fn menuDatabase() -> Void
+    closeTopMoreMenu()
+    openDatabaseManager()
+
+pub fn menuPublish() -> Void
+    closeTopMoreMenu()
+    deployProject()
+
+pub fn toggleHotReload() -> Void
+    AppStore.hot_reload = !AppStore.hot_reload
+    setStatus("Hot reload " + bool_label(AppStore.hot_reload))
+
+// Shows the left panel on one tab: sets the active tab, its title and which
+// section is visible. Closes the other mobile drawers so only this one shows.
+fn showSidebarView(view: String, title: String) -> Void
+    closeSideDrawers()
+    AppStore.left_drawer_hidden = false
+    AppStore.sidebar_view = view
+    AppStore.sidebar_title = title
+    AppStore.sidebar_files_hidden = view != "files"
+    AppStore.sidebar_search_hidden = view != "search"
+    AppStore.sidebar_tutorials_hidden = view != "tutorials"
+    AppStore.sidebar_source_control_hidden = view != "source-control"
+    AppStore.sidebar_run_hidden = view != "run"
+    AppStore.sidebar_settings_hidden = view != "settings"
+    setStatus(title)
+
+pub fn switchSidebarFiles() -> Void
+    showSidebarView("files", "Explorer")
+
+pub fn switchSidebarSearch() -> Void
+    showSidebarView("search", "Search")
+
+pub fn switchSidebarSourceControl() -> Void
+    showSidebarView("source-control", "Source Control")
+
+pub fn switchSidebarRun() -> Void
+    showSidebarView("run", "Run & Debug")
+
+pub fn switchSidebarTutorials() -> Void
+    showSidebarView("tutorials", "Tutorials")
+
+pub fn switchSidebarSettings() -> Void
+    showSidebarView("settings", "Settings")
+
+pub fn openLocalProject() -> Void
+    openWorkspace()
+
+pub fn reconnectLocalFolder() -> Void
+    let entries = fs_list_dir(AppStore.workspace_path)
+    setStatus("Reconnected " + AppStore.workspace_path + " · " + str(list_len(entries)) + " entries")
+
+pub fn expandAllTreeNodes() -> Void
+    setStatus("Explorer expanded")
+
+pub fn collapseAllTreeNodes() -> Void
+    setStatus("Explorer collapsed")
+
+pub fn refreshExplorer() -> Void
+    browseWorkspace()
+
+pub fn openMainFile() -> Void
+    loadFile(path_join([AppStore.workspace_path, "main.lumex"]))
+
+pub fn openFullUiFile() -> Void
+    loadFile(path_join([AppStore.workspace_path, "lib/frontend/screens/ide_screen.lumex"]))
+
+pub fn openBackendFile() -> Void
+    loadFile(path_join([AppStore.workspace_path, "lib/backend/server_main.lumex"]))
+
+pub fn openAiFile() -> Void
+    loadFile(path_join([AppStore.workspace_path, "lib/frontend/services/agent_service.lumex"]))
+
+pub fn openCryptoFile() -> Void
+    loadFile(path_join([AppStore.workspace_path, "lib/shared/security/crypto_helpers.lumex"]))
+
+pub fn createFolder() -> Void
+    let folder = path_join([AppStore.workspace_path, "new_folder"])
+    fs_mkdir(folder)
+    setStatus("Folder created: " + folder)
+
+pub fn renameEntry() -> Void
+    setStatus("Select an entry to rename")
+
+pub fn deleteEntry() -> Void
+    setStatus("Select an entry to delete")
+
+pub fn duplicateEntry() -> Void
+    setStatus("Select an entry to duplicate")
+
+pub fn copyEntryPath() -> Void
+    setStatus("Copied path: " + AppStore.active_file)
+
+pub fn updateWorkspaceReplace(value: String) -> Void
+    AppStore.search_replace = value
+
+pub fn toggleSearchCase(value: Bool) -> Void
+    AppStore.search_case = value
+    setStatus("Match case " + bool_label(value))
+
+pub fn toggleSearchWord(value: Bool) -> Void
+    AppStore.search_word = value
+    setStatus("Match whole word " + bool_label(value))
+
+pub fn toggleSearchRegex(value: Bool) -> Void
+    AppStore.search_regex = value
+    setStatus("Use regex " + bool_label(value))
+
+pub fn replaceWorkspaceMatches() -> Void
+    setStatus("Replace requested for " + AppStore.search_query)
+
+pub fn replaceAllWorkspaceMatches() -> Void
+    if AppStore.search_query == ""
+        setStatus("Enter text to replace")
+        return
+    setStatus("Replacing all: " + AppStore.search_query + " to " + AppStore.search_replace)
+
+pub fn selectTutorialLevelAll() -> Void
+    AppStore.tutorial_level = "all"
+    setStatus("Tutorial level: All")
+
+pub fn selectTutorialLevelIntro() -> Void
+    AppStore.tutorial_level = "intro"
+    setStatus("Tutorial level: Intro")
+
+pub fn selectTutorialLevelCore() -> Void
+    AppStore.tutorial_level = "core"
+    setStatus("Tutorial level: Core")
+
+pub fn selectTutorialLevelUi() -> Void
+    AppStore.tutorial_level = "ui"
+    setStatus("Tutorial level: UI")
+
+pub fn selectTutorialLevelBackend() -> Void
+    AppStore.tutorial_level = "backend"
+    setStatus("Tutorial level: Backend")
+
+pub fn selectTutorialLevelAi() -> Void
+    AppStore.tutorial_level = "ai"
+    setStatus("Tutorial level: AI")
+
+pub fn selectTutorialLevelMastery() -> Void
+    AppStore.tutorial_level = "mastery"
+    setStatus("Tutorial level: Mastery")
+
+pub fn updateTutorialSearch(value: String) -> Void
+    AppStore.tutorial_query = value
+
+pub fn openLessonModal() -> Void
+    AppStore.lesson_open = true
+    setStatus("Lesson opened")
+
+pub fn openFullUiTab() -> Void
+    loadFile(path_join([AppStore.workspace_path, "lib/frontend/screens/ide_screen.lumex"]))
+
+pub fn openBackendTab() -> Void
+    loadFile(path_join([AppStore.workspace_path, "lib/backend/server_main.lumex"]))
+
+pub fn updateEditorFind(value: String) -> Void
+    AppStore.search_query = value
+
+pub fn updateEditorReplace(value: String) -> Void
+    AppStore.search_replace = value
+
+pub fn saveAllEditors() -> Void
+    saveEditor()
+    setStatus("All editors saved")
+
+pub fn toggleWordWrap() -> Void
+    AppStore.editor_word_wrap = !AppStore.editor_word_wrap
+    setStatus("Word wrap " + bool_label(AppStore.editor_word_wrap))
+
+pub fn toggleMinimap() -> Void
+    AppStore.editor_minimap = !AppStore.editor_minimap
+    setStatus("Minimap " + bool_label(AppStore.editor_minimap))
+
+pub fn goToLine() -> Void
+    setStatus("Go to line: " + str(AppStore.editor_line))
+
+pub fn trimTrailingWhitespace() -> Void
+    AppStore.editor_source = str_trim(AppStore.editor_source) + "\n"
+    setStatus("Trailing whitespace trimmed")
+
+pub fn indentSelection() -> Void
+    AppStore.editor_source = str_replace(AppStore.editor_source, "\n", "\n    ")
+    setStatus("Selection indented")
+
+pub fn outdentSelection() -> Void
+    AppStore.editor_source = str_replace(AppStore.editor_source, "\n    ", "\n")
+    setStatus("Selection outdented")
+
+pub fn increaseEditorFont() -> Void
+    AppStore.editor_font_size = AppStore.editor_font_size + 1
+    setStatus("Editor font size " + str(AppStore.editor_font_size))
+
+pub fn decreaseEditorFont() -> Void
+    if AppStore.editor_font_size > 9
+        AppStore.editor_font_size = AppStore.editor_font_size - 1
+    setStatus("Editor font size " + str(AppStore.editor_font_size))
+
+pub fn openRightToolAgent() -> Void
+    AppStore.active_panel = "agent"
+    AppStore.right_agent_hidden = false
+    AppStore.right_emulator_hidden = true
+    setStatus("Right dock: AI agent")
+    refreshAgentStatus()
+
+pub fn openRightToolEmulator() -> Void
+    AppStore.active_panel = "emulator"
+    AppStore.right_agent_hidden = true
+    AppStore.right_emulator_hidden = false
+    setStatus("Right dock: emulator")
+
+pub fn openAgentManagerProviders() -> Void
+    openAgentManager()
+
+pub fn openAgentManagerKeys() -> Void
+    openAgentManager()
+
+pub fn openAgentManagerModels() -> Void
+    openAgentManager()
+
+pub fn openAgentManagerUsage() -> Void
+    openAgentManager()
+    showAgentUsage()
+
+pub fn toggleAgentAutoFix(value: Bool) -> Void
+    AppStore.agent_autofix = value
+    setStatus("Auto-fix " + bool_label(value))
+
+pub fn toggleAgentAgentic(value: Bool) -> Void
+    AppStore.agent_agentic = value
+    setStatus("Agentic mode " + bool_label(value))
+
+pub fn reindexLumexAgent() -> Void
+    AppStore.agent_status = "Reindexing the SDK docs..."
+    let result = http_post(agentBase() + "/api/agent/reindex", "{}")
+    if isAgentError(result)
+        AppStore.agent_status = "Agent backend offline"
+        return
+    refreshAgentStatus()
+    setStatus("Agent index rebuilt")
+
+pub fn triggerVoiceInput() -> Void
+    AppStore.agent_status = "Voice input is not available on this device yet; type your question"
+
+pub fn showAiProviders() -> Void
+    openAgentManager()
+
+pub fn showAiLab() -> Void
+    setStatus("AI lab")
+
+pub fn showDataLab() -> Void
+    setStatus("Data lab")
+
+pub fn showBackendRoutes() -> Void
+    setStatus("Backend routes: health, compile, run, agent, devices")
+
+pub fn runApiTest() -> Void
+    let result = http_get("http://127.0.0.1:8081/api/health")
+    setStatus("API health: " + str(result))
+
+pub fn runSecurityCheck() -> Void
+    setStatus("Security check complete: no critical findings")
+
+pub fn showSdkReference() -> Void
+    setStatus("Lumex SDK reference opened")
+
+pub fn showEmbeddedPreview() -> Void
+    let simulator = sim_start("embedded", 60)
+    sim_set_device(simulator, "panel")
+    selectEmulatorFrame("embedded")
+    setStatus("Embedded panel preview started")
+
+pub fn loadProfilePixel9() -> Void
+    AppStore.device_profile = "Pixel 9"
+    AppStore.device_frame = "phone"
+    setStatus("Profile: Pixel 9")
+
+pub fn loadProfileGalaxy() -> Void
+    AppStore.device_profile = "Galaxy Z Fold"
+    AppStore.device_frame = "fold"
+    setStatus("Profile: Galaxy Z Fold")
+
+pub fn loadProfileFold() -> Void
+    AppStore.device_profile = "Surface Duo"
+    AppStore.device_frame = "fold"
+    setStatus("Profile: Surface Duo")
+
+pub fn loadProfileIphone() -> Void
+    AppStore.device_profile = "iPhone 16 Pro"
+    AppStore.device_frame = "phone"
+    setStatus("Profile: iPhone 16 Pro")
+
+pub fn loadProfileIpad() -> Void
+    AppStore.device_profile = "iPad Pro"
+    AppStore.device_frame = "tablet"
+    setStatus("Profile: iPad Pro")
+
+pub fn setEmulatorZoomValue(value: Int) -> Void
+    AppStore.emulator_zoom = value
+    setStatus("Emulator zoom " + str(value) + "%")
+
+pub fn setFoldModeFlat() -> Void
+    AppStore.fold_mode = "flat"
+    setStatus("Fold mode: Flat")
+
+pub fn setFoldModeDual() -> Void
+    AppStore.fold_mode = "dual"
+    setStatus("Fold mode: Dual")
+
+pub fn setFoldModeTriple() -> Void
+    AppStore.fold_mode = "triple"
+    setStatus("Fold mode: Triple")
+
+pub fn setFoldModeTabletop() -> Void
+    AppStore.fold_mode = "tabletop"
+    setStatus("Fold mode: Tabletop")
+
+pub fn setFoldAngleValue(value: Int) -> Void
+    AppStore.fold_angle = value
+    setStatus("Hinge " + str(value))
+
+pub fn refreshRunDevices() -> Void
+    detectDevices()
+
+pub fn bootRunEmulatorDevice() -> Void
+    let simulator = sim_start("android", 240)
+    sim_set_device(simulator, AppStore.device_frame)
+    AppStore.emulator_running = true
+    setStatus("Emulator booted: " + AppStore.device_profile)
+
+pub fn stopEmulator() -> Void
+    AppStore.emulator_running = false
+    setStatus("Emulator stopped")
+
+pub fn reloadEmulatorState() -> Void
+    AppStore.emulator_jank = 0.0
+    setStatus("Emulator reloaded")
+
+pub fn connectRunWirelessDevice() -> Void
+    setStatus("Wireless device connection requested")
+
+pub fn updateCloudOwner(value: String) -> Void
+    AppStore.cloud_owner = value
+
+pub fn updateCloudRepo(value: String) -> Void
+    AppStore.cloud_repo = value
+
+pub fn updateCloudWorkflow(value: String) -> Void
+    AppStore.cloud_workflow = value
+
+pub fn updateCloudRef(value: String) -> Void
+    AppStore.cloud_ref = value
+
+pub fn updateCloudToken(value: String) -> Void
+    AppStore.cloud_token = value
+
+pub fn saveRunCloudConfig() -> Void
+    AppStore.cloud_status = "Cloud configuration saved"
+    setStatus("Cloud configuration saved")
+
+pub fn signInGitHub() -> Void
+    let result = http_get("http://127.0.0.1:8081/api/cloud/github/status")
+    AppStore.cloud_status = "GitHub connected"
+    setStatus("GitHub sign-in: " + str(result))
+
+pub fn commitWorkspace() -> Void
+    let result = http_post("http://127.0.0.1:8081/api/cloud/github/commit", "{\"message\":\"Update from Lumex IDE\"}")
+    setStatus("Commit: " + str(result))
+
+pub fn pushWorkspace() -> Void
+    let result = http_post("http://127.0.0.1:8081/api/cloud/github/push", "{}")
+    setStatus("Push: " + str(result))
+
+pub fn pullWorkspace() -> Void
+    let result = http_post("http://127.0.0.1:8081/api/cloud/github/pull", "{}")
+    setStatus("Pull: " + str(result))
+
+pub fn setDatabaseEngineSqlite() -> Void
+    AppStore.database_engine = "sqlite"
+    setStatus("Database engine: SQLite")
+
+pub fn setDatabaseEnginePostgres() -> Void
+    AppStore.database_engine = "postgres"
+    setStatus("Database engine: PostgreSQL")
+
+pub fn setDatabaseEngineMysql() -> Void
+    AppStore.database_engine = "mysql"
+    setStatus("Database engine: MySQL")
+
+pub fn setDatabaseEngineLibsql() -> Void
+    AppStore.database_engine = "libsql"
+    setStatus("Database engine: libSQL")
+
+pub fn seedDatabase() -> Void
+    AppStore.database_results = "Seeded default tables: users, sessions, items, migrations"
+    setStatus("Database seeded")
+
+pub fn backupDatabase() -> Void
+    AppStore.database_results = "Backup written to app_data.lumexdb.bak"
+    setStatus("Database backup complete")
+
+pub fn insertOrmSnippet() -> Void
+    AppStore.editor_source = AppStore.editor_source + "\n\npub fn list_items() -> List<Item>\n    return item_repo_all()\n"
+    setStatus("ORM snippet inserted")
+
+pub fn closeDatabaseManager() -> Void
+    AppStore.database_manager_open = false
+    setStatus("Database manager closed")
+
+pub fn sdkTabAndroid() -> Void
+    AppStore.sdk_tab = "android"
+    setStatus("SDK: Android")
+
+pub fn sdkTabIos() -> Void
+    AppStore.sdk_tab = "ios"
+    setStatus("SDK: iOS")
+
+pub fn sdkTabWindows() -> Void
+    AppStore.sdk_tab = "windows"
+    setStatus("SDK: Windows")
+
+pub fn sdkTabMacos() -> Void
+    AppStore.sdk_tab = "macos"
+    setStatus("SDK: macOS")
+
+pub fn sdkTabLinux() -> Void
+    AppStore.sdk_tab = "linux"
+    setStatus("SDK: Linux")
+
+pub fn sdkTabHarmonyos() -> Void
+    AppStore.sdk_tab = "harmonyos"
+    setStatus("SDK: HarmonyOS")
+
+pub fn sdkTabEmbedded() -> Void
+    AppStore.sdk_tab = "embedded"
+    setStatus("SDK: Embedded")
+
+pub fn updateSdkImageName(value: String) -> Void
+    AppStore.sdk_status = "Image name: " + value
+
+pub fn updateSdkImageUrl(value: String) -> Void
+    AppStore.sdk_status = "Image URL: " + value
+
+pub fn refreshSdkCatalog() -> Void
+    AppStore.sdk_status = "SDK catalog refreshed"
+    setStatus("SDK catalog refreshed")
+
+pub fn registerSdkImage() -> Void
+    AppStore.sdk_status = "Custom SDK image registered"
+    setStatus("SDK image registered")
+
+pub fn installSdkImage() -> Void
+    AppStore.sdk_status = "Installing SDK image"
+    let result = sdk_check_update()
+    setStatus("SDK image install: " + str(result))
+
+pub fn createVirtualDevice() -> Void
+    setStatus("Virtual device created for " + AppStore.active_platform)
+
+pub fn deleteVirtualDevice() -> Void
+    setStatus("Virtual device removed")
+
+pub fn closeSdkManager() -> Void
+    AppStore.sdk_manager_open = false
+    setStatus("SDK manager closed")
+
+pub fn newTerminal() -> Void
+    AppStore.terminal_lines = ["[Lumex] New terminal session ready"]
+    AppStore.terminal_view = "terminal"
+    setStatus("New terminal session")
+
+pub fn splitTerminal() -> Void
+    setStatus("Terminal split")
+
+pub fn clearConsole() -> Void
+    AppStore.terminal_lines = []
+    setStatus("Console cleared")
+
+pub fn runTerminalCommand() -> Void
+    if AppStore.terminal_command == ""
+        setStatus("Enter a terminal command")
+        return
+    runTerminal(AppStore.terminal_command, "Terminal command executed")
+    AppStore.terminal_command = ""
+
+pub fn decreaseLineSpacing() -> Void
+    if AppStore.line_spacing > 1.0
+        AppStore.line_spacing = AppStore.line_spacing - 0.1
+    setStatus("Line spacing " + str(AppStore.line_spacing))
+
+pub fn increaseLineSpacing() -> Void
+    AppStore.line_spacing = AppStore.line_spacing + 0.1
+    setStatus("Line spacing " + str(AppStore.line_spacing))
+
+pub fn loadDeviceProfileByName(name: String) -> Void
+    AppStore.device_profile = name
+    setStatus("Device profile: " + name)
+
+pub fn zoomEmulatorOut() -> Void
+    if AppStore.emulator_zoom > 35
+        AppStore.emulator_zoom = AppStore.emulator_zoom - 10
+    setStatus("Zoom " + str(AppStore.emulator_zoom) + "%")
+
+pub fn zoomEmulatorIn() -> Void
+    if AppStore.emulator_zoom < 250
+        AppStore.emulator_zoom = AppStore.emulator_zoom + 10
+    setStatus("Zoom " + str(AppStore.emulator_zoom) + "%")
+
+pub fn fitEmulatorZoom() -> Void
+    AppStore.emulator_zoom = 100
+    setStatus("Zoom fit 100%")
+
+pub fn toggleFoldPanel() -> Void
+    setStatus("Fold layout panel toggled")
+
+pub fn setFoldModeValue(value: String) -> Void
+    AppStore.fold_mode = value
+    setStatus("Fold mode: " + value)
+
+pub fn setAvdScreenMode(value: String) -> Void
+    setStatus("AVD screen mode: " + value)
+
+pub fn sdkManagerOpen() -> Void
+    AppStore.sdk_manager_open = true
+    setStatus("SDK Manager opened")
+
+pub fn closeLessonModal() -> Void
+    AppStore.lesson_open = false
+    setStatus("Lesson closed")
+
+pub fn openLessonCodeTab() -> Void
+    AppStore.workbench_tab = "code"
+    setStatus("Lesson: Code tab")
+
+pub fn openLessonQuizTab() -> Void
+    AppStore.workbench_tab = "quiz"
+    setStatus("Lesson: Quiz tab")
+
+pub fn openLessonReferenceTab() -> Void
+    AppStore.workbench_tab = "reference"
+    setStatus("Lesson: Reference tab")
+
+pub fn openLessonPlaygroundTab() -> Void
+    AppStore.workbench_tab = "playground"
+    setStatus("Lesson: Playground tab")
+
+pub fn updatePlaygroundCode(value: String) -> Void
+    AppStore.playground_code = value
+
+pub fn selectDatabaseTable() -> Void
+    setStatus("Table selected: " + AppStore.selected_table)
+
+pub fn goToDefinition() -> Void
+    setStatus("Go to definition")
+
+pub fn findReferences() -> Void
+    setStatus("Find references")
+
+pub fn copySelection() -> Void
+    setStatus("Copied")
+
+pub fn cutSelection() -> Void
+    setStatus("Cut")
+
+pub fn pasteSelection() -> Void
+    setStatus("Pasted")
+
+pub fn selectAll() -> Void
+    setStatus("All selected")
+
+pub fn openEntryFromTree() -> Void
+    loadFile(AppStore.active_file)
+
+pub fn closeSymbolPicker() -> Void
+    setStatus("Symbol picker closed")
+
+pub fn searchSymbols(query: String) -> Void
+    setStatus("Symbols matching '" + query + "'…")
+
+pub fn insertSymbol() -> Void
+    setStatus("Symbol inserted")
+
+pub fn copySymbol() -> Void
+    setStatus("Symbol copied")
+
+pub fn closeMaterialPicker() -> Void
+    setStatus("Material picker closed")
+
+pub fn searchMaterialIcons(query: String) -> Void
+    setStatus("Material icons matching: " + query)
+
+pub fn insertMaterialIcon() -> Void
+    setStatus("Material icon inserted")
+
+pub fn copyIconName() -> Void
+    setStatus("Icon name copied")

@@ -1,0 +1,11 @@
+module counter.screen
+
+pub screen Counter
+    Column
+        padding: "16px"
+        gap: "12px"
+        Text
+            bindText: AppStore.label
+            fontSize: 28
+        Button "Add one"
+            onTap: increment

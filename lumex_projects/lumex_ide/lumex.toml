@@ -1,0 +1,27 @@
+[package]
+name = "lumex_ide"
+version = "0.1.0"
+edition = "2.0"
+entry = "main.lumex"
+ui = "lib/frontend/screens/ide_screen.lumex"
+
+[runtime]
+fps_cap = 240
+min_size = false
+targets = ["android", "ios", "windows", "linux", "macos", "harmonyos", "embedded", "web"]
+
+[theme]
+"--bg"         = "#1e1e1e"
+"--bg2"        = "#252526"
+"--bg3"        = "#2d2d30"
+"--bg4"        = "#3c3c3c"
+"--border"     = "#454545"
+"--text"       = "#cccccc"
+"--text-muted" = "#858585"
+"--text-dim"   = "#6a6a6a"
+"--accent"     = "#0078d4"
+"--accent2"    = "#007acc"
+"--green"      = "#4ec9b0"
+"--red"        = "#f87171"
+"--yellow"     = "#dcdcaa"
+"--blue"       = "#9cdcfe"

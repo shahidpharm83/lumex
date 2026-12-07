@@ -1,0 +1,46 @@
+module lumex_ide.frontend.widgets.ide.panels.cloud_deploy
+
+ui CloudDeployPanel
+    Card
+        widgetId: "cloud-deploy-tools"
+        Column
+            widgetId: "cloud-deploy-content"
+            Text "CLOUD & DEPLOYMENT"
+                widgetId: "cloud-deploy-title"
+                style: bodyMedium
+            Text "GitHub sign-in, commit, push, pull and workflow dispatch."
+                widgetId: "cloud-deploy-subtitle"
+                style: caption
+            TextField
+                widgetId: "cloud-project-name"
+                semanticsLabel: "Cloud project"
+                hintText: "Project name"
+                onChanged: updateCloudProjectName
+            Wrap
+                widgetId: "github-actions"
+                Button "GitHub Sign In"
+                    widgetId: "github-sign-in"
+                    onTap: signInGitHub
+                Button "Commit"
+                    widgetId: "github-commit"
+                    onTap: commitWorkspace
+                Button "Push"
+                    widgetId: "github-push"
+                    onTap: pushWorkspace
+                Button "Pull"
+                    widgetId: "github-pull"
+                    onTap: pullWorkspace
+            Wrap
+                widgetId: "cloud-deploy-actions"
+                Button "Save Cloud Project"
+                    widgetId: "cloud-save-project"
+                    onTap: saveCloudProject
+                Button "Deploy"
+                    widgetId: "cloud-deploy"
+                    onTap: deployProject
+                Button "Run Workflow"
+                    widgetId: "cloud-run-workflow"
+                    onTap: runCloudWorkflow
+                Button "Refresh Status"
+                    widgetId: "cloud-refresh-status"
+                    onTap: refreshCloudStatus

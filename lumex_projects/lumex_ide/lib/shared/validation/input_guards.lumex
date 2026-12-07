@@ -1,0 +1,21 @@
+module lumex_ide.shared.validation
+
+pub fn is_non_empty(value: String) -> Bool
+    let clean: String = str_trim(value)
+    return str_len(clean) > 0
+
+pub fn is_valid_package_id(id: String) -> Bool
+    if str_len(id) < 3
+        return false
+    if !str_contains(id, ".")
+        return false
+    return true
+
+pub fn is_valid_port(port: Int) -> Bool
+    return port > 0 && port < 65536
+
+pub fn is_valid_url(url: String) -> Bool
+    return str_starts_with(url, "http://") || str_starts_with(url, "https://")
+
+pub fn sanitize_project_name(name: String) -> String
+    return str_replace(str_trim(name), " ", "_")

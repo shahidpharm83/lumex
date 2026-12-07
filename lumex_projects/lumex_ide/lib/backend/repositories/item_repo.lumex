@@ -1,0 +1,22 @@
+module lumex_ide.backend.repositories
+
+pub fn repo_table_name() -> String
+    return "app_items"
+
+pub fn b_item_columns() -> String
+    return "id, title, body, created_at, updated_at"
+
+pub fn b_select_all_items_sql() -> String
+    return "SELECT id, title, body FROM app_items ORDER BY id DESC"
+
+pub fn b_select_item_sql(id: Int) -> String
+    return "SELECT id, title, body FROM app_items WHERE id = " + str(id)
+
+pub fn b_insert_item_sql(title: String, body: String) -> String
+    return "INSERT INTO app_items (title, body) VALUES ('" + title + "', '" + body + "')"
+
+pub fn b_update_item_sql(id: Int, title: String) -> String
+    return "UPDATE app_items SET title = '" + title + "' WHERE id = " + str(id)
+
+pub fn b_delete_item_sql(id: Int) -> String
+    return "DELETE FROM app_items WHERE id = " + str(id)

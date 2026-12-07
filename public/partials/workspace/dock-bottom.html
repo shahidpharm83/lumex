@@ -1,0 +1,75 @@
+
+            <!-- Bottom Console / Diagnostics Output Panel -->
+            <aside id="dockBottom" class="dock bottom shrink-0" style="height: 176px;" data-dock="bottom">
+                <div class="dock-bar">
+                    <button class="dock-toggle" onclick="toggleDock('dockBottom')" title="Collapse panel"><i class="fa-solid fa-chevron-down"></i></button>
+                    <span class="dock-title flex-1 truncate">Terminal / Problems / Output</span>
+                    <span class="dock-title text-[9px] text-slate-600">DROP ZONE</span>
+                </div>
+                <div class="dock-body">
+        <section id="panelTerminal" class="panel" data-panel="terminal">
+            <div class="panel-header" draggable="true" data-drag-panel="panelTerminal">
+                <span class="flex items-center space-x-2"><i class="fa-solid fa-grip-vertical text-slate-600"></i><i class="fa-solid fa-terminal text-indigo-400"></i><span>Compiler & Emulator Terminal</span></span>
+                <span class="dock-menu">
+                    <button onclick="toggleDockMenu(event, 'terminalMenu')" class="text-slate-500 hover:text-indigo-300" title="Dock panel"><i class="fa-solid fa-table-cells"></i></button>
+                    <span id="terminalMenu" class="dock-options">
+                        <button onclick="dockPanel('panelTerminal','dockLeft')">Dock Left</button>
+                        <button onclick="dockPanel('panelTerminal','dockRight')">Dock Right</button>
+                        <button onclick="dockPanel('panelTerminal','dockBottom')">Dock Bottom</button>
+                    </span>
+                </span>
+            </div>
+            <div class="flex-1 flex flex-col min-h-0">
+                <div class="vs-terminal-bar">
+                    <button type="button" data-terminal-tab="terminal" onclick="setTerminalView('terminal')" class="vs-terminal-tab active"><i class="fa-solid fa-terminal"></i>TERMINAL</button>
+                    <button type="button" data-terminal-tab="problems" onclick="setTerminalView('problems')" class="vs-terminal-tab"><i class="fa-solid fa-triangle-exclamation"></i>PROBLEMS <span id="terminalProblemCount" class="vs-terminal-count">0</span></button>
+                    <button type="button" data-terminal-tab="output" onclick="setTerminalView('output')" class="vs-terminal-tab"><i class="fa-solid fa-scroll"></i>OUTPUT</button>
+                    <span class="flex-1"></span>
+                    <span id="runtimeModeBadge" class="self-center px-1.5 py-0.5 mr-2 rounded text-[9px] text-slate-200 bg-slate-800">Browser</span>
+                    <div class="vs-terminal-actions">
+                        <button type="button" onclick="terminalToolbarAction('new')" title="New terminal"><i class="fa-solid fa-plus"></i></button>
+                        <button type="button" onclick="terminalToolbarAction('split')" title="Split terminal"><i class="fa-solid fa-table-columns"></i></button>
+                        <button type="button" onclick="terminalToolbarAction('kill')" title="Kill terminal"><i class="fa-solid fa-trash"></i></button>
+                        <button type="button" onclick="terminalToolbarAction('maximize')" title="Maximize panel"><i class="fa-solid fa-chevron-up"></i></button>
+                    </div>
+                </div>
+                <div class="px-4 py-1.5 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-slate-400 flex items-center space-x-2">
+                        <i class="fa-solid fa-terminal text-indigo-400"></i>
+                        <span>Rust SDK Compiler & Emulator Terminal</span>
+                    </span>
+                    <div class="flex items-center space-x-3">
+                        <button onclick="runApiTest()" class="text-indigo-400 hover:text-indigo-300">API Test</button>
+                        <button onclick="runSecurityCheck()" class="text-emerald-400 hover:text-emerald-300">Security</button>
+                        <button onclick="showBackendRoutes()" class="text-sky-400 hover:text-sky-300">Routes</button>
+                        <button onclick="showAiProviders()" class="text-violet-400 hover:text-violet-300">Models</button>
+                        <button onclick="showAiLab()" class="text-fuchsia-400 hover:text-fuchsia-300">AI Lab</button>
+                        <button onclick="showDataLab()" class="text-amber-400 hover:text-amber-300">Data</button>
+                        <button onclick="lumexOpenExternal(window.location.href)" class="text-sky-400 hover:text-sky-300">Open in Browser</button>
+                        <button onclick="clearConsole()" class="text-slate-500 hover:text-slate-300">Clear</button>
+                    </div>
+                </div>
+                <div id="terminalProblemsView" class="hidden flex-col min-h-0">
+                    <div id="lumexProblemSummary" class="px-4 py-1 border-b border-slate-800 flex items-center justify-between text-[10px]">
+                        <span class="font-bold text-slate-400"><i class="fa-solid fa-triangle-exclamation mr-2 text-rose-400"></i>Lumex LSP Problems</span>
+                        <span id="lumexProblemCount" class="text-slate-500">0 problems</span>
+                    </div>
+                    <div id="lumexProblemList" class="flex-1 overflow-y-auto divide-y divide-slate-900/80"></div>
+                </div>
+                <div id="terminalMainView" class="flex-1 flex flex-col min-h-0">
+                    <div id="consoleOutput" class="flex-1 p-3 font-mono text-[11px] text-emerald-400 overflow-y-auto space-y-1">
+                        [Lumex SDK] Initialized successfully. Rust AOT compiler ready. All 1,200 symbols indexed.<br>
+                        [Ready] Click "Build & Run" to execute compilation and view MLIR/LLVM IR output.
+                    </div>
+                    <div class="vs-terminal-prompt">
+                        <span>lumex@ide:~$</span>
+                        <input id="terminalCommand" type="text" autocomplete="off" spellcheck="false" placeholder="Type help, clear, build, tests, routes, lsp, symbols, health…" onkeydown="if (event.key === 'Enter') runTerminalCommand()">
+                    </div>
+                </div>
+                <div id="terminalOutputView" class="hidden flex-1 p-3 font-mono text-[11px] text-slate-400 overflow-y-auto">
+                    [Output] Compiler, LSP and workspace activity appears in the terminal tab.
+                </div>
+            </div>
+        </section>
+            </div>
+        </aside>

@@ -1,0 +1,275 @@
+module lumex.widgets.platform.foldable
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — FOLDABLE PLATFORM ADAPTER
+// Dual Screen (Surface Duo / Galaxy Fold) + Triple Screen adaptive layout
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Fold State Enums ─────────────────────────────────────────────────────────
+enum FoldState
+    Flat            // fully open, continuous display
+    HalfOpened      // tent/book mode — hinge visible
+    Folded          // closed / phone mode
+    FullyOpen       // 180° flat
+    HalfOpen        // ~90–150° open angle
+    BookMode        // vertical hinge, side-by-side
+    TentMode        // horizontal hinge, triangle stand
+    TabletopMode    // bottom-side down, top tilted
+
+enum HingeOrientation
+    Horizontal
+    Vertical
+
+enum FoldDevice
+    SurfaceDuo
+    SurfaceDuo2
+    GalaxyZFold5
+    GalaxyZFold6
+    GalaxyZFlip5
+    GalaxyZFlip6
+    XiaomiFold
+    OppoFindN
+    Generic
+    GenericDual    // any dual-screen device
+    GenericTriple  // three physical or virtual screens
+
+enum DualScreenLayoutMode
+    Single          // show on one screen only
+    Extended        // span across both screens
+    CompanionPane   // primary + companion panel
+    TwoPage         // separate app-like panes
+    ListDetail      // list (pane1) + detail (pane2)
+    GamePad         // controls pane1, game pane2
+
+enum TripleScreenLayoutMode
+    Single
+    Dual            // only outer two screens active
+    Extended        // span across all three screens
+    ListDetailDetail // pane1 list, pane2+3 detail
+    TwoDetail       // pane1+2 primary, pane3 secondary
+
+// ─── Fold State Store ─────────────────────────────────────────────────────────
+store FoldStateInfo
+    var device: FoldDevice = FoldDevice.Generic
+    var foldState: FoldState = FoldState.Flat
+    var hingeOrientation: HingeOrientation = HingeOrientation.Vertical
+    var hinge1Angle: Float = 180.0  // degrees
+    var hinge2Angle: Float = 180.0  // for triple-screen
+    var hingeWidth: Float = 0.0     // pixels
+    var hinge1Bounds: Rect?
+    var hinge2Bounds: Rect?
+    var pane1Bounds: Rect?
+    var pane2Bounds: Rect?
+    var pane3Bounds: Rect?
+    var isSeparating: Bool = false   // hinge obscures content
+    var isTripleScreen: Bool = false
+
+// ─── Dual-Screen Widgets ──────────────────────────────────────────────────────
+
+// Master dual-screen scaffold
+widget DualScreenScaffold
+    prop startPane: Widget?
+    prop endPane: Widget?
+    prop singlePane: Widget?
+    prop layoutMode: DualScreenLayoutMode = DualScreenLayoutMode.Extended
+    prop hingeColor: Color = Colors.transparent
+    prop useCompanionPane: Bool = false
+    prop companionPaneWidth: Float = 0.0
+    prop animateLayoutChanges: Bool = true
+    prop foldAwareNavigation: Bool = true
+
+// Two-page layout (like a book)
+widget TwoPageLayout
+    required prop startPage: Widget
+    required prop endPage: Widget
+    prop hingeColor: Color = Colors.transparent
+    prop gap: Float = 0.0
+    prop transition: TwoPageTransition = TwoPageTransition.none
+
+enum TwoPageTransition
+    None
+    Slide
+    Fade
+    Flip
+
+// List + Detail pattern for dual screen
+widget DualPaneListDetail<T>
+    required prop items: List<T>
+    required prop listBuilder: Fn(BuildContext, T, Int) -> Widget
+    required prop detailBuilder: Fn(BuildContext, T) -> Widget
+    prop selectedIndex: Int = 0
+    prop listPaneWidth: Float?
+    prop listPaneBackgroundColor: Color?
+    prop detailPaneBackgroundColor: Color?
+    prop showPlaceholderWhenNoSelection: Bool = true
+    prop placeholder: Widget?
+    event onSelectionChanged: Fn(Int, T) -> Void?
+
+// Companion pane (secondary actions alongside main content)
+widget CompanionPaneScaffold
+    required prop primaryContent: Widget
+    required prop companionContent: Widget
+    prop companionPosition: CompanionPanePosition = CompanionPanePosition.end
+    prop companionWidthRatio: Float = 0.4
+    prop hideCompanionWhenFolded: Bool = true
+
+enum CompanionPanePosition
+    Start
+    End
+    Top
+    Bottom
+
+// Fold-aware app bar (extends across hinge on flat)
+widget FoldAwareAppBar
+    prop title: Widget?
+    prop leading: Widget?
+    prop actions: List<Widget>?
+    prop spanAcrossHinge: Bool = true
+    prop backgroundColor: Color?
+    prop elevation: Float?
+    prop height: Float = kToolbarHeight
+
+// Content that spans the hinge
+widget HingeSpanContent
+    required prop child: Widget
+    prop avoidHinge: Bool = false  // false = renders over hinge
+
+// Hinge visualizer (for debugging)
+widget HingeDebugOverlay
+    prop visible: Bool = false
+    prop color: Color = Color(0x40FF0000)
+    prop showBounds: Bool = true
+    prop child: Widget?
+
+// Fold-angle aware widget
+widget FoldAngleBuilder
+    required event builder: Fn(BuildContext, FoldStateInfo) -> Widget
+
+// Samsung Galaxy Fold / Flip specific
+widget GalaxyFoldScaffold
+    prop startScreen: Widget?
+    prop endScreen: Widget?
+    prop coverScreen: Widget?        // phone mode outer display
+    prop flexWindow: Widget?         // main inner folding display
+    prop layoutMode: DualScreenLayoutMode = DualScreenLayoutMode.Extended
+    prop continuityEnabled: Bool = true  // seamless pane continuation
+    prop largeScreenMaxWidth: Float = 840.0
+
+widget GalaxyFlipScaffold
+    prop mainContent: Widget?
+    prop flexWindow: Widget?
+    prop coverScreenContent: Widget?  // 3.4" external display
+    prop tabletopContent: Widget?     // content for ≈90° tent mode
+
+// Surface Duo specific
+widget SurfaceDuoScaffold
+    prop pane1: Widget?
+    prop pane2: Widget?
+    prop spanEnabled: Bool = true
+    prop spanMode: SurfaceDuoSpanMode = SurfaceDuoSpanMode.allPanes
+    prop hingeRegionPolicy: SurfaceDuoHingePolicy = SurfaceDuoHingePolicy.avoid
+
+enum SurfaceDuoSpanMode
+    AllPanes
+    SinglePane1
+    SinglePane2
+
+enum SurfaceDuoHingePolicy
+    Avoid
+    Straddle
+
+// ─── Triple-Screen Widgets ────────────────────────────────────────────────────
+
+// Master triple-screen scaffold
+widget TripleScreenScaffold
+    prop pane1: Widget?
+    prop pane2: Widget?
+    prop pane3: Widget?
+    prop layoutMode: TripleScreenLayoutMode = TripleScreenLayoutMode.Extended
+    prop hinge1Width: Float = 0.0
+    prop hinge2Width: Float = 0.0
+    prop hinge1Color: Color = Colors.transparent
+    prop hinge2Color: Color = Colors.transparent
+    prop animateLayoutChanges: Bool = true
+    prop pane1WidthRatio: Float = 0.333
+    prop pane2WidthRatio: Float = 0.334
+    prop pane3WidthRatio: Float = 0.333
+
+// Three-pane navigation (drawer + list + detail)
+widget ThreePaneNavigation
+    required prop navigationPane: Widget
+    required prop listPane: Widget
+    required prop detailPane: Widget
+    prop showNavigationPane: Bool = true
+    prop showListPane: Bool = true
+    prop navigationPaneWidth: Float = 72.0
+    prop listPaneWidth: Float = 320.0
+    prop minWindowSize: Float = 1200.0
+
+// Triple-screen fold state builder
+widget TripleScreenBuilder
+    required event builder: Fn(BuildContext, TripleScreenLayout) -> Widget
+
+store TripleScreenLayout
+    var mode: TripleScreenLayoutMode
+    var pane1Width: Float
+    var pane2Width: Float
+    var pane3Width: Float
+    var totalWidth: Float
+    var hinge1Width: Float
+    var hinge2Width: Float
+    var isTripleActive: Bool
+
+// ─── Responsive Foldable Helpers ─────────────────────────────────────────────
+
+// Canonical layout builder (Material You adaptive)
+widget CanonicalLayout
+    required event builder: Fn(BuildContext, CanonicalLayoutState) -> Widget
+
+store CanonicalLayoutState
+    var layout: CanonicalLayoutType
+    var paneCount: Int  // 1, 2, or 3
+    var pane1Width: Float
+    var pane2Width: Float
+    var pane3Width: Float
+    var isFolded: Bool
+    var isHalfOpen: Bool
+    var isFlat: Bool
+    var isTentMode: Bool
+    var isTabletopMode: Bool
+    var hingeOrientation: HingeOrientation
+    var screenWidth: Float
+    var screenHeight: Float
+
+enum CanonicalLayoutType
+    ListDetail
+    SupportingPane
+    FeedWithSideSheet
+    CompanionApp
+    TwoPage
+    GamePad
+    Custom
+
+// Window size class (Material You)
+widget WindowSizeClassBuilder
+    required event builder: Fn(BuildContext, WindowSizeClass) -> Widget
+
+enum WindowSizeClass
+    Compact    // < 600dp (phone)
+    Medium     // 600–840dp (foldable closed, small tablet)
+    Expanded   // >= 840dp (foldable open, tablet, desktop)
+
+// Foldable breakpoints
+store FoldableBreakpoints
+    var compactWidth: Float = 0.0
+    var mediumMinWidth: Float = 600.0
+    var expandedMinWidth: Float = 840.0
+    var dualScreenMinWidth: Float = 1100.0
+    var tripleScreenMinWidth: Float = 1700.0
+
+pub fn detectFoldState(context: BuildContext) -> FoldStateInfo
+pub fn isFoldableDevice(context: BuildContext) -> Bool
+pub fn isDualScreenDevice(context: BuildContext) -> Bool
+pub fn isTripleScreenDevice(context: BuildContext) -> Bool
+pub fn getFoldableLayoutMode(foldState: FoldStateInfo) -> DualScreenLayoutMode
+pub fn getTripleLayoutMode(foldState: FoldStateInfo) -> TripleScreenLayoutMode

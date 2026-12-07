@@ -1,0 +1,25 @@
+
+    <div id="codeContextMenu" role="menu">
+        <button type="button" data-editor-action="undo" onclick="editorContextAction('undo')"><span><i class="fa-solid fa-arrow-rotate-left mr-2"></i>Undo</span><span>Ctrl+Z</span></button>
+        <button type="button" data-editor-action="redo" onclick="editorContextAction('redo')"><span><i class="fa-solid fa-arrow-rotate-right mr-2"></i>Redo</span><span>Ctrl+Y</span></button>
+        <div class="h-px my-1 bg-slate-800"></div>
+        <button type="button" onclick="editorContextAction('cut')"><span><i class="fa-solid fa-scissors mr-2"></i>Cut</span><span>Ctrl+X</span></button>
+        <button type="button" onclick="editorContextAction('copy')"><span><i class="fa-solid fa-copy mr-2"></i>Copy</span><span>Ctrl+C</span></button>
+        <button type="button" onclick="editorContextAction('paste')"><span><i class="fa-solid fa-paste mr-2"></i>Paste</span><span>Ctrl+V</span></button>
+        <div class="h-px my-1 bg-slate-800"></div>
+        <button type="button" onclick="editorContextAction('selectAll')"><span><i class="fa-solid fa-text-width mr-2"></i>Select All</span><span>Ctrl+A</span></button>
+        <button type="button" onclick="editorContextAction('indent')"><span><i class="fa-solid fa-indent mr-2"></i>Indent Line</span><span>Tab</span></button>
+        <button type="button" onclick="editorContextAction('outdent')"><span><i class="fa-solid fa-outdent mr-2"></i>Outdent Line</span><span>Shift+Tab</span></button>
+        <div class="code-context-submenu-root">
+            <button type="button" aria-haspopup="menu" onclick="toggleCodeFormatMenu(event)"><span><i class="fa-solid fa-wand-magic-sparkles mr-2"></i>Format</span><span>▸</span></button>
+            <div id="codeFormatMenu" class="code-context-submenu" role="menu">
+                <button type="button" onclick="editorContextAction('formatDocument')"><span><i class="fa-solid fa-file-code mr-2"></i>Format Document</span><span>Shift+Alt+F</span></button>
+                <button type="button" onclick="editorContextAction('formatSelection')"><span><i class="fa-solid fa-highlighter mr-2"></i>Format Selection</span><span>Ctrl+K Ctrl+F</span></button>
+                <button type="button" onclick="editorContextAction('formatIndent')"><span><i class="fa-solid fa-indent mr-2"></i>Reindent Lines</span><span></span></button>
+                <button type="button" onclick="editorContextAction('trimTrailingWhitespace')"><span><i class="fa-solid fa-eraser mr-2"></i>Trim Trailing Whitespace</span><span></span></button>
+            </div>
+        </div>
+        <div class="h-px my-1 bg-slate-800"></div>
+        <button type="button" onclick="editorContextAction('lineSpacingDecrease')"><span><i class="fa-solid fa-arrows-up-down mr-2"></i>Decrease line spacing</span><span id="editorLineSpacingValue">1.6×</span></button>
+        <button type="button" onclick="editorContextAction('lineSpacingIncrease')"><span><i class="fa-solid fa-arrows-up-down mr-2"></i>Increase line spacing</span><span></span></button>
+    </div>

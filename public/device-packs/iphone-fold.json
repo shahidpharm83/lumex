@@ -1,0 +1,29 @@
+{
+  "schema": "lumex-device-pack/1",
+  "id": "iphone-fold",
+  "name": "Apple iPhone Fold",
+  "vendor": "Apple",
+  "group": "Foldable",
+  "category": "phone",
+  "os": "ios",
+  "engine": "UIKit / iOS 26 Fold",
+  "display": { "width": 2112, "height": 2304, "dpr": 3, "refreshHz": 120, "colorDepth": 10 },
+  "viewport": { "width": 704, "height": 768 },
+  "chrome": {
+    "bezel": 7,
+    "radius": 30,
+    "statusBar": 40,
+    "navBar": 26,
+    "cutout": { "type": "hole", "shape": "circle", "x": 0.5, "y": 12, "size": 9 },
+    "safeArea": { "top": 52, "right": 18, "bottom": 32, "left": 18 }
+  },
+  "fold": 2,
+  "hinge": {
+    "panels": 2,
+    "seamWidth": 5,
+    "angles": [180, 90, 0],
+    "postures": ["flat", "half", "cover"],
+    "coverViewport": { "width": 402, "height": 870 },
+    "coverDisplay": { "width": 1206, "height": 2610, "dpr": 3 }
+  }
+}

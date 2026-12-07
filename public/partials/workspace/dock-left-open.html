@@ -1,0 +1,12 @@
+        <aside id="dockLeft" class="dock side shrink-0" style="width: 280px;" data-dock="left">
+            <div class="dock-bar" title="Drag panel headers here to dock">
+                <button class="dock-toggle" onclick="toggleDock('dockLeft')" title="Collapse panel"><i class="fa-solid fa-chevron-left"></i></button>
+                <span class="dock-title flex-1 truncate">Explorer / Docs</span>
+                <span class="dock-title text-[9px] text-slate-600">DROP ZONE</span>
+            </div>
+            <div class="dock-body">
+                <div id="sidebarActivityBar" class="vs-activity-bar" role="tablist" aria-label="Explorer views">
+                    <button type="button" role="tab" aria-selected="true" id="tabFilesBtn" class="vs-activity-item active" data-tooltip="Files" title="Files" onclick="switchSidebarTab('files')"><i class="fa-solid fa-folder-tree"></i></button>
+                    <button type="button" role="tab" aria-selected="false" id="tabSearchBtn" class="vs-activity-item" data-tooltip="Search" title="Search" onclick="switchSidebarTab('search')"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    <button type="button" role="tab" aria-selected="false" id="tabTutorialsBtn" class="vs-activity-item" data-tooltip="Tutorials" title="Tutorials" onclick="switchSidebarTab('tutorials')"><i class="fa-solid fa-graduation-cap"></i></button>
+                </div>

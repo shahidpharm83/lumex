@@ -811,131 +811,131 @@ Symbol Name
 Signature
 Purpose & Behavior
 186
-run_app
+RunApp
 (root_screen: any) -> void
 Mounts root UI screen and starts 240Hz render loop.
 187
-view_root
+Scaffold
 (fps_cap: u32) -> node
 Creates root viewport container with frame budget.
 188
-panel
+Container
 (pad: f32) -> node
 Creates surface container panel.
 189
-col
+Column
 (gap: f32) -> node
 Creates vertical flex/stack layout.
 190
-row
+Row
 (gap: f32) -> node
 Creates horizontal flex/stack layout.
 191
-split_row
+SplitRow
 (gap: f32) -> node
 Creates adaptive multi-pane split view.
 192
-grid
+GridView
 (cols: u32, gap: f32) -> node
 Creates responsive grid layout.
 193
-stack_z
+Stack
 () -> node
 Creates overlapping Z-axis layer stack.
 194
-scroll_view
+ScrollView
 (axis: str) -> node
 Creates physics-damped scrollable container.
 195
-list
+ListView
 (recycle: bitflag) -> node
 Creates virtualized 240Hz recycled list.
 196
-text
+Text
 (content: str) -> node
 Renders styled text element.
 197
-btn
+Button
 (label: str) -> node
 Renders platform-native interactive button.
 198
-input
+TextField
 (placeholder: str) -> node
 Renders single-line or multi-line text input.
 199
-checkbox
+Checkbox
 (checked: bitflag) -> node
 Renders platform-styled checkbox.
 200
-switch_toggle
+Switch
 (on: bitflag) -> node
 Renders native toggle switch.
 201
-slider
+Slider
 (min: f32, max: f32, val: f32) -> node
 Renders continuous value slider.
 202
-dropdown
+Dropdown
 (items: list<str>, sel: str) -> node
 Renders native dropdown/picker control.
 203
-image
+Image
 (src: str) -> node
 Renders cached raster/SVG image.
 204
-icon
+Icon
 (name: str, size: f32) -> node
 Renders vector icon glyph.
 205
-badge
+Badge
 (label: str) -> node
 Renders status pill/badge.
 206
-progress_bar
+LinearProgressIndicator
 (ratio: f32) -> node
 Renders determinate progress bar.
 207
-spinner
+CircularProgressIndicator
 (size: f32) -> node
 Renders platform activity indicator.
 208
-card
+Card
 (elevation: f32) -> node
 Renders elevated surface card.
 209
-divider
+Divider
 (thickness: f32) -> node
 Renders hairline separator.
 210
-spacer
+Spacer
 (flex: f32) -> node
 Inserts flexible layout space.
 211
-modal
+Dialog
 (open: bitflag) -> node
 Renders modal dialog overlay.
 212
-drawer
+Drawer
 (open: bitflag, side: str) -> node
 Renders slide-out navigation drawer.
 213
-bottom_sheet
+BottomSheet
 (open: bitflag) -> node
 Renders mobile bottom sheet.
 214
-tabs
+Tabs
 (titles: list<str>, active: u32) -> node
 Renders tabbed navigation bar.
 215
-app_bar
+AppBar
 (title: str) -> node
 Renders platform top navigation bar.
 216
-bottom_nav
+NavigationBar
 (items: list<str>, active: u32) -> node
 Renders mobile bottom navigation bar.
 217
-toast_show
+SnackBar
 (msg: str, ms: u32) -> void
 Displays non-blocking toast/snackbar.
 218
@@ -5778,7 +5778,7 @@ Lumex Language Runnable Examples (Adaptive UI, Dual/Triple Fold, Color Grading, 
 // Lumex (.lumex) Example 1: Always-Adaptive UI with Fold2/Fold3, Color Grading, Fluidity & Spring Animationmodule lumex.demo.adaptive_quantum_studioimport lumex.ui.*import lumex.quantum.*import lumex.motion.*state selected_shots: Int = 1024state fold_mode: String = "auto"adaptive ui QuantumStudioView {    breakpoint compact (<600dp) { columns: 1, spacing: 10 }    breakpoint medium (600..839dp) { columns: 2, spacing: 14 }    breakpoint expanded (>=840dp) { columns: 3, spacing: 18 }    fold2 hinge_avoidance: true, posture: "book" {        left_pane: GatePaletteColumn        right_pane: CircuitAndHistogramColumn    }    fold3 hinge_avoidance: true, posture: "triPane" {        pane_1: GatePaletteColumn        pane_2: CircuitCanvasColumn        pane_3: BlochAndMetricsColumn    }    fluidity: 0.92, sensitivity: "high"    grade: { exposure: 0.02, contrast: 1.06, saturation: 1.08 }    gradient: linear(135deg, #0B1120, #1E1B4B, #0F766E)    animate: spring(mass: 0.85, stiffness: 290, damping: 23)    column(gap: 14, cross_axis: "stretch") {        text(            value: "Lumex Quantum & Adaptive UI Engine",            font_size: 20,            font_weight: "bold",            font_style: "normal",            color: "#F8FAFC",            text_align: "start",            max_lines: 2,            overflow: "ellipsis"        )        button(            label: "Run Bell & GHZ Circuit",            on_click: () => run_quantum_workflow(selected_shots)        )    }}// Lumex (.lumex) Example 2: Quantum Circuit, Dirac/Gate Symbols, Statevector & Bloch Inspectionquantum fn run_quantum_workflow(shots: Int) -> Map<String, Int> {    let q: QReg<2> = allocate_qubits(2, ancilla: 0)    apply_gate("H", targets: [q[0]])    apply_gate("CX", targets: [q[1]], controls: [q[0]]) // Prepares |Φ+⟩ = (|00⟩ + |11⟩)/√2    let sv: StateVec = compute_statevector(q)    let bloch_0: BlochVec = bloch_coords(q[0])    let exp_zz: Float = expectation_value("Z0 ⊗ Z1", state: sv)    let result: Map<String, Int> = measure_basis(q, basis: "Z", shots: shots)    agi.emit_observation({        state: "|Φ+⟩",        bloch_theta: bloch_0.theta,        bloch_phi: bloch_0.phi,        expectation_zz: exp_zz,        counts: result    })    return result}
 
 10. Master Summary Matrix (192+ Widgets, 677 Symbols, Quantum Functions & Lumex SDK)
-Summary index verifying complete inclusion of prior widgets, Flutter 3.47 widgets, dual/triple fold layouts, extended data/media/code/chart/picker/AGI/quantum widgets, quantum functions/symbols, 677 symbols with usage examples, and Lumex language syntax.
+Summary index verifying complete inclusion of prior widgets, widgets, dual/triple fold layouts, extended data/media/code/chart/picker/AGI/quantum widgets, quantum functions/symbols, 677 symbols with usage examples, and Lumex language syntax.
 Domain & Count
 Included Elements
 Key Properties & Spec

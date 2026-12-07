@@ -1,0 +1,4 @@
+module lumex_tutorial.backend.middleware
+
+pub fn has_bearer_prefix(header: String) -> Bool
+    return str_starts_with(header, "Bearer ")

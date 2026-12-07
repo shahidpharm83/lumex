@@ -1,0 +1,32 @@
+module lumex_ide.frontend.widgets.ide.panels.workspace_tools
+
+ui WorkspaceToolsPanel
+    Card
+        widgetId: "workspace-tools"
+        Column
+            widgetId: "workspace-tools-content"
+            Text "WORKSPACE"
+                widgetId: "workspace-tools-title"
+                style: bodyMedium
+            TextField
+                widgetId: "workspace-path"
+                semanticsLabel: "Project path"
+                hintText: "Project folder path"
+                onChanged: updateWorkspacePath
+            Wrap
+                widgetId: "workspace-actions"
+                Button "Browse"
+                    widgetId: "workspace-browse"
+                    onTap: browseWorkspace
+                Button "Open Project"
+                    widgetId: "workspace-open"
+                    onTap: openWorkspace
+                Button "Create Project"
+                    widgetId: "workspace-create"
+                    onTap: createProject
+                Button "New File"
+                    widgetId: "workspace-create-file"
+                    onTap: createFile
+            Text "Open a project folder to load its files."
+                widgetId: "workspace-message"
+                style: caption

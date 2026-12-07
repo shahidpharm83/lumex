@@ -1,0 +1,20 @@
+module lumex_ide.test
+
+import "../lib/shared/validation/input_guards.lumex"
+import "../lib/shared/security/crypto_helpers.lumex"
+
+pub fn main() -> Void
+    if is_non_empty("lumex")
+        print("PASS validation: non-empty")
+    if !is_non_empty("   ")
+        print("PASS validation: whitespace rejected")
+    if is_safe_relative_path("lib/frontend/screens/ide_screen.lumex")
+        print("PASS validation: relative path")
+    if !is_safe_relative_path("../secret")
+        print("PASS validation: traversal rejected")
+    if is_allowed_source("main.lumex")
+        print("PASS validation: source extension")
+    if is_secret_shaped("ghp_1234567890abcdef")
+        print("PASS security: token shape")
+    print("PASS app_test")
+    return

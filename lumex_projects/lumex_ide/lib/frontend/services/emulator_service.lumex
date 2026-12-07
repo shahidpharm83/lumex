@@ -1,0 +1,61 @@
+module lumex_ide.frontend.emulator_service
+
+pub fn start(platform: String, fps: Int) -> Int
+    return sim_start(platform, fps)
+
+pub fn set_device(handle: Int, frame: String) -> Void
+    sim_set_device(handle, frame)
+    return
+
+pub fn stop(handle: Int) -> String
+    return "stopped " + str(handle)
+    return
+
+pub fn frame_label(frame: String) -> String
+    if frame == "phone"
+        return "Android · Pixel 9 · 1080 x 2400"
+    if frame == "tablet"
+        return "Android · Tablet · 2208 x 1840"
+    if frame == "desktop"
+        return "Windows · Desktop · 1920 x 1080"
+    if frame == "web"
+        return "Web · WASM · responsive"
+    if frame == "embedded"
+        return "Embedded · IoT · 800 x 480"
+    return frame
+
+pub fn device_profiles() -> List<String>
+    return ["Pixel 9", "Galaxy S26 Ultra", "Galaxy Z Fold 7", "iPhone 17 Pro Max", "iPhone Fold", "iPad Pro 13", "Galaxy Z TriFold"]
+
+pub fn profile_size(profile: String) -> String
+    if profile == "Pixel 9"
+        return "1080 x 2400 · 420dpi"
+    if profile == "Galaxy S26 Ultra"
+        return "1440 x 3120 · 500dpi"
+    if profile == "Galaxy Z Fold 7"
+        return "1812 x 2176 · 374dpi"
+    if profile == "iPhone 17 Pro Max"
+        return "1320 x 2868 · 460ppi"
+    if profile == "iPhone Fold"
+        return "1768 x 2208 · 460ppi"
+    if profile == "iPad Pro 13"
+        return "2064 x 2752 · 264ppi"
+    if profile == "Galaxy Z TriFold"
+        return "3240 x 1080 · 360dpi"
+    return "unknown"
+
+pub fn fold_label(mode: String) -> String
+    if mode == "flat"
+        return "Flat · 180 degrees"
+    if mode == "dual"
+        return "DualFold · book posture"
+    if mode == "triple"
+        return "TripleFold · tent / Z"
+    if mode == "tabletop"
+        return "Tabletop · 110 degrees"
+    return mode
+
+pub fn boot_state(running: Bool) -> String
+    if running
+        return "Running · 240Hz"
+    return "Stopped"

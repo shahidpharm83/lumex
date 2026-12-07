@@ -1,0 +1,32 @@
+module lumex_ide.frontend.database_service
+
+pub fn connect(engine: String, uri: String) -> Int
+    return db_connect(engine, uri)
+
+pub fn ping(handle: Int) -> Bool
+    return db_ping(handle)
+
+pub fn query(handle: Int, sql: String) -> String
+    let params: List<String> = []
+    return str(db_query(handle, sql, params))
+
+pub fn engines() -> List<String>
+    return ["sqlite", "postgres", "mysql", "libsql", "lumexdb"]
+
+pub fn default_tables() -> List<String>
+    return ["users", "sessions", "items", "migrations"]
+
+pub fn schema(engine: String) -> String
+    if engine == "sqlite"
+        return "users(id INTEGER PRIMARY KEY, email TEXT UNIQUE, created_at TEXT)"
+    if engine == "postgres"
+        return "users(id BIGSERIAL PRIMARY KEY, email TEXT UNIQUE, created_at TIMESTAMPTZ)"
+    if engine == "mysql"
+        return "users(id BIGINT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(255), created_at DATETIME)"
+    return "users(id TEXT PRIMARY KEY, email TEXT, created_at TEXT)"
+
+pub fn seed_sql() -> String
+    return "INSERT INTO users (email) VALUES ('ada@lumex.dev'), ('linus@lumex.dev');"
+
+pub fn backup_label(uri: String) -> String
+    return "backup:" + uri

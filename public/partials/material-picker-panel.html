@@ -1,0 +1,15 @@
+
+    <div id="materialPickerPanel" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[620px] max-w-[95vw] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-3 flex flex-col max-h-[420px]">
+        <div class="flex items-center justify-between mb-2 gap-2">
+            <span class="font-bold text-slate-200 text-sm">Flutter Material Catalog</span>
+            <input type="text" id="materialSearch" placeholder="Search icons or colors…" class="bg-slate-800 text-slate-200 text-xs px-2 py-1 rounded border border-slate-700 w-48" oninput="window.lumexFilterMaterial(this.value)">
+            <button type="button" onclick="document.getElementById('materialPickerPanel').classList.add('hidden')" class="text-slate-400 hover:text-slate-200 px-1"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="flex gap-1 flex-wrap mb-2" id="materialCategoryTabs"></div>
+        <div class="flex gap-1 flex-wrap mb-2" id="materialIconStyleTabs"></div>
+        <div id="materialGrid" class="flex flex-wrap gap-1 overflow-y-auto flex-1 py-1"></div>
+        <div class="mt-2 text-[10px] text-slate-500 flex justify-between">
+            <span id="materialCount">Material catalog</span>
+            <span>Click to insert at cursor · Icons.js / Colors.* tokens</span>
+        </div>
+    </div>

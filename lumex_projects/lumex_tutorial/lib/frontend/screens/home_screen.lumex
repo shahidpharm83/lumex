@@ -1,0 +1,56 @@
+module lumex_tutorial.frontend.screens
+
+pub screen HomeScreen
+    column
+        widgetId: "home-content"
+        text "Lumex Tutorial"
+            widgetId: "home-title"
+        text "Build one modular app for the web and Windows."
+            widgetId: "home-subtitle"
+        card
+            widgetId: "shared-ui-card"
+            column
+                widgetId: "shared-ui-content"
+                text "Shared UI, backend services, and platform targets in one project."
+                    widgetId: "shared-ui-description"
+                divider
+                    widgetId: "shared-ui-divider"
+                wrap
+                    widgetId: "platform-highlights"
+                    text "Flow layout"
+                        widgetId: "flow-highlight"
+                    text "Responsive wrapping"
+                        widgetId: "responsive-highlight"
+                    text "Web and Windows"
+                        widgetId: "platform-highlight"
+                    text "Adaptive content"
+                        widgetId: "adaptive-highlight"
+                padding
+                    widgetId: "primary-action-padding"
+                    padding: 16
+                    center
+                        widgetId: "primary-action-center"
+                        button "Get started"
+                            widgetId: "get-started"
+                            onTap: beginTutorial
+        stack
+            widgetId: "layered-actions"
+            surface
+                widgetId: "layered-surface"
+                text "Layered surface"
+                    widgetId: "layered-surface-label"
+            center
+                widgetId: "overlay-center"
+                button "Overlay action"
+                    widgetId: "overlay-action"
+                    onTap: openOverlay
+        row
+            widgetId: "footer-actions"
+            button "Learn more"
+                widgetId: "learn-more"
+                onTap: openLearningGuide
+            spacer
+                widgetId: "footer-spacer"
+            button "Cancel"
+                widgetId: "cancel"
+                onTap: cancelTutorial

@@ -1,0 +1,487 @@
+module lumex.widgets.core.input
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — INPUT & FORM WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── TextField ───────────────────────────────────────────────────────────────
+widget TextField
+    prop controller: TextEditingController?
+    prop focusNode: FocusNode?
+    prop undoController: UndoHistoryController?
+    prop decoration: InputDecoration? = InputDecoration()
+    prop keyboardType: TextInputType?
+    prop textInputAction: TextInputAction?
+    prop textCapitalization: TextCapitalization = TextCapitalization.none
+    prop style: TextStyle?
+    prop strutStyle: StrutStyle?
+    prop textAlign: TextAlign = TextAlign.start
+    prop textAlignVertical: TextAlignVertical?
+    prop textDirection: TextDirection?
+    prop readOnly: Bool = false
+    prop showCursor: Bool?
+    prop autofocus: Bool = false
+    prop statesController: MaterialStatesController?
+    prop obscuringCharacter: String = "•"
+    prop obscureText: Bool = false
+    prop autocorrect: Bool = true
+    prop smartDashesType: SmartDashesType?
+    prop smartQuotesType: SmartQuotesType?
+    prop enableSuggestions: Bool = true
+    prop maxLines: Int? = 1
+    prop minLines: Int?
+    prop expands: Bool = false
+    prop maxLength: Int?
+    prop maxLengthEnforcement: MaxLengthEnforcement?
+    prop enabled: Bool?
+    prop cursorWidth: Float = 2.0
+    prop cursorHeight: Float?
+    prop cursorRadius: Radius?
+    prop cursorOpacityAnimates: Bool?
+    prop cursorColor: Color?
+    prop cursorErrorColor: Color?
+    prop selectionHeightStyle: BoxHeightStyle = BoxHeightStyle.tight
+    prop selectionWidthStyle: BoxWidthStyle = BoxWidthStyle.tight
+    prop keyboardAppearance: Brightness?
+    prop scrollPadding: EdgeInsets = EdgeInsets.all(20.0)
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop enableInteractiveSelection: Bool?
+    prop selectionControls: TextSelectionControls?
+    prop scrollController: ScrollController?
+    prop scrollPhysics: ScrollPhysics?
+    prop autofillHints: List<String>?
+    prop contentInsertionConfiguration: ContentInsertionConfiguration?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop restorationId: String?
+    prop scribbleEnabled: Bool = true
+    prop enableIMEPersonalizedLearning: Bool = true
+    prop contextMenuBuilder: Fn(BuildContext, EditableTextState) -> Widget?
+    prop canRequestFocus: Bool = true
+    prop spellCheckConfiguration: SpellCheckConfiguration?
+    prop magnifierConfiguration: TextMagnifierConfiguration?
+    event onChanged: Fn(String) -> Void?
+    event onEditingComplete: Fn() -> Void?
+    event onSubmitted: Fn(String) -> Void?
+    event onAppPrivateCommand: Fn(String, Map<String, Object>) -> Void?
+    event onTap: Fn() -> Void?
+    event onTapAlwaysCalled: Bool = false
+    event onTapOutside: Fn(PointerDownEvent) -> Void?
+
+// ─── TextFormField ───────────────────────────────────────────────────────────
+widget TextFormField
+    prop controller: TextEditingController?
+    prop initialValue: String?
+    prop focusNode: FocusNode?
+    prop decoration: InputDecoration? = InputDecoration()
+    prop keyboardType: TextInputType?
+    prop textCapitalization: TextCapitalization = TextCapitalization.none
+    prop textInputAction: TextInputAction?
+    prop style: TextStyle?
+    prop strutStyle: StrutStyle?
+    prop textDirection: TextDirection?
+    prop textAlign: TextAlign = TextAlign.start
+    prop textAlignVertical: TextAlignVertical?
+    prop autofocus: Bool = false
+    prop readOnly: Bool = false
+    prop showCursor: Bool?
+    prop obscuringCharacter: String = "•"
+    prop obscureText: Bool = false
+    prop autocorrect: Bool = true
+    prop smartDashesType: SmartDashesType?
+    prop smartQuotesType: SmartQuotesType?
+    prop enableSuggestions: Bool = true
+    prop maxLengthEnforcement: MaxLengthEnforcement?
+    prop maxLines: Int? = 1
+    prop minLines: Int?
+    prop expands: Bool = false
+    prop maxLength: Int?
+    prop enabled: Bool?
+    prop cursorWidth: Float = 2.0
+    prop cursorHeight: Float?
+    prop cursorRadius: Radius?
+    prop cursorColor: Color?
+    prop keyboardAppearance: Brightness?
+    prop scrollPadding: EdgeInsets = EdgeInsets.all(20.0)
+    prop enableInteractiveSelection: Bool = true
+    prop selectionControls: TextSelectionControls?
+    prop scrollPhysics: ScrollPhysics?
+    prop autofillHints: List<String>?
+    prop autovalidateMode: AutovalidateMode?
+    prop scrollController: ScrollController?
+    prop restorationId: String?
+    prop enableIMEPersonalizedLearning: Bool = true
+    prop contextMenuBuilder: Fn(BuildContext, EditableTextState) -> Widget?
+    prop spellCheckConfiguration: SpellCheckConfiguration?
+    prop magnifierConfiguration: TextMagnifierConfiguration?
+    event onChanged: Fn(String) -> Void?
+    event onTap: Fn() -> Void?
+    event onTapOutside: Fn(PointerDownEvent) -> Void?
+    event onEditingComplete: Fn() -> Void?
+    event onFieldSubmitted: Fn(String) -> Void?
+    event onSaved: Fn(String) -> Void?
+    event validator: Fn(String) -> String?
+
+// ─── Checkbox ────────────────────────────────────────────────────────────────
+widget Checkbox
+    required prop value: Bool?
+    prop tristate: Bool = false
+    prop mouseCursor: MouseCursor?
+    prop activeColor: Color?
+    prop fillColor: MaterialStateProperty<Color>?
+    prop checkColor: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop splashRadius: Float?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop visualDensity: VisualDensity?
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop shape: OutlinedBorder?
+    prop side: BorderSide?
+    prop isError: Bool = false
+    prop semanticLabel: String?
+    required event onChanged: Fn(Bool) -> Void?
+
+// ─── CheckboxListTile ────────────────────────────────────────────────────────
+widget CheckboxListTile
+    required prop value: Bool?
+    prop tristate: Bool = false
+    prop title: Widget?
+    prop subtitle: Widget?
+    prop isThreeLine: Bool = false
+    prop dense: Bool?
+    prop secondary: Widget?
+    prop selected: Bool = false
+    prop controlAffinity: ListTileControlAffinity = ListTileControlAffinity.platform
+    prop autofocus: Bool = false
+    prop contentPadding: EdgeInsetsGeometry?
+    prop enabled: Bool = true
+    prop checkboxShape: OutlinedBorder?
+    prop tileColor: Color?
+    prop selectedTileColor: Color?
+    prop visualDensity: VisualDensity?
+    prop focusNode: FocusNode?
+    prop shape: ShapeBorder?
+    prop side: BorderSide?
+    prop isError: Bool = false
+    prop fillColor: MaterialStateProperty<Color>?
+    prop checkColor: Color?
+    prop activeColor: Color?
+    prop checkboxSemanticLabel: String?
+    required event onChanged: Fn(Bool) -> Void?
+
+// ─── CheckboxMenuButton ───────────────────────────────────────────────────────
+widget CheckboxMenuButton
+    required prop value: Bool?
+    prop tristate: Bool = false
+    prop closeOnActivate: Bool = true
+    prop style: ButtonStyle?
+    prop statesController: MaterialStatesController?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop shortcut: MenuSerializableShortcut?
+    prop leadingIcon: Widget?
+    prop trailingIcon: Widget?
+    required prop child: Widget?
+    required event onChanged: Fn(Bool) -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── Radio ───────────────────────────────────────────────────────────────────
+widget Radio<T>
+    required prop value: T
+    required prop groupValue: T?
+    prop mouseCursor: MouseCursor?
+    prop toggleable: Bool = false
+    prop activeColor: Color?
+    prop fillColor: MaterialStateProperty<Color>?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop splashRadius: Float?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop visualDensity: VisualDensity?
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    required event onChanged: Fn(T) -> Void?
+
+// ─── RadioListTile ───────────────────────────────────────────────────────────
+widget RadioListTile<T>
+    required prop value: T
+    required prop groupValue: T?
+    prop title: Widget?
+    prop subtitle: Widget?
+    prop isThreeLine: Bool = false
+    prop dense: Bool?
+    prop secondary: Widget?
+    prop selected: Bool = false
+    prop controlAffinity: ListTileControlAffinity = ListTileControlAffinity.platform
+    prop autofocus: Bool = false
+    prop contentPadding: EdgeInsetsGeometry?
+    prop toggleable: Bool = false
+    prop tileColor: Color?
+    prop selectedTileColor: Color?
+    prop visualDensity: VisualDensity?
+    prop focusNode: FocusNode?
+    prop shape: ShapeBorder?
+    prop activeColor: Color?
+    prop fillColor: MaterialStateProperty<Color>?
+    prop useCupertinoCheckmarkStyle: Bool = false
+    required event onChanged: Fn(T) -> Void?
+
+// ─── RadioMenuButton ─────────────────────────────────────────────────────────
+widget RadioMenuButton<T>
+    required prop value: T
+    required prop groupValue: T?
+    prop closeOnActivate: Bool = true
+    prop style: ButtonStyle?
+    prop statesController: MaterialStatesController?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop shortcut: MenuSerializableShortcut?
+    prop leadingIcon: Widget?
+    prop trailingIcon: Widget?
+    required prop child: Widget?
+    required event onChanged: Fn(T) -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── Switch ──────────────────────────────────────────────────────────────────
+widget Switch
+    required prop value: Bool
+    prop activeColor: Color?
+    prop activeTrackColor: Color?
+    prop inactiveThumbColor: Color?
+    prop inactiveTrackColor: Color?
+    prop activeThumbImage: ImageProvider?
+    prop inactiveThumbImage: ImageProvider?
+    prop thumbColor: MaterialStateProperty<Color>?
+    prop trackColor: MaterialStateProperty<Color>?
+    prop trackOutlineColor: MaterialStateProperty<Color>?
+    prop trackOutlineWidth: MaterialStateProperty<Float>?
+    prop thumbIcon: MaterialStateProperty<Icon>?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop mouseCursor: MouseCursor?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop splashRadius: Float?
+    prop focusNode: FocusNode?
+    prop onFocusChange: Fn(Bool) -> Void?
+    prop autofocus: Bool = false
+    required event onChanged: Fn(Bool) -> Void?
+
+// ─── SwitchListTile ──────────────────────────────────────────────────────────
+widget SwitchListTile
+    required prop value: Bool
+    prop title: Widget?
+    prop subtitle: Widget?
+    prop isThreeLine: Bool = false
+    prop dense: Bool?
+    prop activeColor: Color?
+    prop activeTrackColor: Color?
+    prop inactiveThumbColor: Color?
+    prop inactiveTrackColor: Color?
+    prop secondary: Widget?
+    prop selected: Bool = false
+    prop autofocus: Bool = false
+    prop contentPadding: EdgeInsetsGeometry?
+    prop shape: ShapeBorder?
+    prop tileColor: Color?
+    prop selectedTileColor: Color?
+    prop visualDensity: VisualDensity?
+    prop focusNode: FocusNode?
+    prop enableFeedback: Bool?
+    prop hoverColor: Color?
+    prop controlAffinity: ListTileControlAffinity = ListTileControlAffinity.platform
+    prop internalAddSemanticForOnTap: Bool = false
+    required event onChanged: Fn(Bool) -> Void?
+
+// ─── Slider ──────────────────────────────────────────────────────────────────
+widget Slider
+    required prop value: Float
+    prop secondaryTrackValue: Float?
+    prop min: Float = 0.0
+    prop max: Float = 1.0
+    prop divisions: Int?
+    prop label: String?
+    prop activeColor: Color?
+    prop inactiveColor: Color?
+    prop secondaryActiveColor: Color?
+    prop thumbColor: Color?
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop mouseCursor: MouseCursor?
+    prop semanticFormatterCallback: Fn(Float) -> String?
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop allowedInteraction: SliderInteraction?
+    event onChanged: Fn(Float) -> Void?
+    event onChangeStart: Fn(Float) -> Void?
+    event onChangeEnd: Fn(Float) -> Void?
+
+// ─── RangeSlider ─────────────────────────────────────────────────────────────
+widget RangeSlider
+    required prop values: RangeValues
+    prop min: Float = 0.0
+    prop max: Float = 1.0
+    prop divisions: Int?
+    prop labels: RangeLabels?
+    prop activeColor: Color?
+    prop inactiveColor: Color?
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop mouseCursor: MouseCursor?
+    prop semanticFormatterCallback: Fn(Float) -> String?
+    event onChanged: Fn(RangeValues) -> Void?
+    event onChangeStart: Fn(RangeValues) -> Void?
+    event onChangeEnd: Fn(RangeValues) -> Void?
+
+// ─── DropdownButton ──────────────────────────────────────────────────────────
+widget DropdownButton<T>
+    required prop items: List<DropdownMenuItem<T>>?
+    prop selectedItemBuilder: Fn(BuildContext) -> List<Widget>?
+    prop value: T?
+    prop hint: Widget?
+    prop disabledHint: Widget?
+    prop elevation: Int = 8
+    prop style: TextStyle?
+    prop underline: Widget?
+    prop icon: Widget?
+    prop iconDisabledColor: Color?
+    prop iconEnabledColor: Color?
+    prop iconSize: Float = 24.0
+    prop isDense: Bool = false
+    prop isExpanded: Bool = false
+    prop itemHeight: Float? = kMinInteractiveDimension
+    prop focusColor: Color?
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop dropdownColor: Color?
+    prop menuMaxHeight: Float?
+    prop enableFeedback: Bool?
+    prop alignment: AlignmentGeometry = AlignmentDirectional.centerStart
+    prop borderRadius: BorderRadius?
+    prop padding: EdgeInsetsGeometry?
+    event onChanged: Fn(T) -> Void?
+    event onTap: Fn() -> Void?
+
+// ─── DropdownButtonFormField ──────────────────────────────────────────────────
+widget DropdownButtonFormField<T>
+    required prop items: List<DropdownMenuItem<T>>?
+    prop selectedItemBuilder: Fn(BuildContext) -> List<Widget>?
+    prop value: T?
+    prop hint: Widget?
+    prop disabledHint: Widget?
+    prop decoration: InputDecoration = InputDecoration()
+    prop elevation: Int = 8
+    prop style: TextStyle?
+    prop icon: Widget?
+    prop iconDisabledColor: Color?
+    prop iconEnabledColor: Color?
+    prop iconSize: Float = 24.0
+    prop isDense: Bool = true
+    prop isExpanded: Bool = false
+    prop itemHeight: Float?
+    prop focusColor: Color?
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop dropdownColor: Color?
+    prop menuMaxHeight: Float?
+    prop enableFeedback: Bool?
+    prop alignment: AlignmentGeometry = AlignmentDirectional.centerStart
+    prop borderRadius: BorderRadius?
+    prop padding: EdgeInsetsGeometry?
+    prop autovalidateMode: AutovalidateMode?
+    event onChanged: Fn(T) -> Void?
+    event onTap: Fn() -> Void?
+    event onSaved: Fn(T) -> Void?
+    event validator: Fn(T) -> String?
+
+// ─── DropdownMenu ─────────────────────────────────────────────────────────────
+widget DropdownMenu<T>
+    prop enabled: Bool = true
+    prop width: Float?
+    prop menuHeight: Float?
+    prop leadingIcon: Widget?
+    prop trailingIcon: Widget?
+    prop label: Widget?
+    prop hintText: String?
+    prop helperText: String?
+    prop errorText: String?
+    prop selectedTrailingIcon: Widget?
+    prop enableFilter: Bool = false
+    prop enableSearch: Bool = true
+    prop keyboardType: TextInputType?
+    prop textStyle: TextStyle?
+    prop textAlign: TextAlign = TextAlign.start
+    prop inputDecorationTheme: InputDecorationTheme?
+    prop menuStyle: MenuStyle?
+    prop controller: TextEditingController?
+    prop initialSelection: T?
+    prop requestFocusOnTap: Bool?
+    prop expandedInsets: EdgeInsets?
+    prop filterCallback: Fn(List<DropdownMenuEntry<T>>, String) -> List<DropdownMenuEntry<T>>?
+    prop searchCallback: Fn(List<DropdownMenuEntry<T>>, String) -> Int?
+    required prop dropdownMenuEntries: List<DropdownMenuEntry<T>>
+    event onSelected: Fn(T) -> Void?
+
+// ─── Autocomplete ─────────────────────────────────────────────────────────────
+widget Autocomplete<T>
+    required event optionsBuilder: Fn(TextEditingValue) -> FutureOr<List<T>>
+    prop initialValue: TextEditingValue?
+    prop displayStringForOption: Fn(T) -> String = defaultStringForOption
+    prop fieldViewBuilder: Fn(BuildContext, TextEditingController, FocusNode, Fn) -> Widget?
+    prop onSelected: Fn(T) -> Void?
+    prop optionsMaxHeight: Float = 200.0
+    prop optionsViewBuilder: Fn(BuildContext, Fn(T), List<T>) -> Widget?
+    prop optionsViewOpenDirection: OptionsViewOpenDirection = OptionsViewOpenDirection.down
+
+// ─── Form ────────────────────────────────────────────────────────────────────
+widget Form
+    required prop child: Widget
+    prop autovalidateMode: AutovalidateMode = AutovalidateMode.disabled
+    prop canPop: Bool?
+    prop onPopInvoked: Fn(Bool) -> Void?
+    event onChanged: Fn() -> Void?
+    event onWillPop: Fn() -> Future<Bool>?
+
+// ─── FormField ───────────────────────────────────────────────────────────────
+widget FormField<T>
+    required event builder: Fn(FormFieldState<T>) -> Widget
+    prop initialValue: T?
+    prop autovalidateMode: AutovalidateMode?
+    prop enabled: Bool = true
+    prop restorationId: String?
+    event validator: Fn(T) -> String?
+    event onSaved: Fn(T) -> Void?
+
+// ─── InputDecorator ──────────────────────────────────────────────────────────
+widget InputDecorator
+    required prop decoration: InputDecoration
+    prop baseStyle: TextStyle?
+    prop textAlign: TextAlign?
+    prop textAlignVertical: TextAlignVertical?
+    prop isFocused: Bool = false
+    prop isHovering: Bool = false
+    prop expands: Bool = false
+    prop isEmpty: Bool = false
+    prop child: Widget?
+
+// ─── InputDatePickerFormField ─────────────────────────────────────────────────
+widget InputDatePickerFormField
+    required prop firstDate: DateTime
+    required prop lastDate: DateTime
+    prop initialDate: DateTime?
+    prop errorFormatText: String?
+    prop errorInvalidText: String?
+    prop fieldHintText: String?
+    prop fieldLabelText: String?
+    prop keyboardType: TextInputType = TextInputType.datetime
+    prop autofocus: Bool = false
+    prop acceptEmptyDate: Bool = true
+    prop focusNode: FocusNode?
+    prop restorationId: String?
+    event onDateSubmitted: Fn(DateTime) -> Void?
+    event onDateSaved: Fn(DateTime) -> Void?
+    event selectableDayPredicate: Fn(DateTime) -> Bool?

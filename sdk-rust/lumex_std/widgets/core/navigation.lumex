@@ -1,0 +1,385 @@
+module lumex.widgets.core.navigation
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — NAVIGATION WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Scaffold ────────────────────────────────────────────────────────────────
+widget Scaffold
+    prop appBar: PreferredSizeWidget?
+    prop body: Widget?
+    prop floatingActionButton: Widget?
+    prop floatingActionButtonLocation: FloatingActionButtonLocation?
+    prop floatingActionButtonAnimator: FloatingActionButtonAnimator?
+    prop persistentFooterButtons: List<Widget>?
+    prop persistentFooterAlignment: AlignmentDirectional = AlignmentDirectional.centerEnd
+    prop drawer: Widget?
+    prop onDrawerChanged: Fn(Bool) -> Void?
+    prop endDrawer: Widget?
+    prop onEndDrawerChanged: Fn(Bool) -> Void?
+    prop bottomNavigationBar: Widget?
+    prop bottomSheet: Widget?
+    prop backgroundColor: Color?
+    prop resizeToAvoidBottomInset: Bool?
+    prop primary: Bool = true
+    prop drawerDragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop extendBody: Bool = false
+    prop extendBodyBehindAppBar: Bool = false
+    prop drawerScrimColor: Color?
+    prop drawerEdgeDragWidth: Float?
+    prop drawerEnableOpenDragGesture: Bool = true
+    prop endDrawerEnableOpenDragGesture: Bool = true
+    prop restorationId: String?
+
+// ─── AppBar ──────────────────────────────────────────────────────────────────
+widget AppBar
+    prop leading: Widget?
+    prop automaticallyImplyLeading: Bool = true
+    prop title: Widget?
+    prop actions: List<Widget>?
+    prop flexibleSpace: Widget?
+    prop bottom: PreferredSizeWidget?
+    prop elevation: Float?
+    prop scrolledUnderElevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop notificationPredicate: Fn(ScrollNotification) -> Bool?
+    prop backgroundColor: Color?
+    prop foregroundColor: Color?
+    prop iconTheme: IconThemeData?
+    prop actionsIconTheme: IconThemeData?
+    prop primary: Bool = true
+    prop centerTitle: Bool?
+    prop excludeHeaderSemantics: Bool = false
+    prop titleSpacing: Float?
+    prop toolbarOpacity: Float = 1.0
+    prop bottomOpacity: Float = 1.0
+    prop toolbarHeight: Float?
+    prop leadingWidth: Float?
+    prop toolbarTextStyle: TextStyle?
+    prop titleTextStyle: TextStyle?
+    prop systemOverlayStyle: SystemUiOverlayStyle?
+    prop forceMaterialTransparency: Bool = false
+    prop clipBehavior: Clip?
+    prop actionsPadding: EdgeInsetsGeometry?
+    prop shape: ShapeBorder?
+
+// ─── SliverAppBar ────────────────────────────────────────────────────────────
+widget SliverAppBar
+    prop leading: Widget?
+    prop automaticallyImplyLeading: Bool = true
+    prop title: Widget?
+    prop actions: List<Widget>?
+    prop flexibleSpace: Widget?
+    prop bottom: PreferredSizeWidget?
+    prop elevation: Float?
+    prop scrolledUnderElevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop notificationPredicate: Fn(ScrollNotification) -> Bool?
+    prop backgroundColor: Color?
+    prop foregroundColor: Color?
+    prop iconTheme: IconThemeData?
+    prop actionsIconTheme: IconThemeData?
+    prop primary: Bool = true
+    prop centerTitle: Bool?
+    prop excludeHeaderSemantics: Bool = false
+    prop titleSpacing: Float?
+    prop collapsedHeight: Float?
+    prop expandedHeight: Float?
+    prop floating: Bool = false
+    prop pinned: Bool = false
+    prop snap: Bool = false
+    prop stretch: Bool = false
+    prop stretchTriggerOffset: Float = 100.0
+    prop forceElevated: Bool = false
+    prop toolbarHeight: Float = kToolbarHeight
+    prop leadingWidth: Float?
+    prop toolbarTextStyle: TextStyle?
+    prop titleTextStyle: TextStyle?
+    prop systemOverlayStyle: SystemUiOverlayStyle?
+    prop forceMaterialTransparency: Bool = false
+    prop clipBehavior: Clip?
+    prop shape: ShapeBorder?
+    prop actionsPadding: EdgeInsetsGeometry?
+    event onStretchTrigger: Fn() -> Future<Void>?
+
+// ─── NavigationBar ───────────────────────────────────────────────────────────
+widget NavigationBar
+    required prop destinations: List<Widget>
+    prop selectedIndex: Int = 0
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop indicatorColor: Color?
+    prop indicatorShape: ShapeBorder?
+    prop height: Float?
+    prop animationDuration: Duration?
+    prop labelBehavior: NavigationDestinationLabelBehavior?
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop backgroundColor: Color?
+    event onDestinationSelected: Fn(Int) -> Void?
+
+// ─── NavigationDestination ───────────────────────────────────────────────────
+widget NavigationDestination
+    required prop icon: Widget
+    required prop label: String
+    prop selectedIcon: Widget?
+    prop tooltip: String?
+    prop enabled: Bool = true
+
+// ─── NavigationRail ──────────────────────────────────────────────────────────
+widget NavigationRail
+    required prop destinations: List<NavigationRailDestination>
+    required prop selectedIndex: Int?
+    prop leading: Widget?
+    prop trailing: Widget?
+    prop elevation: Float?
+    prop groupAlignment: Float = -1.0
+    prop labelType: NavigationRailLabelType?
+    prop unselectedLabelTextStyle: TextStyle?
+    prop selectedLabelTextStyle: TextStyle?
+    prop unselectedIconTheme: IconThemeData?
+    prop selectedIconTheme: IconThemeData?
+    prop minWidth: Float?
+    prop minExtendedWidth: Float?
+    prop useIndicator: Bool?
+    prop indicatorColor: Color?
+    prop indicatorShape: ShapeBorder?
+    prop extended: Bool = false
+    prop backgroundColor: Color?
+    event onDestinationSelected: Fn(Int) -> Void?
+
+// ─── NavigationRailDestination ───────────────────────────────────────────────
+widget NavigationRailDestination
+    required prop icon: Widget
+    required prop label: Widget
+    prop selectedIcon: Widget?
+    prop indicatorColor: Color?
+    prop indicatorShape: ShapeBorder?
+    prop padding: EdgeInsetsGeometry?
+    prop disabled: Bool = false
+
+// ─── NavigationDrawer ────────────────────────────────────────────────────────
+widget NavigationDrawer
+    required prop children: List<Widget>
+    prop selectedIndex: Int?
+    prop backgroundColor: Color?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop indicatorColor: Color?
+    prop indicatorShape: ShapeBorder?
+    prop elevation: Float?
+    prop tilePadding: EdgeInsetsGeometry = EdgeInsets.symmetric(horizontal: 12.0)
+    event onDestinationSelected: Fn(Int) -> Void?
+
+// ─── NavigationDrawerDestination ─────────────────────────────────────────────
+widget NavigationDrawerDestination
+    required prop icon: Widget
+    required prop label: Widget
+    prop selectedIcon: Widget?
+    prop backgroundColor: Color?
+    prop enabled: Bool = true
+
+// ─── Drawer ──────────────────────────────────────────────────────────────────
+widget Drawer
+    prop backgroundColor: Color?
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop shape: ShapeBorder?
+    prop width: Float?
+    prop semanticLabel: String?
+    prop clipBehavior: Clip?
+    prop child: Widget?
+
+// ─── DrawerHeader ────────────────────────────────────────────────────────────
+widget DrawerHeader
+    prop decoration: Decoration?
+    prop margin: EdgeInsetsGeometry? = EdgeInsets.only(bottom: 8.0)
+    prop padding: EdgeInsetsGeometry = EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0)
+    prop duration: Duration = Duration(milliseconds: 250)
+    prop curve: Curve = Curves.fastOutSlowIn
+    required prop child: Widget
+
+// ─── UserAccountsDrawerHeader ─────────────────────────────────────────────────
+widget UserAccountsDrawerHeader
+    prop decoration: Decoration?
+    prop margin: EdgeInsetsGeometry? = EdgeInsets.only(bottom: 8.0)
+    prop currentAccountPicture: Widget?
+    prop otherAccountsPictures: List<Widget>?
+    prop currentAccountPictureSize: Size = Size.square(72.0)
+    prop otherAccountsPicturesSize: Size = Size.square(40.0)
+    required prop accountName: Widget
+    required prop accountEmail: Widget
+    prop arrowColor: Color = Colors.white
+    event onDetailsPressed: Fn() -> Void?
+
+// ─── TabBar ──────────────────────────────────────────────────────────────────
+widget TabBar
+    required prop tabs: List<Widget>
+    prop controller: TabController?
+    prop isScrollable: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop indicatorColor: Color?
+    prop automaticIndicatorColorAdjustment: Bool = true
+    prop indicatorWeight: Float = 2.0
+    prop indicatorPadding: EdgeInsetsGeometry = EdgeInsets.zero
+    prop indicator: Decoration?
+    prop indicatorSize: TabBarIndicatorSize?
+    prop dividerColor: Color?
+    prop dividerHeight: Float?
+    prop labelColor: Color?
+    prop labelStyle: TextStyle?
+    prop labelPadding: EdgeInsetsGeometry?
+    prop unselectedLabelColor: Color?
+    prop unselectedLabelStyle: TextStyle?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop overlayColor: MaterialStateProperty<Color>?
+    prop mouseCursor: MouseCursor?
+    prop enableFeedback: Bool?
+    prop physics: ScrollPhysics?
+    prop splashFactory: InteractiveInkFeatureFactory?
+    prop splashBorderRadius: BorderRadius?
+    prop tabAlignment: TabAlignment?
+    prop textScaler: TextScaler?
+    event onTap: Fn(Int) -> Void?
+
+// ─── Tab ─────────────────────────────────────────────────────────────────────
+widget Tab
+    prop text: String?
+    prop icon: Widget?
+    prop iconMargin: EdgeInsetsGeometry = EdgeInsets.only(bottom: 10.0)
+    prop height: Float?
+    prop child: Widget?
+
+// ─── TabBarView ──────────────────────────────────────────────────────────────
+widget TabBarView
+    required prop children: List<Widget>
+    prop controller: TabController?
+    prop physics: ScrollPhysics?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop viewportFraction: Float = 1.0
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── DefaultTabController ─────────────────────────────────────────────────────
+widget DefaultTabController
+    required prop length: Int
+    required prop child: Widget
+    prop initialIndex: Int = 0
+    prop animationDuration: Duration?
+
+// ─── TabPageSelector ──────────────────────────────────────────────────────────
+widget TabPageSelector
+    prop controller: TabController?
+    prop indicatorSize: Float = 12.0
+    prop color: Color?
+    prop selectedColor: Color?
+    prop borderStyle: BorderStyle?
+
+// ─── BottomNavigationBar ─────────────────────────────────────────────────────
+widget BottomNavigationBar
+    required prop items: List<BottomNavigationBarItem>
+    prop currentIndex: Int = 0
+    prop elevation: Float?
+    prop type: BottomNavigationBarType?
+    prop fixedColor: Color?
+    prop backgroundColor: Color?
+    prop iconSize: Float = 24.0
+    prop selectedItemColor: Color?
+    prop unselectedItemColor: Color?
+    prop selectedIconTheme: IconThemeData?
+    prop unselectedIconTheme: IconThemeData?
+    prop selectedFontSize: Float = 14.0
+    prop unselectedFontSize: Float = 12.0
+    prop selectedLabelStyle: TextStyle?
+    prop unselectedLabelStyle: TextStyle?
+    prop showSelectedLabels: Bool?
+    prop showUnselectedLabels: Bool?
+    prop mouseCursor: MouseCursor?
+    prop enableFeedback: Bool?
+    prop landscapeLayout: BottomNavigationBarLandscapeLayout?
+    prop useLegacyColorScheme: Bool = true
+    event onTap: Fn(Int) -> Void?
+
+// ─── BottomAppBar ─────────────────────────────────────────────────────────────
+widget BottomAppBar
+    prop child: Widget?
+    prop color: Color?
+    prop elevation: Float?
+    prop shape: NotchedShape?
+    prop clipBehavior: Clip = Clip.none
+    prop notchMargin: Float = 4.0
+    prop padding: EdgeInsetsGeometry?
+    prop surfaceTintColor: Color?
+    prop shadowColor: Color?
+    prop height: Float?
+
+// ─── NavigationToolbar ───────────────────────────────────────────────────────
+widget NavigationToolbar
+    prop leading: Widget?
+    prop middle: Widget?
+    prop trailing: Widget?
+    prop centerMiddle: Bool = true
+    prop middleSpacing: Float = NavigationToolbar.kMiddleSpacing
+
+// ─── Navigator ───────────────────────────────────────────────────────────────
+widget Navigator
+    prop pages: List<Page>?
+    prop transitionDelegate: TransitionDelegate?
+    prop initialRoute: String?
+    prop onGenerateRoute: Fn(RouteSettings) -> Route?
+    prop onGenerateInitialRoutes: Fn(NavigatorState, String) -> List<Route>?
+    prop onUnknownRoute: Fn(RouteSettings) -> Route?
+    prop observers: List<NavigatorObserver> = []
+    prop requestFocus: Bool = true
+    prop restorationScopeId: String?
+    prop routeTraversalEdgeBehavior: TraversalEdgeBehavior = TraversalEdgeBehavior.closedLoop
+    event onPopPage: Fn(Route, Object) -> Bool?
+    event onDidRemovePage: Fn(Page) -> Void?
+
+// ─── BackButtonListener ───────────────────────────────────────────────────────
+widget BackButtonListener
+    required prop child: Widget
+    required event onBackButtonPressed: Fn() -> Future<Bool>
+
+// ─── PopScope ────────────────────────────────────────────────────────────────
+widget PopScope
+    required prop child: Widget
+    prop canPop: Bool = true
+    event onPopInvokedWithResult: Fn(Bool, Object) -> Void?
+
+// ─── NavigatorPopHandler ─────────────────────────────────────────────────────
+widget NavigatorPopHandler
+    required prop child: Widget
+    prop enabled: Bool = true
+    event onPop: Fn() -> Void?
+
+// ─── Router ──────────────────────────────────────────────────────────────────
+widget Router<T>
+    prop routeInformationProvider: RouteInformationProvider?
+    prop routeInformationParser: RouteInformationParser<T>?
+    required prop routerDelegate: RouterDelegate<T>
+    prop backButtonDispatcher: BackButtonDispatcher?
+    prop restorationScopeId: String?
+
+// ─── Stepper ─────────────────────────────────────────────────────────────────
+widget Stepper
+    required prop steps: List<Step>
+    prop controller: ScrollController?
+    prop physics: ScrollPhysics?
+    prop type: StepperType = StepperType.vertical
+    prop currentStep: Int = 0
+    prop elevation: Float?
+    prop margin: EdgeInsetsGeometry?
+    prop connectorColor: MaterialStateProperty<Color>?
+    prop connectorThickness: Float?
+    prop stepIconHeight: Float?
+    prop stepIconWidth: Float?
+    prop stepIconMargin: EdgeInsets?
+    prop stepIconBuilder: Fn(Int, StepState) -> Widget?
+    prop clipBehavior: Clip = Clip.none
+    event onStepTapped: Fn(Int) -> Void?
+    event onStepContinue: Fn() -> Void?
+    event onStepCancel: Fn() -> Void?
+    event controlsBuilder: Fn(BuildContext, ControlsDetails) -> Widget?

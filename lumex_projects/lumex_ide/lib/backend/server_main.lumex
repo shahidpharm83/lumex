@@ -1,0 +1,26 @@
+module lumex_ide.backend.server
+
+import "config/db_pool.lumex"
+import "middleware/auth_mw.lumex"
+import "routes/health_routes.lumex"
+import "routes/compile_routes.lumex"
+import "routes/run_routes.lumex"
+import "routes/agent_routes.lumex"
+import "routes/device_routes.lumex"
+import "routes/database_routes.lumex"
+import "routes/cloud_routes.lumex"
+import "routes/tutorial_routes.lumex"
+import "routes/diagnostics_routes.lumex"
+import "routes/workspace_routes.lumex"
+
+pub fn backend_health_banner() -> String
+    return "Backend API Ready (/api/health)"
+
+pub fn backend_status() -> String
+    return "Lumex IDE API ready on :8081 with " + pool_label(default_pool_size()) + " connections"
+
+pub fn backend_route_table() -> String
+    return b_health_route() + "\n" + b_compile_route() + "\n" + b_run_route() + "\n" + b_test_route() + "\n" + b_agent_routes() + "\n" + b_device_routes() + "\n" + b_database_routes() + "\n" + b_cloud_routes() + "\n" + b_tutorial_routes() + "\n" + b_diagnostics_routes() + "\n" + b_workspace_routes()
+
+pub fn backend_boot(port: Int) -> String
+    return "Backend listening on 127.0.0.1:" + str(port) + " " + backend_status()

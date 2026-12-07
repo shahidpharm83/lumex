@@ -1,0 +1,9 @@
+module counter.main
+
+store AppStore
+    var count: lx_i32 = 0
+    var label: lx_str = "Count: 0"
+
+pub fn increment() -> void
+    AppStore.count = AppStore.count + 1
+    AppStore.label = "Count: " + int_to_str(AppStore.count)

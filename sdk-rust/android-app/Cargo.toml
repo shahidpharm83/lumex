@@ -1,0 +1,15 @@
+[package]
+name = "lumex_android"
+version = "0.1.0"
+edition = "2021"
+
+# Native shared library loaded by android.app.NativeActivity (see AndroidManifest.xml).
+[lib]
+name = "lumex_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+lumex-sdk = { path = ".." }
+
+# Separate workspace: the Android build is driven by package.ps1, not the SDK workspace.
+[workspace]

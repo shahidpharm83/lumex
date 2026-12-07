@@ -1,0 +1,37 @@
+module lumex_ide.frontend.tutorial_service
+
+pub fn lesson_count(language: String) -> Int
+    let lessons = doc_tutorial_list(language)
+    return list_len(lessons)
+
+pub fn levels() -> List<String>
+    return ["intro", "core", "ui", "backend", "ai", "mastery"]
+
+pub fn level_label(level: String) -> String
+    if level == "intro"
+        return "Introduction"
+    if level == "core"
+        return "Core language"
+    if level == "ui"
+        return "UI framework"
+    if level == "backend"
+        return "Backend & data"
+    if level == "ai"
+        return "AI & RAG"
+    if level == "mastery"
+        return "Mastery"
+    return "All levels"
+
+pub fn current_lesson(step: Int) -> String
+    return "Lesson " + str(step + 1) + " · Lumex guided path"
+
+pub fn run_example(code: String, platform: String) -> String
+    return str(playground_run(code, platform))
+
+pub fn quiz_prompt(step: Int) -> String
+    return "Step " + str(step + 1) + " checkpoint: identify the canonical Lumex form."
+
+pub fn progress_percent(done: Int, total: Int) -> Int
+    if total <= 0
+        return 0
+    return (done * 100) / total

@@ -1,0 +1,345 @@
+module lumex_ide.backend.agent.providers
+
+import "text.lumex"
+import "env.lumex"
+import "state.lumex"
+
+// ── Provider settings ───────────────────────────────────────────────────
+
+pub fn provider_kind(id: String) -> String
+    let lower: String = str_to_lower(id)
+    if str_contains(lower, "anthropic") || str_contains(lower, "claude")
+        return "anthropic"
+    if str_contains(lower, "gemini") || str_contains(lower, "google") || str_contains(lower, "vertex")
+        return "gemini"
+    return "openai"
+
+pub fn provider_label(id: String) -> String
+    if id == "openai"
+        return "OpenAI"
+    if id == "gemini"
+        return "Google Gemini"
+    if id == "anthropic"
+        return "Anthropic"
+    if id == "xai"
+        return "xAI"
+    if id == "deepseek"
+        return "DeepSeek"
+    if id == "mistral"
+        return "Mistral"
+    if id == "groq"
+        return "Groq"
+    if id == "openrouter"
+        return "OpenRouter"
+    return id
+
+pub fn default_base(id: String) -> String
+    if id == "openai"
+        return "https://api.openai.com/v1"
+    if id == "gemini"
+        return "https://generativelanguage.googleapis.com/v1beta"
+    if id == "anthropic"
+        return "https://api.anthropic.com/v1"
+    if id == "xai"
+        return "https://api.x.ai/v1"
+    if id == "deepseek"
+        return "https://api.deepseek.com/v1"
+    if id == "mistral"
+        return "https://api.mistral.ai/v1"
+    if id == "groq"
+        return "https://api.groq.com/openai/v1"
+    if id == "openrouter"
+        return "https://openrouter.ai/api/v1"
+    return ""
+
+pub fn default_model(id: String) -> String
+    if id == "openai"
+        return "gpt-4o-mini"
+    if id == "gemini"
+        return "gemini-flash-latest"
+    if id == "anthropic"
+        return "claude-3-5-haiku-latest"
+    if id == "xai"
+        return "grok-3-mini"
+    if id == "deepseek"
+        return "deepseek-chat"
+    if id == "mistral"
+        return "mistral-small-latest"
+    if id == "groq"
+        return "llama-3.3-70b-versatile"
+    if id == "openrouter"
+        return "openai/gpt-4o-mini"
+    return ""
+
+// All API keys of a provider: LUMEX_AI_<ID>_API_KEY, a comma-separated LUMEX_AI_<ID>_API_KEYS,
+// and numbered LUMEX_AI_<ID>_API_KEY_2..8. The first key is tried first.
+pub fn provider_keys(lines: List<String>, id: String) -> List<String>
+    let key: String = upper_id(id)
+    var names: List<String> = ["LUMEX_AI_" + key + "_API_KEY", "LUMEX_AI_" + key + "_API_KEYS"]
+    var number: Int = 2
+    while number <= 8
+        names = list_append(names, "LUMEX_AI_" + key + "_API_KEY_" + str(number))
+        number = number + 1
+    var keys: List<String> = []
+    for name in names
+        for value in csv_items(env_value(lines, name))
+            if !list_has(keys, value)
+                keys = list_append(keys, value)
+    return keys
+
+// Models to try for a provider: the requested or configured model, then its fallback models.
+pub fn provider_models(lines: List<String>, id: String, requested: String) -> List<String>
+    let key: String = upper_id(id)
+    var first: String = requested
+    if first == ""
+        first = env_value(lines, "LUMEX_AI_" + key + "_MODEL")
+    if first == ""
+        first = default_model(id)
+    var models: List<String> = []
+    if first != ""
+        models = list_append(models, first)
+    for model in csv_items(env_value(lines, "LUMEX_AI_" + key + "_FALLBACK_MODELS"))
+        if list_len(models) < 8 && !list_has(models, model)
+            models = list_append(models, model)
+    return models
+
+pub fn provider_base(lines: List<String>, id: String) -> String
+    let configured: String = env_value(lines, "LUMEX_AI_" + upper_id(id) + "_BASE_URL")
+    if configured != ""
+        return configured
+    return default_base(id)
+
+pub fn initialized_ids(lines: List<String>) -> List<String>
+    return csv_items(env_value(lines, "LUMEX_AI_INITIALIZED_PROVIDERS"))
+
+// The provider that answers first: the request's, else LUMEX_AI_PROVIDER, else the first initialized.
+pub fn primary_id(lines: List<String>, requested: String) -> String
+    if requested != ""
+        return requested
+    let configured: String = env_value(lines, "LUMEX_AI_PROVIDER")
+    if configured != ""
+        return configured
+    let initialized: List<String> = initialized_ids(lines)
+    for id in initialized
+        return id
+    return "gemini"
+
+// Providers to try in order: the primary, then initialized providers that have a key (up to six).
+pub fn provider_chain(lines: List<String>, requested: String) -> List<String>
+    var ids: List<String> = []
+    ids = list_append(ids, primary_id(lines, requested))
+    for id in initialized_ids(lines)
+        if list_len(ids) < 6 && !list_has(ids, id)
+            if list_len(provider_keys(lines, id)) > 0
+                ids = list_append(ids, id)
+    return ids
+
+// ── Cooldowns for keys that failed with 401/403/429 ──────────────────────
+
+pub fn cooling(id: String, key: String) -> Bool
+    let now: Int = now_unix_secs()
+    for entry in str_split(AgentState.cooldowns, ";")
+        let parts: List<String> = str_split(entry, "|")
+        if list_len(parts) == 3
+            if list_get(parts, 0) == id && list_get(parts, 1) == key
+                if str_to_int(list_get(parts, 2)) > now
+                    return true
+    return false
+
+pub fn start_cooldown(id: String, key: String, seconds: Int) -> Void
+    if str_len(AgentState.cooldowns) > 20000
+        AgentState.cooldowns = ""
+    let until: Int = now_unix_secs() + seconds
+    AgentState.cooldowns = AgentState.cooldowns + id + "|" + key + "|" + str(until) + ";"
+    return
+
+// ── One model call ───────────────────────────────────────────────────────
+
+// Converts a runtime HTTP reply ("status:<code>\ncontent-type:...\n<body>") into its status code.
+pub fn status_of(raw: String) -> Int
+    if str_starts_with(raw, "production-error")
+        return 0
+    let first: String = list_get(str_split(raw, "\n"), 0)
+    if str_starts_with(first, "status:")
+        return to_int(str_trim(str_replace(first, "status:", "")))
+    return 0
+
+pub fn body_of(raw: String) -> String
+    if str_starts_with(raw, "production-error")
+        return raw
+    return lines_from(str_split(raw, "\n"), 2)
+
+pub fn to_int(text: String) -> Int
+    if text == ""
+        return 0
+    return str_to_int(text)
+
+pub fn retryable(status: Int) -> Bool
+    if status == 0 || status == 408 || status == 409 || status == 425
+        return true
+    return status >= 500 && status < 600
+
+// Messages are JSON objects {"role": ..., "content": ...}. Returns an envelope:
+// {"status", "text", "usage", "error"}.
+pub fn call_model(lines: List<String>, id: String, model: String, key: String, messages: List<String>, json_mode: Bool) -> String
+    let kind: String = provider_kind(id)
+    let base: String = provider_base(lines, id)
+    if kind == "anthropic"
+        return call_anthropic(base, model, key, messages)
+    if kind == "gemini"
+        return call_gemini(base, model, key, messages, json_mode)
+    return call_openai(base, model, key, messages, json_mode)
+
+pub fn envelope(status: Int, text: String, usage: String, error: String) -> String
+    return jobject([jpair("status", str(status)), jpair("text", jstr(text)), jpair("usage", to_usage(usage)), jpair("error", jstr(error))])
+
+pub fn to_usage(raw: String) -> String
+    if raw == ""
+        return "0"
+    return str(to_int(raw))
+
+pub fn call_openai(base: String, model: String, key: String, messages: List<String>, json_mode: Bool) -> String
+    var pairs: List<String> = [jpair("model", jstr(model)), jpair("messages", jlist(messages)), jpair("temperature", "0.2")]
+    if json_mode
+        pairs = list_append(pairs, jpair("response_format", "{\"type\":\"json_object\"}"))
+    let url: String = base + "/chat/completions"
+    var raw: String = http_post_headers(url, jobject(pairs), "Authorization: Bearer " + key)
+    var status: Int = status_of(raw)
+    if json_mode && (status == 400 || status == 404 || status == 415 || status == 422)
+        let plain: List<String> = [jpair("model", jstr(model)), jpair("messages", jlist(messages)), jpair("temperature", "0.2")]
+        raw = http_post_headers(url, jobject(plain), "Authorization: Bearer " + key)
+        status = status_of(raw)
+    if status < 200 || status >= 300
+        return envelope(status, "", "", body_of(raw))
+    let body: String = body_of(raw)
+    let text: String = json_text(body, "choices.0.message.content")
+    if text == ""
+        return envelope(502, "", "", "The model returned an empty completion.")
+    return envelope(status, text, json_raw(body, "usage.completion_tokens"), "")
+
+pub fn call_gemini(base: String, model: String, key: String, messages: List<String>, json_mode: Bool) -> String
+    var contents: List<String> = []
+    var system: String = ""
+    for message in messages
+        let role: String = json_text(message, "role")
+        let content: String = json_text(message, "content")
+        if role == "system"
+            system = system + content + "\n"
+        if role != "system"
+            var gemini_role: String = "user"
+            if role == "assistant"
+                gemini_role = "model"
+            let part: String = jobject([jpair("text", jstr(content))])
+            contents = list_append(contents, jobject([jpair("role", jstr(gemini_role)), jpair("parts", jlist([part]))]))
+    var config: List<String> = [jpair("temperature", "0.2"), jpair("maxOutputTokens", "4096")]
+    if json_mode
+        config = list_append(config, jpair("responseMimeType", "\"application/json\""))
+    var pairs: List<String> = [jpair("contents", jlist(contents)), jpair("generationConfig", jobject(config))]
+    if system != ""
+        let system_part: String = jobject([jpair("text", jstr(system))])
+        pairs = list_append(pairs, jpair("systemInstruction", jobject([jpair("parts", jlist([system_part]))])))
+    let url: String = base + "/models/" + model + ":generateContent"
+    var raw: String = http_post_headers(url, jobject(pairs), "x-goog-api-key: " + key)
+    var status: Int = status_of(raw)
+    if json_mode && (status == 400 || status == 415 || status == 422)
+        let plain: List<String> = [jpair("temperature", "0.2"), jpair("maxOutputTokens", "4096")]
+        var retry_pairs: List<String> = [jpair("contents", jlist(contents)), jpair("generationConfig", jobject(plain))]
+        if system != ""
+            let system_part: String = jobject([jpair("text", jstr(system))])
+            retry_pairs = list_append(retry_pairs, jpair("systemInstruction", jobject([jpair("parts", jlist([system_part]))])))
+        raw = http_post_headers(url, jobject(retry_pairs), "x-goog-api-key: " + key)
+        status = status_of(raw)
+    if status < 200 || status >= 300
+        return envelope(status, "", "", body_of(raw))
+    let body: String = body_of(raw)
+    var texts: List<String> = []
+    for part in json_items(json_raw(body, "candidates.0.content.parts"))
+        let piece: String = json_text(part, "text")
+        if piece != ""
+            texts = list_append(texts, piece)
+    let text: String = str_join(texts, "\n")
+    if text == ""
+        return envelope(502, "", "", "The model returned an empty completion.")
+    return envelope(status, text, json_raw(body, "usageMetadata.candidatesTokenCount"), "")
+
+pub fn call_anthropic(base: String, model: String, key: String, messages: List<String>) -> String
+    var turns: List<String> = []
+    var system: String = ""
+    for message in messages
+        let role: String = json_text(message, "role")
+        let content: String = json_text(message, "content")
+        if role == "system"
+            system = system + content + "\n"
+        if role != "system"
+            var turn_role: String = "user"
+            if role == "assistant"
+                turn_role = "assistant"
+            turns = list_append(turns, jobject([jpair("role", jstr(turn_role)), jpair("content", jstr(content))]))
+    var pairs: List<String> = [jpair("model", jstr(model)), jpair("max_tokens", "4096"), jpair("temperature", "0.2"), jpair("messages", jlist(turns))]
+    if system != ""
+        pairs = list_append(pairs, jpair("system", jstr(system)))
+    let headers: String = "x-api-key: " + key + "\nanthropic-version: 2023-06-01"
+    let raw: String = http_post_headers(base + "/messages", jobject(pairs), headers)
+    let status: Int = status_of(raw)
+    if status < 200 || status >= 300
+        return envelope(status, "", "", body_of(raw))
+    let body: String = body_of(raw)
+    var texts: List<String> = []
+    for item in json_items(json_raw(body, "content"))
+        let piece: String = json_text(item, "text")
+        if piece != ""
+            texts = list_append(texts, piece)
+    let text: String = str_join(texts, "\n")
+    if text == ""
+        return envelope(502, "", "", "The model returned an empty completion.")
+    return envelope(status, text, json_raw(body, "usage.output_tokens"), "")
+
+// ── Fallback across keys, models and providers ───────────────────────────
+
+pub fn success_envelope(id: String, model: String, text: String, usage: String) -> String
+    return jobject([jpair("ok", "true"), jpair("provider", jstr(id)), jpair("model", jstr(model)), jpair("text", jstr(text)), jpair("usage", to_usage(usage))])
+
+pub fn failure_envelope(status: Int, error: String) -> String
+    return jobject([jpair("ok", "false"), jpair("status", str(status)), jpair("error", jstr(error))])
+
+// Tries providers in order. Within a provider: each model, then each key. A key that gets 401/403
+// is cooled down for 10 minutes and a key that gets 429 for 1 minute. An auth or rate-limit failure
+// skips the provider's remaining models. 4xx and 5xx answers move on to the next candidate.
+pub fn chat_with_fallback(lines: List<String>, ids: List<String>, requested_model: String, messages: List<String>, json_mode: Bool) -> String
+    var last_status: Int = 0
+    var last_error: String = "No AI provider has an API key configured."
+    var calls: Int = 0
+    var requested: String = requested_model
+    for id in ids
+        var models: List<String> = provider_models(lines, id, requested)
+        requested = ""
+        var keys: List<String> = provider_keys(lines, id)
+        var rate_limited: Bool = false
+        for model in models
+            var auth_failed: Bool = false
+            for key in keys
+                if cooling(id, key)
+                    continue
+                var attempt: Int = 0
+                while attempt < 2
+                    if calls >= 40
+                        return failure_envelope(last_status, "The agent stopped after 40 provider calls.")
+                    calls = calls + 1
+                    let reply: String = call_model(lines, id, model, key, messages, json_mode)
+                    let status: Int = to_int(json_raw(reply, "status"))
+                    if status >= 200 && status < 300
+                        return success_envelope(id, model, json_text(reply, "text"), json_raw(reply, "usage"))
+                    last_status = status
+                    last_error = provider_label(id) + " / " + model + ": " + json_text(reply, "error")
+                    if status == 401 || status == 403
+                        start_cooldown(id, key, 600)
+                        auth_failed = true
+                    if status == 429
+                        start_cooldown(id, key, 60)
+                        rate_limited = true
+                    if status == 429 || !retryable(status)
+                        break
+                    attempt = attempt + 1
+            if auth_failed || rate_limited
+                break
+    return failure_envelope(last_status, last_error)

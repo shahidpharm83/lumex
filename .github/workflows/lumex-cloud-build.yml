@@ -1,0 +1,86 @@
+name: Lumex Cloud Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Build target (ios, android, bundle)"
+        required: true
+        default: "android"
+      sdk_version:
+        description: "Lumex SDK version"
+        required: false
+        default: "latest"
+      enable_vnc:
+        description: "Bootstrap VNC after SDK install"
+        required: false
+        default: "false"
+
+jobs:
+  build-lumex:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Lumex SDK
+        id: cache-lumex
+        uses: actions/cache@v4
+        with:
+          path: ~/.lumex
+          key: lumex-sdk-${{ runner.os }}-${{ inputs.sdk_version }}-${{ hashFiles('lumex.lock', 'Lumex.toml', '**/*.lumex') }}
+          restore-keys: |
+            lumex-sdk-${{ runner.os }}-${{ inputs.sdk_version }}-
+            lumex-sdk-${{ runner.os }}-
+
+      - name: Install Lumex SDK
+        if: steps.cache-lumex.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          LUMEX_SDK_INSTALL_URL: ${{ secrets.LUMEX_SDK_INSTALL_URL }}
+          LUMEX_VERSION: ${{ inputs.sdk_version }}
+        run: |
+          set -euo pipefail
+          test -n "$LUMEX_SDK_INSTALL_URL"
+          mkdir -p "$HOME/.lumex/bin"
+          curl -fsSL "$LUMEX_SDK_INSTALL_URL" -o "$RUNNER_TEMP/lumex-install.sh"
+          LUMEX_VERSION="$LUMEX_VERSION" LUMEX_INSTALL_DIR="$HOME/.lumex" sh "$RUNNER_TEMP/lumex-install.sh"
+          echo "$HOME/.lumex/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Lumex SDK
+        shell: bash
+        run: |
+          echo "$HOME/.lumex/bin" >> "$GITHUB_PATH"
+          lumex --version
+
+      - name: Bootstrap VNC
+        if: inputs.enable_vnc == 'true'
+        shell: bash
+        env:
+          LUMEX_ENABLE_VNC: ${{ inputs.enable_vnc }}
+          LUMEX_VNC_PASSWORD: ${{ secrets.LUMEX_VNC_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.lumex/bin:$PATH"
+          if command -v lumex-ci-vnc >/dev/null 2>&1; then
+            lumex-ci-vnc --force
+          else
+            bash scripts/lumex-ci-vnc.sh --force
+          fi
+
+      - name: Build Lumex project
+        shell: bash
+        env:
+          LUMEX_TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          lumex build --target "$LUMEX_TARGET"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumex-${{ inputs.target }}
+          path: |
+            build/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,5 @@
+module lumex_tutorial.frontend.state
+
+store AppStore
+    var active_route: String = "home"
+    var active_platform: String = "windows"

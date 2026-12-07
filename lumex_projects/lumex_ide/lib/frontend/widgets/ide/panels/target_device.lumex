@@ -1,0 +1,33 @@
+module lumex_ide.frontend.widgets.ide.panels.target_device
+
+ui TargetDevicePanel
+    Card
+        widgetId: "target-device-tools"
+        Column
+            widgetId: "target-device-content"
+            Text "TARGETS, DEVICES & SDK"
+                widgetId: "target-device-title"
+                style: bodyMedium
+            Text "Android · iOS · Windows · Linux · macOS · HarmonyOS · Embedded · Web"
+                widgetId: "target-list"
+                style: caption
+            Wrap
+                widgetId: "target-device-actions"
+                Button "Detect Devices"
+                    widgetId: "detect-devices-panel"
+                    onTap: detectDevices
+                Button "Select Target"
+                    widgetId: "select-target"
+                    onTap: selectBuildTarget
+                Button "List AVDs"
+                    widgetId: "android-avds"
+                    onTap: listAndroidAvds
+                Button "Start Emulator"
+                    widgetId: "android-start-emulator"
+                    onTap: startAndroidEmulator
+                Button "Stop Emulator"
+                    widgetId: "android-stop-emulator"
+                    onTap: stopAndroidEmulator
+                Button "Open SDK Manager"
+                    widgetId: "open-sdk-manager"
+                    onTap: openSdkManager

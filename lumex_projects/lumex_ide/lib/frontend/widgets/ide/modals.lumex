@@ -1,0 +1,278 @@
+module lumex_ide.frontend.widgets.ide.modals
+
+import "panels/project_wizard.lumex"
+import "panels/database_tools.lumex"
+import "panels/sdk_manager.lumex"
+
+// ── All IDE modal overlays and context menus ──────────────────────────────────
+ui IdeModals
+    Stack
+        widgetId: "ide-modals-root"
+        hidden: true
+
+        // ── Lesson / Tutorial modal ──────────────────────────────────────
+        Card
+            widgetId: "lesson-modal"
+            Column
+                widgetId: "lesson-modal-content"
+                Row
+                    widgetId: "lesson-modal-header"
+                    Text "📖 Lesson"
+                        widgetId: "lesson-modal-title"
+                        style: labelMedium
+                    Spacer
+                        widgetId: "lesson-modal-header-spacer"
+                    Button "✕"
+                        widgetId: "lesson-modal-close"
+                        title: "Close lesson"
+                        onTap: closeLessonModal
+                Text "Lesson content loads here when you open a tutorial step."
+                    widgetId: "lesson-modal-body"
+                    style: bodySmall
+                Row
+                    widgetId: "lesson-workbench-tabs"
+                    Button "Code"
+                        widgetId: "lesson-tab-code"
+                        onTap: openLessonCodeTab
+                    Button "Quiz"
+                        widgetId: "lesson-tab-quiz"
+                        onTap: openLessonQuizTab
+                    Button "Reference"
+                        widgetId: "lesson-tab-reference"
+                        onTap: openLessonReferenceTab
+                    Button "Playground"
+                        widgetId: "lesson-tab-playground"
+                        onTap: openLessonPlaygroundTab
+                RichEditor
+                    widgetId: "lesson-playground-editor"
+                    label: "Lesson playground"
+                    value: "module lesson.main\n\nimport lumex.std\n\npub fn main() -> Void\n    print(\"Hello from the Lumex playground\")\n    return"
+                    hintText: "Edit and run lesson code here…"
+                    multiline: true
+                    maxLines: 12
+                    bindValue: AppStore.playground_code
+                    onChanged: updatePlaygroundCode
+                Row
+                    widgetId: "lesson-actions"
+                    Button "▶ Run Example"
+                        widgetId: "lesson-run"
+                        onTap: runTutorialExample
+                    Button "✓ Check Quiz"
+                        widgetId: "lesson-check"
+                        onTap: checkTutorialQuiz
+                    Button "← Previous"
+                        widgetId: "lesson-prev"
+                        onTap: previousTutorialStep
+                    Button "Next →"
+                        widgetId: "lesson-next"
+                        onTap: nextTutorialStep
+
+        // ── Project wizard modal ─────────────────────────────────────────
+        ProjectWizardPanel
+
+        // ── Database manager modal ───────────────────────────────────────
+        Card
+            widgetId: "database-modal"
+            Column
+                widgetId: "database-modal-content"
+                Row
+                    widgetId: "database-modal-header"
+                    Text "🗄 Database Manager"
+                        widgetId: "database-modal-title"
+                        style: labelMedium
+                    Spacer
+                        widgetId: "database-header-spacer"
+                    Button "✕"
+                        widgetId: "database-modal-close"
+                        title: "Close database manager"
+                        onTap: closeDatabaseManager
+                Text "Lumex ORM · schemas, query playground, seed data and backups."
+                    widgetId: "database-modal-subtitle"
+                    style: caption
+                Wrap
+                    widgetId: "db-engine-tabs"
+                    Button "SQLite"
+                        widgetId: "db-engine-sqlite"
+                        onTap: setDatabaseEngineSqlite
+                    Button "PostgreSQL"
+                        widgetId: "db-engine-postgres"
+                        onTap: setDatabaseEnginePostgres
+                    Button "MySQL"
+                        widgetId: "db-engine-mysql"
+                        onTap: setDatabaseEngineMysql
+                    Button "libSQL"
+                        widgetId: "db-engine-libsql"
+                        onTap: setDatabaseEngineLibsql
+                TextField
+                    widgetId: "db-connection-uri"
+                    semanticsLabel: "Database connection URI"
+                    hintText: "sqlite://app_data.lumexdb"
+                    bindValue: AppStore.database_uri
+                    onChanged: updateDatabaseConnection
+                Text "Tables:"
+                    widgetId: "db-tables-heading"
+                    style: caption
+                Wrap
+                    widgetId: "db-table-list"
+                    Button "users"
+                        widgetId: "db-table-users"
+                        onTap: selectDatabaseTable
+                    Button "sessions"
+                        widgetId: "db-table-sessions"
+                        onTap: selectDatabaseTable
+                    Button "items"
+                        widgetId: "db-table-items"
+                        onTap: selectDatabaseTable
+                    Button "migrations"
+                        widgetId: "db-table-migrations"
+                        onTap: selectDatabaseTable
+                TextField
+                    widgetId: "db-query-input"
+                    semanticsLabel: "SQL query"
+                    hintText: "SELECT * FROM users;"
+                    bindValue: AppStore.database_query
+                    onChanged: updateDatabaseQuery
+                Wrap
+                    widgetId: "db-actions"
+                    Button "Connect"
+                        widgetId: "db-connect"
+                        onTap: connectDatabase
+                    Button "▶ Run Query"
+                        widgetId: "db-run-query"
+                        onTap: runDatabaseQuery
+                    Button "Seed"
+                        widgetId: "db-seed"
+                        onTap: seedDatabase
+                    Button "Backup"
+                        widgetId: "db-backup"
+                        onTap: backupDatabase
+                    Button "Insert ORM"
+                        widgetId: "db-insert-orm"
+                        onTap: insertOrmSnippet
+                Text "Run a query to see rows."
+                    widgetId: "db-results"
+                    style: caption
+                    bindText: AppStore.database_results
+
+        // ── Virtual Device SDK Manager modal ─────────────────────────────
+        SdkManagerPanel
+
+        // ── Editor context menu ──────────────────────────────────────────
+        Card
+            widgetId: "editor-context-menu"
+            Column
+                widgetId: "editor-context-content"
+                Button "Format Document"
+                    widgetId: "ctx-format"
+                    onTap: formatDocument
+                Button "Go to Definition"
+                    widgetId: "ctx-goto-def"
+                    onTap: goToDefinition
+                Button "Find References"
+                    widgetId: "ctx-find-refs"
+                    onTap: findReferences
+                Button "Copy"
+                    widgetId: "ctx-copy"
+                    onTap: copySelection
+                Button "Cut"
+                    widgetId: "ctx-cut"
+                    onTap: cutSelection
+                Button "Paste"
+                    widgetId: "ctx-paste"
+                    onTap: pasteSelection
+                Button "Select All"
+                    widgetId: "ctx-select-all"
+                    onTap: selectAll
+
+        // ── File tree context menu ───────────────────────────────────────
+        Card
+            widgetId: "tree-context-menu"
+            Column
+                widgetId: "tree-context-content"
+                Button "Open"
+                    widgetId: "tree-ctx-open"
+                    onTap: openEntryFromTree
+                Button "New File"
+                    widgetId: "tree-ctx-new-file"
+                    onTap: createFile
+                Button "New Folder"
+                    widgetId: "tree-ctx-new-folder"
+                    onTap: createFolder
+                Button "Rename"
+                    widgetId: "tree-ctx-rename"
+                    onTap: renameEntry
+                Button "Delete"
+                    widgetId: "tree-ctx-delete"
+                    onTap: deleteEntry
+                Button "Duplicate"
+                    widgetId: "tree-ctx-duplicate"
+                    onTap: duplicateEntry
+                Button "Copy Path"
+                    widgetId: "tree-ctx-copy-path"
+                    onTap: copyEntryPath
+
+        // ── Symbol picker panel ──────────────────────────────────────────
+        Card
+            widgetId: "symbol-picker-panel"
+            Column
+                widgetId: "symbol-picker-content"
+                Row
+                    widgetId: "symbol-picker-header"
+                    Text "SDK Symbol Reference"
+                        widgetId: "symbol-picker-title"
+                        style: labelMedium
+                    Spacer
+                        widgetId: "symbol-picker-spacer"
+                    Button "✕"
+                        widgetId: "symbol-picker-close"
+                        title: "Close symbol picker"
+                        onTap: closeSymbolPicker
+                TextField
+                    widgetId: "symbol-search-input"
+                    semanticsLabel: "Search symbols"
+                    hintText: "Search 1,200 SDK symbols…"
+                    onChanged: searchSymbols
+                Text "Search for a symbol to see its signature and docs."
+                    widgetId: "symbol-results"
+                    style: caption
+                Row
+                    widgetId: "symbol-picker-actions"
+                    Button "Insert"
+                        widgetId: "symbol-insert"
+                        onTap: insertSymbol
+                    Button "Copy"
+                        widgetId: "symbol-copy"
+                        onTap: copySymbol
+
+        // ── Material icon picker panel ───────────────────────────────────
+        Card
+            widgetId: "material-picker-panel"
+            Column
+                widgetId: "material-picker-content"
+                Row
+                    widgetId: "material-picker-header"
+                    Text "Material Icons"
+                        widgetId: "material-picker-title"
+                        style: labelMedium
+                    Spacer
+                        widgetId: "material-picker-spacer"
+                    Button "✕"
+                        widgetId: "material-picker-close"
+                        title: "Close icon picker"
+                        onTap: closeMaterialPicker
+                TextField
+                    widgetId: "material-icon-search"
+                    semanticsLabel: "Search icons"
+                    hintText: "Search Material icons…"
+                    onChanged: searchMaterialIcons
+                Text "Search for an icon to preview and copy its name."
+                    widgetId: "material-icon-results"
+                    style: caption
+                Row
+                    widgetId: "material-picker-actions"
+                    Button "Insert Icon"
+                        widgetId: "material-insert"
+                        onTap: insertMaterialIcon
+                    Button "Copy Name"
+                        widgetId: "material-copy"
+                        onTap: copyIconName

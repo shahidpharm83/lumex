@@ -1,0 +1,18 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_agent_provider_json(provider: String, model: String) -> String
+    return "{" + b_json_pair("provider", provider) + "," + b_json_pair("model", model) + "}"
+
+pub fn b_agent_prompt_json(prompt: String, auto_fix: Bool, agentic: Bool) -> String
+    return "{" + b_json_pair("prompt", prompt) + "," + b_json_pair("auto_fix", b_json_bool(auto_fix)) + "," + b_json_pair("agentic", b_json_bool(agentic)) + "}"
+
+pub fn b_agent_usage_json(prompt_tokens: Int, completion_tokens: Int) -> String
+    return "{" + b_json_pair("prompt_tokens", str(prompt_tokens)) + "," + b_json_pair("completion_tokens", str(completion_tokens)) + "}"
+
+pub fn b_agent_status_json(status: String, grounded: String) -> String
+    return "{" + b_json_pair("status", status) + "," + b_json_pair("grounding", grounded) + "}"
+
+pub fn b_agent_routes() -> String
+    return "POST /api/agent/provider, POST /api/agent/key, POST /api/agent/model, POST /api/agent/prompt, GET /api/agent/usage"

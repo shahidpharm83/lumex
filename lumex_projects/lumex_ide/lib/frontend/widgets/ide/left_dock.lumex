@@ -1,0 +1,506 @@
+﻿module lumex_ide.frontend.widgets.ide.left_dock
+
+// The left panel shows one tab at a time. The activity bar picks the tab
+// (see switchSidebar* in ide_controller.lumex); each section below is hidden
+// unless its tab is active.
+ui LeftDock
+    Card
+        widgetId: "left-dock"
+        expand: true
+        background: $bg2
+        overflow: "hidden"
+        Column
+            expand: true
+            overflow: "hidden"
+
+            // ── Panel header ─────────────────────────────────────────────
+            Row
+                widgetId: "left-dock-header"
+                background: $bg3
+                borderBottom: "1px solid $border"
+                flexShrink: 0
+                padding: "0 8px 0 12px"
+                height: "36px"
+                alignItems: "center"
+                Text "Explorer"
+                    style: labelMedium
+                    color: $text
+                    bindText: AppStore.sidebar_title
+
+            // ── Explorer tab ─────────────────────────────────────────────
+            Column
+                widgetId: "sidebar-files"
+                hidden: AppStore.sidebar_files_hidden
+                expand: true
+                overflow: "hidden"
+                // ── File actions ─────────────────────────────────────────
+                Row
+                    widgetId: "file-actions-row"
+                    padding: "2px 4px"
+                    gap: "1px"
+                    borderBottom: "1px solid $border"
+                    flexShrink: 0
+                    Button ""
+                        widgetId: "open-folder"
+                        title: "Open Folder"
+                        padding: "3px 6px"
+                        border: "none"
+                        color: $text-muted
+                        onTap: openLocalProject
+                        Icon
+                            icon: "folder_open"
+                            size: "14px"
+                            color: $icon
+                    Button ""
+                        widgetId: "new-file"
+                        title: "New File"
+                        padding: "3px 6px"
+                        border: "none"
+                        color: $text-muted
+                        onTap: createFile
+                        Icon
+                            icon: "note_add"
+                            size: "14px"
+                            color: $icon
+                    Button ""
+                        widgetId: "new-folder"
+                        title: "New Folder"
+                        padding: "3px 6px"
+                        border: "none"
+                        color: $text-muted
+                        onTap: createFolder
+                        Icon
+                            icon: "create_new_folder"
+                            size: "14px"
+                            color: $icon
+                    Button ""
+                        widgetId: "delete-entry"
+                        title: "Delete"
+                        padding: "3px 6px"
+                        border: "none"
+                        color: $text-muted
+                        onTap: deleteEntry
+                        Icon
+                            icon: "delete_outline"
+                            size: "14px"
+                            color: $icon
+                    Button ""
+                        widgetId: "collapse-tree"
+                        title: "Collapse All"
+                        padding: "3px 6px"
+                        border: "none"
+                        color: $text-muted
+                        onTap: collapseAllTreeNodes
+                        Icon
+                            icon: "unfold_less"
+                            size: "14px"
+                            color: $icon
+                    Button ""
+                        widgetId: "expand-tree"
+                        title: "Expand All"
+                        padding: "3px 6px"
+                        border: "none"
+                        color: $text-muted
+                        onTap: expandAllTreeNodes
+                        Icon
+                            icon: "unfold_more"
+                            size: "14px"
+                            color: $icon
+                    Spacer
+                    Button ""
+                        widgetId: "open-external"
+                        title: "Open in Explorer"
+                        padding: "3px 6px"
+                        border: "none"
+                        color: $text-muted
+                        onTap: openInFilesystem
+                        Icon
+                            icon: "open_in_new"
+                            size: "14px"
+                            color: $icon
+
+                // ── Project info ─────────────────────────────────────────
+                Row
+                    widgetId: "project-info-row"
+                    padding: "6px 12px 6px 8px"
+                    alignItems: "center"
+                    gap: "6px"
+                    borderBottom: "1px solid $border"
+                    flexShrink: 0
+                    Icon
+                        icon: "folder"
+                        size: "16px"
+                        color: "amber.400"
+                    Column
+                        gap: "1px"
+                        Text "my_app"
+                            widgetId: "project-name"
+                            style: labelMedium
+                            color: $text
+                            bindText: AppStore.workspace_label
+                        Text "Lumex workspace • 5 files"
+                            widgetId: "project-subtitle"
+                            style: caption
+                            color: $text-muted
+                    Spacer
+                    Text "APP"
+                        widgetId: "project-badge"
+                        fontSize: "9px"
+                        fontWeight: "700"
+                        letterSpacing: ".05em"
+                        background: $accent2
+                        color: "#fff"
+                        padding: "1px 5px"
+                        borderRadius: "3px"
+
+                // ── File tree ────────────────────────────────────────────
+                Column
+                    widgetId: "file-tree"
+                    expand: true
+                    overflowY: "auto"
+                    padding: "2px 0"
+
+                    // src/ folder
+                    Row
+                        widgetId: "tree-src-folder"
+                        padding: "3px 8px 3px 8px"
+                        gap: "4px"
+                        alignItems: "center"
+                        cursor: "default"
+                        onTap: toggleSrcFolder
+                        Icon
+                            icon: "expand_more"
+                            size: "14px"
+                            color: $icon
+                            hidden: AppStore.src_folder_closed
+                        Icon
+                            icon: "keyboard_arrow_right"
+                            size: "14px"
+                            color: $icon
+                            hidden: AppStore.src_folder_open
+                        Icon
+                            icon: "folder_open"
+                            size: "14px"
+                            color: "amber.400"
+                        Text "src"
+                            style: labelMedium
+                            color: $text
+                        Spacer
+                        Text "5"
+                            style: caption
+                            color: $text-muted
+                            background: $bg3
+                            padding: "0 5px"
+                            borderRadius: "8px"
+
+                    // main.lumex (active/selected)
+                    Row
+                        widgetId: "file-main"
+                        hidden: AppStore.src_folder_closed
+                        background: $bg4
+                        padding: "3px 8px 3px 28px"
+                        gap: "6px"
+                        alignItems: "center"
+                        borderLeft: "2px solid $accent2"
+                        cursor: "default"
+                        onTap: openMainFile
+                        Icon
+                            icon: "bolt"
+                            size: "14px"
+                            color: "indigo.400"
+                        Text "main.lumex"
+                            fontSize: "12px"
+                            color: $text
+                        Spacer
+                        Text "LUMEX"
+                            fontSize: "9px"
+                            fontWeight: "700"
+                            color: $accent2
+                            background: $bg3
+                            padding: "1px 4px"
+                            borderRadius: "2px"
+
+                    // ide_screen.lumex
+                    Row
+                        widgetId: "file-all-ui"
+                        hidden: AppStore.src_folder_closed
+                        padding: "3px 8px 3px 28px"
+                        gap: "6px"
+                        alignItems: "center"
+                        cursor: "default"
+                        onTap: openFullUiFile
+                        Icon
+                            icon: "bolt"
+                            size: "14px"
+                            color: "indigo.400"
+                        Text "ide_screen.lumex"
+                            fontSize: "12px"
+                            color: $text
+                        Spacer
+                        Text "LUMEX"
+                            fontSize: "9px"
+                            fontWeight: "700"
+                            color: $text-muted
+                            background: $bg3
+                            padding: "1px 4px"
+                            borderRadius: "2px"
+
+                    // server_main.lumex
+                    Row
+                        widgetId: "file-backend"
+                        hidden: AppStore.src_folder_closed
+                        padding: "3px 8px 3px 28px"
+                        gap: "6px"
+                        alignItems: "center"
+                        cursor: "default"
+                        onTap: openBackendFile
+                        Icon
+                            icon: "bolt"
+                            size: "14px"
+                            color: "indigo.400"
+                        Text "server_main.lumex"
+                            fontSize: "12px"
+                            color: $text
+                        Spacer
+                        Text "LUMEX"
+                            fontSize: "9px"
+                            fontWeight: "700"
+                            color: $text-muted
+                            background: $bg3
+                            padding: "1px 4px"
+                            borderRadius: "2px"
+
+                    // agent_service.lumex
+                    Row
+                        widgetId: "file-ai"
+                        hidden: AppStore.src_folder_closed
+                        padding: "3px 8px 3px 28px"
+                        gap: "6px"
+                        alignItems: "center"
+                        cursor: "default"
+                        onTap: openAiFile
+                        Icon
+                            icon: "bolt"
+                            size: "14px"
+                            color: "indigo.400"
+                        Text "agent_service.lumex"
+                            fontSize: "12px"
+                            color: $text
+                        Spacer
+                        Text "LUMEX"
+                            fontSize: "9px"
+                            fontWeight: "700"
+                            color: $text-muted
+                            background: $bg3
+                            padding: "1px 4px"
+                            borderRadius: "2px"
+
+                    // crypto_helpers.lumex
+                    Row
+                        widgetId: "file-crypto"
+                        hidden: AppStore.src_folder_closed
+                        padding: "3px 8px 3px 28px"
+                        gap: "6px"
+                        alignItems: "center"
+                        cursor: "default"
+                        onTap: openCryptoFile
+                        Icon
+                            icon: "bolt"
+                            size: "14px"
+                            color: "indigo.400"
+                        Text "crypto_helpers.lumex"
+                            fontSize: "12px"
+                            color: $text
+                        Spacer
+                        Text "LUMEX"
+                            fontSize: "9px"
+                            fontWeight: "700"
+                            color: $text-muted
+                            background: $bg3
+                            padding: "1px 4px"
+                            borderRadius: "2px"
+
+            // ── Search tab ───────────────────────────────────────────────
+            Column
+                widgetId: "sidebar-search"
+                hidden: AppStore.sidebar_search_hidden
+                expand: true
+                overflowY: "auto"
+                padding: "2px 0"
+                Text "SEARCH & REPLACE"
+                    fontSize: "11px"
+                    fontWeight: "700"
+                    textTransform: "uppercase"
+                    letterSpacing: ".08em"
+                    color: $text-muted
+                    padding: "10px 12px 4px"
+                TextField
+                    widgetId: "project-search-input"
+                    semanticsLabel: "Search in project files"
+                    hintText: "Search in project files"
+                    bindValue: AppStore.search_query
+                    onChanged: updateWorkspaceSearch
+                TextField
+                    widgetId: "project-replace-input"
+                    semanticsLabel: "Replace with"
+                    hintText: "Replace with"
+                    bindValue: AppStore.search_replace
+                    onChanged: updateWorkspaceReplace
+                Wrap
+                    padding: "2px 4px"
+                    gap: "2px"
+                    Button "Search"
+                        widgetId: "workspace-search-run"
+                        fontSize: "11px"
+                        padding: "2px 8px"
+                        onTap: searchWorkspace
+                    Button "Replace All"
+                        widgetId: "workspace-replace-all"
+                        fontSize: "11px"
+                        padding: "2px 8px"
+                        onTap: replaceAllWorkspaceMatches
+
+            // ── Tutorials tab ────────────────────────────────────────────
+            Column
+                widgetId: "sidebar-tutorials"
+                hidden: AppStore.sidebar_tutorials_hidden
+                expand: true
+                overflowY: "auto"
+                padding: "2px 0"
+                Text "TUTORIALS · EDITION 2.0"
+                    fontSize: "11px"
+                    fontWeight: "700"
+                    textTransform: "uppercase"
+                    letterSpacing: ".08em"
+                    color: $text-muted
+                    padding: "10px 12px 4px"
+                Text "0 / 98 lessons complete"
+                    style: caption
+                    padding: "0 12px 4px"
+                LinearProgressIndicator
+                    widgetId: "tutorial-progress-bar"
+                    value: 0.0
+                Wrap
+                    padding: "4px"
+                    gap: "2px"
+                    Button "All"
+                        widgetId: "level-all"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: selectTutorialLevelAll
+                    Button "Intro"
+                        widgetId: "level-intro"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: selectTutorialLevelIntro
+                    Button "Core"
+                        widgetId: "level-core"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: selectTutorialLevelCore
+                    Button "AI"
+                        widgetId: "level-ai"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: selectTutorialLevelAi
+                    Button "Mastery"
+                        widgetId: "level-mastery"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: selectTutorialLevelMastery
+                TextField
+                    widgetId: "tutorial-search"
+                    semanticsLabel: "Search lessons"
+                    hintText: "Search lessons..."
+                    onChanged: updateTutorialSearch
+                Wrap
+                    padding: "4px"
+                    gap: "2px"
+                    Button "Previous"
+                        widgetId: "tutorial-previous"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: previousTutorialStep
+                    Button "Next"
+                        widgetId: "tutorial-next"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: nextTutorialStep
+                    Button "Run Example"
+                        widgetId: "tutorial-run-example"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: runTutorialExample
+
+            // ── Source Control tab ───────────────────────────────────────
+            Column
+                widgetId: "sidebar-source-control"
+                hidden: AppStore.sidebar_source_control_hidden
+                expand: true
+                overflowY: "auto"
+                padding: "10px 12px"
+                gap: "6px"
+                Text "WORKSPACE CHANGES"
+                    fontSize: "11px"
+                    fontWeight: "700"
+                    letterSpacing: ".08em"
+                    color: $text-muted
+                Text "Commit the current workspace to the local repository."
+                    style: caption
+                    color: $text-muted
+                Button "Commit workspace"
+                    widgetId: "scm-commit"
+                    fontSize: "11px"
+                    padding: "2px 8px"
+                    onTap: commitWorkspace
+
+            // ── Run & Debug tab ──────────────────────────────────────────
+            Column
+                widgetId: "sidebar-run"
+                hidden: AppStore.sidebar_run_hidden
+                expand: true
+                overflowY: "auto"
+                padding: "10px 12px"
+                gap: "6px"
+                Text "RUN & DEBUG"
+                    fontSize: "11px"
+                    fontWeight: "700"
+                    letterSpacing: ".08em"
+                    color: $text-muted
+                Text "Choose a run target, then run the app."
+                    style: caption
+                    color: $text-muted
+                Button "Run menu"
+                    widgetId: "run-open-menu"
+                    fontSize: "11px"
+                    padding: "2px 8px"
+                    onTap: openRunMenu
+                Button "Toggle hot reload"
+                    widgetId: "run-toggle-hot-reload"
+                    fontSize: "11px"
+                    padding: "2px 8px"
+                    onTap: toggleHotReload
+
+            // ── Settings tab ─────────────────────────────────────────────
+            Column
+                widgetId: "sidebar-settings"
+                hidden: AppStore.sidebar_settings_hidden
+                expand: true
+                overflowY: "auto"
+                padding: "10px 12px"
+                gap: "6px"
+                Text "EDITOR SETTINGS"
+                    fontSize: "11px"
+                    fontWeight: "700"
+                    letterSpacing: ".08em"
+                    color: $text-muted
+                Button "Open editor settings"
+                    widgetId: "settings-open-editor"
+                    fontSize: "11px"
+                    padding: "2px 8px"
+                    onTap: openEditorSettings
+                Button "Cycle theme"
+                    widgetId: "settings-cycle-theme"
+                    fontSize: "11px"
+                    padding: "2px 8px"
+                    onTap: cycleTheme

@@ -1,0 +1,154 @@
+module lumex.widgets.platform.android
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — ANDROID PLATFORM ADAPTER
+// Material You / Material 3 (Dynamic Color, Tonal Palette)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Material You Dynamic Color ───────────────────────────────────────────────
+store AndroidDynamicColorScheme
+    var seedColor: Color = Color(0xFF6750A4)  // default M3 purple
+    var useDynamicColor: Bool = true          // Android 12+ wallpaper extraction
+    var dynamicLightScheme: ColorScheme?      // from DynamicColorPlugin
+    var dynamicDarkScheme: ColorScheme?
+
+// ─── Material 3 Theme ─────────────────────────────────────────────────────────
+store AndroidTheme
+    var colorScheme: ColorScheme
+    var textTheme: TextTheme
+    var useMaterial3: Bool = true
+    var dynamicColor: AndroidDynamicColorScheme
+
+    // Material You: adaptive color extraction from wallpaper
+    var wallpaperColorExtraction: Bool = true
+    // Android 15+ per-app language
+    var perAppLanguage: String?
+    // Predictive back gesture support
+    var predictiveBack: Bool = true
+
+widget AndroidMaterialApp
+    required prop child: Widget
+    prop theme: ThemeData?
+    prop darkTheme: ThemeData?
+    prop themeMode: ThemeMode = ThemeMode.system
+    prop dynamicColorScheme: AndroidDynamicColorScheme?
+    prop title: String = ""
+    prop debugShowCheckedModeBanner: Bool = true
+    prop routes: Map<String, Fn(BuildContext) -> Widget> = {}
+    prop locale: Locale?
+    prop restorationScopeId: String?
+    prop scrollBehavior: ScrollBehavior?
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+// ─── Android-specific Widgets ────────────────────────────────────────────────
+
+// Material You adaptive scaffold
+widget AndroidScaffold
+    prop appBar: PreferredSizeWidget?
+    prop body: Widget?
+    prop floatingActionButton: Widget?
+    prop floatingActionButtonLocation: FloatingActionButtonLocation?
+    prop persistentFooterButtons: List<Widget>?
+    prop drawer: Widget?
+    prop endDrawer: Widget?
+    prop bottomNavigationBar: Widget?
+    prop bottomSheet: Widget?
+    prop backgroundColor: Color?
+    prop resizeToAvoidBottomInset: Bool?
+    prop primary: Bool = true
+    prop drawerDragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop extendBody: Bool = false
+    prop extendBodyBehindAppBar: Bool = false
+    prop drawerScrimColor: Color?
+    prop drawerEdgeDragWidth: Float?
+    prop drawerEnableOpenDragGesture: Bool = true
+    prop endDrawerEnableOpenDragGesture: Bool = true
+    prop restorationId: String?
+
+// Edge-to-edge / WindowInsets (Android 15+)
+widget AndroidEdgeToEdge
+    required prop child: Widget
+    prop statusBarColor: Color = Colors.transparent
+    prop navigationBarColor: Color = Colors.transparent
+    prop systemNavigationBarIconBrightness: Brightness?
+    prop statusBarIconBrightness: Brightness?
+
+// Android back button handler
+widget AndroidBackHandler
+    required prop child: Widget
+    required prop onBackPressed: Fn() -> Future<Bool>
+
+// Android share sheet (via platform channel)
+widget AndroidShareSheet
+    required prop text: String
+    prop title: String?
+    prop subject: String?
+    prop files: List<String> = []
+
+// Android notification channel representation
+store AndroidNotificationChannel
+    required var id: String
+    required var name: String
+    var description: String?
+    var importance: Int = 3  // IMPORTANCE_DEFAULT
+    var enableVibration: Bool = true
+    var playSound: Bool = true
+    var showBadge: Bool = true
+
+// Predictive back gesture scaffold wrapper
+widget AndroidPredictiveBackScaffold
+    required prop child: Widget
+    prop predictiveBackEnabled: Bool = true
+    event onBackStarted: Fn(BackEvent) -> Void?
+    event onBackProgressed: Fn(BackEvent) -> Void?
+    event onBackCancelled: Fn() -> Void?
+    event onBackInvoked: Fn() -> Void?
+
+// ─── Material Color Roles (M3) ────────────────────────────────────────────────
+store M3ColorScheme
+    // Seed
+    var seed: Color
+
+    // Primary group
+    var primary: Color
+    var onPrimary: Color
+    var primaryContainer: Color
+    var onPrimaryContainer: Color
+
+    // Secondary group
+    var secondary: Color
+    var onSecondary: Color
+    var secondaryContainer: Color
+    var onSecondaryContainer: Color
+
+    // Tertiary group
+    var tertiary: Color
+    var onTertiary: Color
+    var tertiaryContainer: Color
+    var onTertiaryContainer: Color
+
+    // Error
+    var error: Color
+    var onError: Color
+    var errorContainer: Color
+    var onErrorContainer: Color
+
+    // Surface
+    var background: Color
+    var onBackground: Color
+    var surface: Color
+    var surfaceVariant: Color
+    var onSurface: Color
+    var onSurfaceVariant: Color
+    var surfaceTint: Color
+    var inverseSurface: Color
+    var inverseOnSurface: Color
+    var inversePrimary: Color
+    var shadow: Color
+    var scrim: Color
+    var outline: Color
+    var outlineVariant: Color
+
+pub fn androidLightTheme(seedColor: Color) -> ThemeData
+pub fn androidDarkTheme(seedColor: Color) -> ThemeData
+pub fn androidDynamicTheme(context: BuildContext) -> Future<ThemeData>

@@ -1,0 +1,14 @@
+{
+  "schema": "lumex-device-pack-catalog/1",
+  "updated": "2026-11-27",
+  "registryUrl": "",
+  "packs": [
+    { "id": "pixel-9", "name": "Google Pixel 9", "group": "Phone", "category": "phone", "os": "android", "viewport": { "width": 412, "height": 915 }, "dpr": 2.625, "refreshHz": 120, "file": "pixel-9.json", "sizeBytes": 627 },
+    { "id": "galaxy-s26-ultra", "name": "Samsung Galaxy S26 Ultra", "group": "Phone", "category": "phone", "os": "android", "viewport": { "width": 480, "height": 1040 }, "dpr": 3, "refreshHz": 120, "file": "galaxy-s26-ultra.json", "sizeBytes": 642 },
+    { "id": "iphone-17-pro-max", "name": "Apple iPhone 17 Pro Max", "group": "Phone", "category": "phone", "os": "ios", "viewport": { "width": 440, "height": 956 }, "dpr": 3, "refreshHz": 120, "file": "iphone-17-pro-max.json", "sizeBytes": 645 },
+    { "id": "ipad-pro-13", "name": "Apple iPad Pro 13", "group": "Tablet", "category": "tablet", "os": "ios", "viewport": { "width": 1032, "height": 1376 }, "dpr": 2, "refreshHz": 120, "file": "ipad-pro-13.json", "sizeBytes": 625 },
+    { "id": "galaxy-z-fold7", "name": "Samsung Galaxy Z Fold7", "group": "Foldable", "category": "phone", "os": "android", "viewport": { "width": 674, "height": 760 }, "dpr": 2.6, "refreshHz": 120, "fold": 2, "file": "galaxy-z-fold7.json", "sizeBytes": 876 },
+    { "id": "galaxy-z-trifold", "name": "Samsung Galaxy Z TriFold", "group": "Foldable", "category": "phone", "os": "android", "viewport": { "width": 1010, "height": 742 }, "dpr": 2.6, "refreshHz": 120, "fold": 3, "file": "galaxy-z-trifold.json", "sizeBytes": 885 },
+    { "id": "iphone-fold", "name": "Apple iPhone Fold", "group": "Foldable", "category": "phone", "os": "ios", "viewport": { "width": 704, "height": 768 }, "dpr": 3, "refreshHz": 120, "fold": 2, "file": "iphone-fold.json", "sizeBytes": 851 }
+  ]
+}

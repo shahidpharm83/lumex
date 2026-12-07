@@ -1,0 +1,237 @@
+module lumex.widgets.core.sliver
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — SLIVER WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── SliverList ──────────────────────────────────────────────────────────────
+widget SliverList
+    required prop delegate: SliverChildDelegate
+
+// ─── SliverList.builder ──────────────────────────────────────────────────────
+widget SliverListBuilder
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget?
+    prop findChildIndexCallback: Fn(Key) -> Int?
+    prop itemCount: Int?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+
+// ─── SliverList.separated ────────────────────────────────────────────────────
+widget SliverListSeparated
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget?
+    required prop separatorBuilder: Fn(BuildContext, Int) -> Widget
+    prop findChildIndexCallback: Fn(Key) -> Int?
+    prop itemCount: Int?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+
+// ─── SliverFixedExtentList ───────────────────────────────────────────────────
+widget SliverFixedExtentList
+    required prop delegate: SliverChildDelegate
+    required prop itemExtent: Float
+
+// ─── SliverVariedExtentList ──────────────────────────────────────────────────
+widget SliverVariedExtentList
+    required prop delegate: SliverChildDelegate
+    required prop itemExtentBuilder: Fn(Int, SliverLayoutDimensions) -> Float?
+
+// ─── SliverPrototypeExtentList ───────────────────────────────────────────────
+widget SliverPrototypeExtentList
+    required prop delegate: SliverChildDelegate
+    required prop prototypeItem: Widget
+
+// ─── SliverGrid ──────────────────────────────────────────────────────────────
+widget SliverGrid
+    required prop delegate: SliverChildDelegate
+    required prop gridDelegate: SliverGridDelegate
+
+// ─── SliverGrid.builder ──────────────────────────────────────────────────────
+widget SliverGridBuilder
+    required prop gridDelegate: SliverGridDelegate
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget?
+    prop findChildIndexCallback: Fn(Key) -> Int?
+    prop itemCount: Int?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+
+// ─── SliverGrid.count ────────────────────────────────────────────────────────
+widget SliverGridCount
+    required prop crossAxisCount: Int
+    prop children: List<Widget> = []
+    prop mainAxisSpacing: Float = 0.0
+    prop crossAxisSpacing: Float = 0.0
+    prop childAspectRatio: Float = 1.0
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+
+// ─── SliverGrid.extent ───────────────────────────────────────────────────────
+widget SliverGridExtent
+    required prop maxCrossAxisExtent: Float
+    prop children: List<Widget> = []
+    prop mainAxisSpacing: Float = 0.0
+    prop crossAxisSpacing: Float = 0.0
+    prop childAspectRatio: Float = 1.0
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+
+// ─── SliverToBoxAdapter ──────────────────────────────────────────────────────
+widget SliverToBoxAdapter
+    prop child: Widget?
+
+// ─── SliverPadding ───────────────────────────────────────────────────────────
+widget SliverPadding
+    required prop padding: EdgeInsetsGeometry
+    prop sliver: Widget?
+
+// ─── SliverFillRemaining ─────────────────────────────────────────────────────
+widget SliverFillRemaining
+    prop child: Widget?
+    prop hasScrollBody: Bool = true
+    prop fillOverscroll: Bool = false
+
+// ─── SliverFillViewport ──────────────────────────────────────────────────────
+widget SliverFillViewport
+    required prop delegate: SliverChildDelegate
+    prop viewportFraction: Float = 1.0
+    prop padEnds: Bool = true
+
+// ─── SliverPersistentHeader ──────────────────────────────────────────────────
+widget SliverPersistentHeader
+    required prop delegate: SliverPersistentHeaderDelegate
+    prop pinned: Bool = false
+    prop floating: Bool = false
+
+// ─── SliverSafeArea ──────────────────────────────────────────────────────────
+widget SliverSafeArea
+    required prop sliver: Widget
+    prop left: Bool = true
+    prop top: Bool = true
+    prop right: Bool = true
+    prop bottom: Bool = true
+    prop minimum: EdgeInsets = EdgeInsets.zero
+
+// ─── SliverOpacity ───────────────────────────────────────────────────────────
+widget SliverOpacity
+    required prop sliver: Widget
+    required prop opacity: Float
+    prop alwaysIncludeSemantics: Bool = false
+
+// ─── SliverIgnorePointer ─────────────────────────────────────────────────────
+widget SliverIgnorePointer
+    prop sliver: Widget?
+    prop ignoring: Bool = true
+    prop ignoringSemantics: Bool?
+
+// ─── SliverOffstage ──────────────────────────────────────────────────────────
+widget SliverOffstage
+    prop sliver: Widget?
+    prop offstage: Bool = true
+
+// ─── SliverAnimatedOpacity ───────────────────────────────────────────────────
+widget SliverAnimatedOpacity
+    required prop sliver: Widget
+    required prop opacity: Float
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    prop alwaysIncludeSemantics: Bool = false
+    event onEnd: Fn() -> Void?
+
+// ─── SliverAnimatedList ──────────────────────────────────────────────────────
+widget SliverAnimatedList
+    required prop itemBuilder: Fn(BuildContext, Int, Animation<Float>) -> Widget
+    prop initialItemCount: Int = 0
+    prop findChildIndexCallback: Fn(Key) -> Int?
+
+// ─── SliverAnimatedGrid ──────────────────────────────────────────────────────
+widget SliverAnimatedGrid
+    required prop itemBuilder: Fn(BuildContext, Int, Animation<Float>) -> Widget
+    required prop gridDelegate: SliverGridDelegate
+    prop initialItemCount: Int = 0
+    prop findChildIndexCallback: Fn(Key) -> Int?
+
+// ─── SliverOverlapAbsorber ───────────────────────────────────────────────────
+widget SliverOverlapAbsorber
+    required prop handle: SliverOverlapAbsorberHandle
+    prop sliver: Widget?
+
+// ─── SliverOverlapInjector ───────────────────────────────────────────────────
+widget SliverOverlapInjector
+    required prop handle: SliverOverlapAbsorberHandle
+    prop sliver: Widget?
+
+// ─── SliverMainAxisGroup ─────────────────────────────────────────────────────
+widget SliverMainAxisGroup
+    required prop slivers: List<Widget>
+
+// ─── SliverCrossAxisGroup ────────────────────────────────────────────────────
+widget SliverCrossAxisGroup
+    required prop slivers: List<Widget>
+
+// ─── SliverCrossAxisExpanded ─────────────────────────────────────────────────
+widget SliverCrossAxisExpanded
+    required prop flex: Int
+    required prop sliver: Widget
+
+// ─── SliverConstrainedCrossAxis ──────────────────────────────────────────────
+widget SliverConstrainedCrossAxis
+    required prop maxExtent: Float
+    required prop sliver: Widget
+
+// ─── SliverFadeTransition ────────────────────────────────────────────────────
+widget SliverFadeTransition
+    required prop sliver: Widget
+    required prop opacity: Animation<Float>
+    prop alwaysIncludeSemantics: Bool = false
+
+// ─── SliverLayoutBuilder ─────────────────────────────────────────────────────
+widget SliverLayoutBuilder
+    required event builder: Fn(BuildContext, SliverConstraints) -> Widget
+
+// ─── SliverReorderableList ───────────────────────────────────────────────────
+widget SliverReorderableList
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget
+    required prop itemCount: Int
+    prop findChildIndexCallback: Fn(Key) -> Int?
+    prop itemExtent: Float?
+    prop prototypeItem: Widget?
+    prop itemExtentBuilder: Fn(Int, SliverLayoutDimensions) -> Float?
+    prop autoScrollerVelocityScalar: Float?
+    required event onReorder: Fn(Int, Int) -> Void
+    event onReorderStart: Fn(Int) -> Void?
+    event onReorderEnd: Fn(Int) -> Void?
+
+// ─── SliverVisibility ────────────────────────────────────────────────────────
+widget SliverVisibility
+    required prop sliver: Widget
+    prop replacementSliver: Widget = SliverToBoxAdapter()
+    prop visible: Bool = true
+    prop maintainState: Bool = false
+    prop maintainAnimation: Bool = false
+    prop maintainSize: Bool = false
+    prop maintainSemantics: Bool = false
+    prop maintainInteractivity: Bool = false
+
+// ─── Viewport ────────────────────────────────────────────────────────────────
+widget Viewport
+    prop axisDirection: AxisDirection = AxisDirection.down
+    prop crossAxisDirection: AxisDirection?
+    required prop offset: ViewportOffset
+    prop anchor: Float = 0.0
+    prop center: Key?
+    prop cacheExtent: Float?
+    prop cacheExtentStyle: CacheExtentStyle = CacheExtentStyle.pixel
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop slivers: List<Widget> = []
+
+// ─── ShrinkWrappingViewport ───────────────────────────────────────────────────
+widget ShrinkWrappingViewport
+    prop axisDirection: AxisDirection = AxisDirection.down
+    prop crossAxisDirection: AxisDirection?
+    required prop offset: ViewportOffset
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop slivers: List<Widget> = []

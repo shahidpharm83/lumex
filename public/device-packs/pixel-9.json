@@ -1,0 +1,22 @@
+{
+  "schema": "lumex-device-pack/1",
+  "id": "pixel-9",
+  "name": "Google Pixel 9",
+  "vendor": "Google",
+  "group": "Phone",
+  "category": "phone",
+  "os": "android",
+  "engine": "Material 3 / Android 16",
+  "display": { "width": 1284, "height": 2400, "dpr": 2.625, "refreshHz": 120, "colorDepth": 8 },
+  "viewport": { "width": 412, "height": 915 },
+  "chrome": {
+    "bezel": 7,
+    "radius": 36,
+    "statusBar": 26,
+    "navBar": 20,
+    "cutout": { "type": "hole", "shape": "circle", "x": 0.5, "y": 13, "size": 11 },
+    "safeArea": { "top": 38, "right": 12, "bottom": 24, "left": 12 }
+  },
+  "fold": 0,
+  "hinge": null
+}

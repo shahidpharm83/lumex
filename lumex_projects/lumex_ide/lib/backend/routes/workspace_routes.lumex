@@ -1,0 +1,12 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_file_json(path: String, kind: String, size_bytes: Int) -> String
+    return "{" + b_json_pair("path", path) + "," + b_json_pair("kind", kind) + "," + b_json_pair("size_bytes", str(size_bytes)) + "}"
+
+pub fn b_search_hit_json(path: String, line: Int, preview: String) -> String
+    return "{" + b_json_pair("path", path) + "," + b_json_pair("line", str(line)) + "," + b_json_pair("preview", preview) + "}"
+
+pub fn b_workspace_routes() -> String
+    return "GET /api/workspace/list, POST /api/workspace/read, POST /api/workspace/write, POST /api/workspace/search"

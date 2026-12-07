@@ -1,0 +1,4 @@
+module lumex_tutorial.backend.repositories
+
+pub fn repo_table_name() -> String
+    return "app_items"

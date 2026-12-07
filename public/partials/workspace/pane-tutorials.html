@@ -1,0 +1,15 @@
+
+            <!-- Tab Content: Tutorials -->
+            <div id="paneTutorials" class="p-3 space-y-2 text-xs hidden">
+                <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                        <span class="font-bold text-indigo-300">Edition 2.0 · Introduction → Mastery</span>
+                        <span id="tutorialProgressText">0 / 98</span>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden"><div id="tutorialProgressBar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+                </div>
+                <div id="levelFilters" class="flex flex-wrap gap-1 text-[10px]"></div>
+                <input id="tutorialSearch" type="text" oninput="renderTutorials()" placeholder="Search lessons..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500">
+                <div class="text-[10px] text-slate-500 px-1" id="tutorialCount"></div>
+                <div id="tutorialListContainer" class="space-y-2"></div>
+            </div>

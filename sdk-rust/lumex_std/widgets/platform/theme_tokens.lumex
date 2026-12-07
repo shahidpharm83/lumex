@@ -1,0 +1,171 @@
+module lumex.widgets.platform.theme_tokens
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — CROSS-PLATFORM DESIGN TOKEN SYSTEM
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Platform Enum ───────────────────────────────────────────────────────────
+enum LumexPlatform
+    Android
+    IOS
+    Windows
+    MacOS
+    Linux
+    Web
+    HarmonyOS
+    Embedded
+    FoldableDual
+    FoldableTriple
+
+// ─── Color Role Tokens ───────────────────────────────────────────────────────
+store ThemeColorTokens
+    // Surface
+    var background: Color
+    var surface: Color
+    var surfaceVariant: Color
+    var surfaceTint: Color
+    var inverseSurface: Color
+    var surfaceContainerLowest: Color
+    var surfaceContainerLow: Color
+    var surfaceContainer: Color
+    var surfaceContainerHigh: Color
+    var surfaceContainerHighest: Color
+
+    // Content
+    var onBackground: Color
+    var onSurface: Color
+    var onSurfaceVariant: Color
+    var inverseOnSurface: Color
+
+    // Primary
+    var primary: Color
+    var onPrimary: Color
+    var primaryContainer: Color
+    var onPrimaryContainer: Color
+    var primaryFixed: Color
+    var primaryFixedDim: Color
+    var inversePrimary: Color
+
+    // Secondary
+    var secondary: Color
+    var onSecondary: Color
+    var secondaryContainer: Color
+    var onSecondaryContainer: Color
+    var secondaryFixed: Color
+    var secondaryFixedDim: Color
+
+    // Tertiary
+    var tertiary: Color
+    var onTertiary: Color
+    var tertiaryContainer: Color
+    var onTertiaryContainer: Color
+    var tertiaryFixed: Color
+    var tertiaryFixedDim: Color
+
+    // Error
+    var error: Color
+    var onError: Color
+    var errorContainer: Color
+    var onErrorContainer: Color
+
+    // Outline
+    var outline: Color
+    var outlineVariant: Color
+
+    // Shadow & Scrim
+    var shadow: Color
+    var scrim: Color
+
+// ─── Typography Scale Tokens ─────────────────────────────────────────────────
+store ThemeTypographyTokens
+    var displayLarge: TextStyle
+    var displayMedium: TextStyle
+    var displaySmall: TextStyle
+    var headlineLarge: TextStyle
+    var headlineMedium: TextStyle
+    var headlineSmall: TextStyle
+    var titleLarge: TextStyle
+    var titleMedium: TextStyle
+    var titleSmall: TextStyle
+    var bodyLarge: TextStyle
+    var bodyMedium: TextStyle
+    var bodySmall: TextStyle
+    var labelLarge: TextStyle
+    var labelMedium: TextStyle
+    var labelSmall: TextStyle
+
+// ─── Shape Tokens ────────────────────────────────────────────────────────────
+store ThemeShapeTokens
+    var extraSmall: ShapeBorder
+    var small: ShapeBorder
+    var medium: ShapeBorder
+    var large: ShapeBorder
+    var extraLarge: ShapeBorder
+    var full: ShapeBorder
+
+// ─── Elevation Tokens ────────────────────────────────────────────────────────
+store ThemeElevationTokens
+    var level0: Float = 0.0
+    var level1: Float = 1.0
+    var level2: Float = 3.0
+    var level3: Float = 6.0
+    var level4: Float = 8.0
+    var level5: Float = 12.0
+
+// ─── Spacing Tokens ──────────────────────────────────────────────────────────
+store ThemeSpacingTokens
+    var none: Float = 0.0
+    var extraSmall: Float = 4.0
+    var small: Float = 8.0
+    var medium: Float = 16.0
+    var large: Float = 24.0
+    var extraLarge: Float = 32.0
+    var jumbo: Float = 48.0
+
+// ─── Motion Tokens ───────────────────────────────────────────────────────────
+store ThemeMotionTokens
+    // Durations
+    var durationShort1: Duration = Duration(milliseconds: 50)
+    var durationShort2: Duration = Duration(milliseconds: 100)
+    var durationShort3: Duration = Duration(milliseconds: 150)
+    var durationShort4: Duration = Duration(milliseconds: 200)
+    var durationMedium1: Duration = Duration(milliseconds: 250)
+    var durationMedium2: Duration = Duration(milliseconds: 300)
+    var durationMedium3: Duration = Duration(milliseconds: 350)
+    var durationMedium4: Duration = Duration(milliseconds: 400)
+    var durationLong1: Duration = Duration(milliseconds: 450)
+    var durationLong2: Duration = Duration(milliseconds: 500)
+    var durationLong3: Duration = Duration(milliseconds: 550)
+    var durationLong4: Duration = Duration(milliseconds: 600)
+    var durationExtraLong1: Duration = Duration(milliseconds: 700)
+    var durationExtraLong2: Duration = Duration(milliseconds: 800)
+    var durationExtraLong3: Duration = Duration(milliseconds: 900)
+    var durationExtraLong4: Duration = Duration(milliseconds: 1000)
+    // Easing
+    var emphasizedCurve: Curve = Curves.easeInOutCubicEmphasized
+    var emphasizedDecelerateCurve: Curve = Curves.easeOutCubic
+    var emphasizedAccelerateCurve: Curve = Curves.easeInCubic
+    var standardCurve: Curve = Curves.easeInOutCubic
+    var standardDecelerateCurve: Curve = Curves.easeOutCubic
+    var standardAccelerateCurve: Curve = Curves.easeInCubic
+    var linearCurve: Curve = Curves.linear
+
+// ─── Master Theme Token Store ─────────────────────────────────────────────────
+store LumexTheme
+    var platform: LumexPlatform
+    var brightness: Brightness = Brightness.light
+    var colors: ThemeColorTokens
+    var typography: ThemeTypographyTokens
+    var shapes: ThemeShapeTokens
+    var elevation: ThemeElevationTokens
+    var spacing: ThemeSpacingTokens
+    var motion: ThemeMotionTokens
+    var useMaterial3: Bool = true
+    var useHighContrast: Bool = false
+
+// ─── Theme Provider Widget ────────────────────────────────────────────────────
+widget LumexThemeProvider
+    required prop theme: LumexTheme
+    prop darkTheme: LumexTheme?
+    prop themeMode: ThemeMode = ThemeMode.system
+    required prop child: Widget

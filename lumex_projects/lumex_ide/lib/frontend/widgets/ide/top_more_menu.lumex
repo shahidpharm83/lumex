@@ -1,0 +1,422 @@
+module lumex_ide.frontend.widgets.ide.top_more_menu
+
+// Phone-only overflow menu opened by the ⋮ button at the top bar's right end.
+// Run/Build Mode and Platform expand inline; the chosen option shows a tick.
+// Run, Build, Database Manager and Publish run their action and close the menu.
+ui TopMoreMenu
+    Column
+        widgetId: "top-more-overlay"
+        hidden: AppStore.top_more_hidden
+        height: "480px"
+        padding: "26px 8px 0 8px"
+        Row
+            expand: true
+            Spacer
+            Card
+                widgetId: "top-more-menu"
+                maxHeight: 400
+                width: 230
+                background: $bg2
+                borderRadius: "6px"
+                padding: "0"
+                Column
+                    widgetId: "top-more-list"
+                    overflowY: "auto"
+                    maxHeight: 400
+                    Row
+                        widgetId: "top-more-mode"
+                        height: "22px"
+                        padding: "0 12px"
+                        gap: "8px"
+                        alignItems: "center"
+                        onTap: toggleTopMenuMode
+                        Icon
+                            icon: "tune"
+                            size: "14px"
+                            color: $icon
+                        Text "Run/Build Mode"
+                            fontSize: "12px"
+                            color: $text
+                    Column
+                        widgetId: "top-more-mode-list"
+                        hidden: AppStore.top_menu_mode_hidden
+                        padding: "0 0 0 8px"
+                        Divider
+                        Row
+                            widgetId: "top-more-mode-emulator"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: setRunTargetEmulator
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_mode_emulator_hidden
+                            Icon
+                                icon: "phone_android"
+                                size: "14px"
+                                color: $icon
+                            Text "Emulator"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-mode-cloud"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: setRunTargetCloud
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_mode_cloud_hidden
+                            Icon
+                                icon: "cloud"
+                                size: "14px"
+                                color: $icon
+                            Text "Cloud"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-mode-device"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: setRunTargetDevice
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_mode_device_hidden
+                            Icon
+                                icon: "usb"
+                                size: "14px"
+                                color: $icon
+                            Text "Device"
+                                fontSize: "12px"
+                                color: $text
+                    Divider
+                    Row
+                        widgetId: "top-more-platform"
+                        height: "22px"
+                        padding: "0 12px"
+                        gap: "8px"
+                        alignItems: "center"
+                        onTap: toggleTopMenuPlatform
+                        Icon
+                            icon: "layers"
+                            size: "14px"
+                            color: $icon
+                        Text "Platform"
+                            fontSize: "12px"
+                            color: $text
+                    Column
+                        widgetId: "top-more-platform-list"
+                        hidden: AppStore.top_menu_platform_hidden
+                        padding: "0 0 0 8px"
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-windows"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetWindows
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_windows_hidden
+                            Icon
+                                icon: "desktop_windows"
+                                size: "14px"
+                                color: $icon
+                            Text "Windows"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-linux"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetLinux
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_linux_hidden
+                            Icon
+                                icon: "terminal"
+                                size: "14px"
+                                color: $icon
+                            Text "Linux"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-macos"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetMacos
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_macos_hidden
+                            Icon
+                                icon: "laptop_mac"
+                                size: "14px"
+                                color: $icon
+                            Text "macOS"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-ios"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetIos
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_ios_hidden
+                            Icon
+                                icon: "phone_iphone"
+                                size: "14px"
+                                color: $icon
+                            Text "iOS"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-android"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetAndroid
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_android_hidden
+                            Icon
+                                icon: "android"
+                                size: "14px"
+                                color: $icon
+                            Text "Android"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-web"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetWeb
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_web_hidden
+                            Icon
+                                icon: "language"
+                                size: "14px"
+                                color: $icon
+                            Text "Web"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-embedded"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetEmbedded
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_embedded_hidden
+                            Icon
+                                icon: "memory"
+                                size: "14px"
+                                color: $icon
+                            Text "Embedded"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-harmonyos"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetHarmonyos
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_harmonyos_hidden
+                            Icon
+                                icon: "hub"
+                                size: "14px"
+                                color: $icon
+                            Text "HarmonyOS"
+                                fontSize: "12px"
+                                color: $text
+                        Divider
+                        Row
+                            widgetId: "top-more-platform-custom"
+                            padding: "0 10px"
+                            height: "22px"
+                            alignItems: "center"
+                            gap: "6px"
+                            onTap: selectTargetCustom
+                            Container
+                                width: 14
+                                background: $bg2
+                                border: "none"
+                                height: 14
+                                Icon
+                                    icon: "check"
+                                    size: "14px"
+                                    color: "green.400"
+                                    hidden: AppStore.tick_platform_custom_hidden
+                            Icon
+                                icon: "tune"
+                                size: "14px"
+                                color: $icon
+                            Text "Custom"
+                                fontSize: "12px"
+                                color: $text
+                    Divider
+                    Row
+                        widgetId: "top-more-run"
+                        height: "22px"
+                        padding: "0 12px"
+                        gap: "8px"
+                        alignItems: "center"
+                        onTap: menuRun
+                        Icon
+                            icon: "play_arrow"
+                            size: "14px"
+                            color: $icon
+                        Text "Run"
+                            fontSize: "12px"
+                            color: $text
+                    Divider
+                    Row
+                        widgetId: "top-more-build"
+                        height: "22px"
+                        padding: "0 12px"
+                        gap: "8px"
+                        alignItems: "center"
+                        onTap: menuBuild
+                        Icon
+                            icon: "build"
+                            size: "14px"
+                            color: $icon
+                        Text "Build"
+                            fontSize: "12px"
+                            color: $text
+                    Divider
+                    Row
+                        widgetId: "top-more-database"
+                        height: "22px"
+                        padding: "0 12px"
+                        gap: "8px"
+                        alignItems: "center"
+                        onTap: menuDatabase
+                        Icon
+                            icon: "storage"
+                            size: "14px"
+                            color: $icon
+                        Text "Database Manager"
+                            fontSize: "12px"
+                            color: $text
+                    Divider
+                    Row
+                        widgetId: "top-more-publish"
+                        height: "22px"
+                        padding: "0 12px"
+                        gap: "8px"
+                        alignItems: "center"
+                        onTap: menuPublish
+                        Icon
+                            icon: "cloud_upload"
+                            size: "14px"
+                            color: $icon
+                        Text "Publish"
+                            fontSize: "12px"
+                            color: $text

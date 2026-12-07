@@ -1,0 +1,15 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_cloud_config_json(owner: String, repo: String, workflow: String, ref: String) -> String
+    return "{" + b_json_pair("owner", owner) + "," + b_json_pair("repo", repo) + "," + b_json_pair("workflow", workflow) + "," + b_json_pair("ref", ref) + "}"
+
+pub fn b_cloud_deploy_json(target: String, environment: String) -> String
+    return "{" + b_json_pair("target", target) + "," + b_json_pair("environment", environment) + "}"
+
+pub fn b_cloud_status_json(status: String, workflow: String) -> String
+    return "{" + b_json_pair("status", status) + "," + b_json_pair("workflow", workflow) + "}"
+
+pub fn b_cloud_routes() -> String
+    return "POST /api/cloud/config, POST /api/cloud/deploy, POST /api/cloud/workflow, GET /api/cloud/status"

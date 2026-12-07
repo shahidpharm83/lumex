@@ -1,0 +1,4 @@
+module lumex_tutorial.frontend.theme.platform
+
+pub fn active_theme_name() -> String
+    return "adaptive_240hz"

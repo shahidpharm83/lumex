@@ -1,0 +1,5 @@
+module lumex_tutorial.shared.validation
+
+pub fn is_non_empty(value: String) -> Bool
+    let clean: String = str_trim(value)
+    return str_len(clean) > 0

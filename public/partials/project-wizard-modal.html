@@ -1,0 +1,123 @@
+
+    <div id="projectWizardModal" class="app-modal" onclick="if(event.target===this) closeProjectWizard()">
+        <div class="app-box">
+            <div class="px-5 py-3 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
+                <div>
+                    <div class="text-sm font-bold text-indigo-300 flex items-center gap-2"><i class="fa-solid fa-diagram-project"></i><span>Create a Lumex Project</span></div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">Guided setup · target, template, features and review</div>
+                </div>
+                <button onclick="closeProjectWizard()" class="text-slate-500 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div id="wizardStepper" class="wizard-steps"></div>
+            <div class="wizard-body">
+                <div class="wizard-panel active" data-step="1">
+                    <div class="text-[11px] text-slate-400 mb-4">Start with the identity of your app. These values appear in the generated project tree and editor title.</div>
+                    <div class="mb-4 rounded-xl border border-slate-800 bg-slate-950 p-3">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Project storage</span>
+                            <span id="storageModeHint" class="text-[10px] text-slate-500">Browser: local folder or cloud workspace</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            <label class="feature-card"><input type="radio" name="projStorage" id="storageLocal" value="local" onchange="syncProjectStorageUI()"><span><strong class="block text-slate-200 text-[11px]">Local folder</strong><span class="text-[10px] text-slate-500">Create files on disk in the folder you choose</span></span></label>
+                            <label class="feature-card" id="storageCloudOption"><input type="radio" name="projStorage" id="storageCloud" value="cloud" checked onchange="syncProjectStorageUI()"><span><strong class="block text-slate-200 text-[11px]">Cloud workspace</strong><span class="text-[10px] text-slate-500">Keep the project in your synced Lumex workspace</span></span></label>
+                        </div>
+                        <div id="storageFolderField" class="form-field mt-3 hidden">
+                            <label for="projFolder">Project folder</label>
+                            <div class="flex gap-2">
+                                <input id="projFolder" type="text" class="flex-1" placeholder="C:/projects or ./workspace" value="." oninput="clearProjectFolderHandle()">
+                                <button type="button" onclick="chooseProjectFolder()" class="px-3 rounded-lg border border-indigo-700 bg-indigo-950/40 text-indigo-300 text-[11px] font-semibold hover:bg-indigo-900/50"><i class="fa-solid fa-folder-open mr-1"></i>Choose</button>
+                            </div>
+                        </div>
+                        <div id="storageElectronNote" class="hidden mt-3 text-[10px] text-emerald-400"><i class="fa-solid fa-circle-check mr-1"></i>Electron projects are always created in a folder on disk.</div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="form-field"><label for="projName">Project name</label><input id="projName" type="text" placeholder="my_lumex_app" value="my_lumex_app"></div>
+                        <div class="form-field"><label for="projAuthor">Author</label><input id="projAuthor" type="text" placeholder="Your name" value="Lumex Developer"></div>
+                        <div class="form-field md:col-span-2"><label for="projDesc">Description</label><textarea id="projDesc" rows="3" placeholder="What are you building?">A native Lumex application with reactive UI and a 240Hz frame budget.</textarea></div>
+                    </div>
+                </div>
+                <div class="wizard-panel" data-step="2">
+                    <div class="text-[11px] text-slate-400 mb-4">Choose the app shape, primary target and every platform your project should be able to build for.</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="form-field"><label for="projAppType">App type</label>
+                            <select id="projAppType">
+                                <option value="empty">Empty</option>
+                                <option value="cli">CLI tool</option>
+                                <option value="frontend">Frontend app</option>
+                                <option value="backend">Backend service</option>
+                                <option value="fullstack" selected>Full stack</option>
+                                <option value="game">Game / realtime</option>
+                            </select>
+                        </div>
+                        <div class="form-field"><label for="projTarget">Primary target</label>
+                            <select id="projTarget">
+                                <option value="Windows">Windows (x86_64)</option>
+                                <option value="Linux">Linux (x86_64)</option>
+                                <option value="macOS">macOS (Apple Silicon/Intel)</option>
+                                <option value="iOS">iOS (Native ARM)</option>
+                                <option value="Android">Android (Native ARM)</option>
+                                <option value="Web (WASM)">Web (WASM 240Hz)</option>
+                                <option value="Embedded/IoT">Embedded / IoT (Zero-GC)</option>
+                                <option value="HarmonyOS">HarmonyOS</option>
+                                <option value="others">Custom others target</option>
+                            </select>
+                        </div>
+                        <div class="form-field"><label for="projSdk">SDK version</label>
+                            <select id="projSdk"><option value="stable">stable · latest</option><option value="nightly">nightly · experimental</option><option value="pinned">pinned · 1.0.0</option></select>
+                        </div>
+                        <div class="form-field"><label for="projPackage">Package id</label><input id="projPackage" type="text" value="com.lumex.app"></div>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-800">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Platform matrix</span>
+                            <span class="flex items-center gap-3 text-[10px]">
+                                <button onclick="toggleAllPlatforms(true)" class="text-indigo-400 hover:text-indigo-300"><i class="fa-solid fa-check-double mr-1"></i>Select all</button>
+                                <button onclick="toggleAllPlatforms(false)" class="text-slate-500 hover:text-slate-300">Clear</button>
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+                            <label class="feature-card"><input type="checkbox" id="platWindows" checked><span class="text-[10px] text-slate-300">Windows</span></label>
+                            <label class="feature-card"><input type="checkbox" id="platLinux"><span class="text-[10px] text-slate-300">Linux</span></label>
+                            <label class="feature-card"><input type="checkbox" id="platMac"><span class="text-[10px] text-slate-300">macOS</span></label>
+                            <label class="feature-card"><input type="checkbox" id="platIos"><span class="text-[10px] text-slate-300">iOS</span></label>
+                            <label class="feature-card"><input type="checkbox" id="platAndroid"><span class="text-[10px] text-slate-300">Android</span></label>
+                            <label class="feature-card"><input type="checkbox" id="platWeb" checked><span class="text-[10px] text-slate-300">Web / WASM</span></label>
+                            <label class="feature-card"><input type="checkbox" id="platEmbedded"><span class="text-[10px] text-slate-300">Embedded / IoT</span></label>
+                            <label class="feature-card"><input type="checkbox" id="platHarmony"><span class="text-[10px] text-slate-300">HarmonyOS</span></label>
+                            <label class="feature-card"><input type="checkbox" id="platOthers"><span class="text-[10px] text-slate-300">Custom others</span></label>
+                        </div>
+                    </div>
+                </div>
+                <div class="wizard-panel" data-step="3">
+                    <div class="text-[11px] text-slate-400 mb-4">Enable only what your app needs. The compiler tree-shakes unused features, but clear intent makes reviews easier.</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <label class="feature-card"><input type="checkbox" id="featUi" checked><span><strong class="block text-slate-200 text-[11px]">Reactive UI</strong><span class="text-[10px] text-slate-500">Native widgets, stores and 240Hz commits</span></span></label>
+                        <label class="feature-card"><input type="checkbox" id="featDb" checked><span><strong class="block text-slate-200 text-[11px]">Database + ORM</strong><span class="text-[10px] text-slate-500">Typed models, transactions and migrations</span></span></label>
+                        <label class="feature-card"><input type="checkbox" id="featAi"><span><strong class="block text-slate-200 text-[11px]">AI / RAG</strong><span class="text-[10px] text-slate-500">Tensors, embeddings and vector search</span></span></label>
+                        <label class="feature-card"><input type="checkbox" id="featSecurity" checked><span><strong class="block text-slate-200 text-[11px]">Security hardening</strong><span class="text-[10px] text-slate-500">Path, URL, TLS, HMAC and rate guards</span></span></label>
+                        <label class="feature-card"><input type="checkbox" id="featTests" checked><span><strong class="block text-slate-200 text-[11px]">Tests + tracing</strong><span class="text-[10px] text-slate-500">lx_test, assertions and frame spans</span></span></label>
+                        <label class="feature-card"><input type="checkbox" id="featAutoSave" checked disabled><span><strong class="block text-slate-200 text-[11px]">Auto-save + hot reload</strong><span class="text-[10px] text-emerald-400">Always enabled in Lumex Studio</span></span></label>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div class="form-field"><label for="projDbEngine">Database engine</label>
+                            <select id="projDbEngine"></select>
+                        </div>
+                        <div class="form-field"><label for="projDbName">Database name</label><input id="projDbName" type="text" value="app_data"></div>
+                    </div>
+                </div>
+                <div class="wizard-panel" data-step="4">
+                    <div class="text-[11px] text-slate-400 mb-4">Review your choices. Creating the project writes the source, opens the main file and registers it in the Explorer.</div>
+                    <div id="wizardReview" class="border border-slate-800 rounded-xl bg-slate-950 px-4 py-2"></div>
+                </div>
+            </div>
+            <div class="px-5 py-3 border-t border-slate-800 bg-slate-950 flex items-center justify-between gap-2">
+                <span id="wizardHint" class="text-[10px] text-slate-500">Step 1 of 4</span>
+                <span class="flex items-center gap-2">
+                    <button onclick="closeProjectWizard()" class="px-3 py-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white">Cancel</button>
+                    <button onclick="wizardBack()" id="wizardBackBtn" class="px-3 py-2 rounded-lg text-[11px] font-semibold bg-slate-700 hover:bg-slate-600 text-white"><i class="fa-solid fa-arrow-left mr-1"></i>Back</button>
+                    <button onclick="wizardNext()" id="wizardNextBtn" class="px-3 py-2 rounded-lg text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Next<i class="fa-solid fa-arrow-right ml-1"></i></button>
+                    <button onclick="createProject()" id="wizardCreateBtn" class="px-3 py-2 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white hidden"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Create Project</button>
+                </span>
+            </div>
+        </div>
+    </div>

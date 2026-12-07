@@ -1,0 +1,46 @@
+﻿module lumex_ide.frontend.screens
+
+import "../ide_controller.lumex"
+import "../widgets/ide/top_nav.lumex"
+import "../widgets/ide/menu_bar.lumex"
+import "../widgets/ide/menu_drawer.lumex"
+import "../widgets/ide/mobile_bar.lumex"
+import "../widgets/ide/side_drawers.lumex"
+import "../widgets/ide/mobile_bottom_bar.lumex"
+import "../widgets/ide/workspace.lumex"
+import "../widgets/ide/feature_panels.lumex"
+import "../widgets/ide/modals.lumex"
+import "../widgets/ide/run_config_modal.lumex"
+import "../widgets/ide/panels/agent_manager.lumex"
+import "../widgets/ide/top_more_menu.lumex"
+import "../widgets/ide/emulator_fullscreen.lumex"
+import "../widgets/ide/status_bar.lumex"
+
+pub screen LumexIde
+    Stack
+        height: "100%"
+        Column
+            background: $bg
+            color: $text
+            height: "100%"
+            overflow: "hidden"
+            TopNav
+            MobileBar
+            MenuBar
+            Stack
+                expand: true
+                overflow: "hidden"
+                Row
+                    expand: true
+                    overflow: "hidden"
+                    Workspace
+                SideDrawers
+            FeaturePanels
+            IdeModals
+            MobileBottomBar
+            StatusBar
+        MenuDrawer
+        RunConfigModal
+        AgentManagerPanel
+        TopMoreMenu
+        EmulatorFullscreen

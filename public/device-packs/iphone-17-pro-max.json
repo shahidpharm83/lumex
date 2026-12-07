@@ -1,0 +1,22 @@
+{
+  "schema": "lumex-device-pack/1",
+  "id": "iphone-17-pro-max",
+  "name": "Apple iPhone 17 Pro Max",
+  "vendor": "Apple",
+  "group": "Phone",
+  "category": "phone",
+  "os": "ios",
+  "engine": "UIKit / iOS 26",
+  "display": { "width": 1320, "height": 2868, "dpr": 3, "refreshHz": 120, "colorDepth": 10 },
+  "viewport": { "width": 440, "height": 956 },
+  "chrome": {
+    "bezel": 8,
+    "radius": 46,
+    "statusBar": 44,
+    "navBar": 28,
+    "cutout": { "type": "island", "shape": "pill", "x": 0.5, "y": 11, "width": 118, "height": 34 },
+    "safeArea": { "top": 56, "right": 20, "bottom": 34, "left": 20 }
+  },
+  "fold": 0,
+  "hinge": null
+}

@@ -1,0 +1,146 @@
+module lumex.widgets
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — MASTER WIDGET CATALOG
+// Re-exports all widget modules; `import lumex.widgets` gives full access.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Core Widgets ─────────────────────────────────────────────────────────────
+import lumex.widgets.core.layout
+import lumex.widgets.core.text
+import lumex.widgets.core.input
+import lumex.widgets.core.buttons
+import lumex.widgets.core.navigation
+import lumex.widgets.core.overlay
+import lumex.widgets.core.scroll
+import lumex.widgets.core.sliver
+import lumex.widgets.core.animation
+import lumex.widgets.core.data_display
+import lumex.widgets.core.images
+import lumex.widgets.core.utility
+import lumex.widgets.core.theme
+import lumex.widgets.core.advanced
+
+// ─── Cupertino Widgets ───────────────────────────────────────────────────────
+import lumex.widgets.cupertino
+
+// ─── Platform Adapters ───────────────────────────────────────────────────────
+import lumex.widgets.platform.theme_tokens
+import lumex.widgets.platform.android
+import lumex.widgets.platform.ios
+import lumex.widgets.platform.windows
+import lumex.widgets.platform.macos
+import lumex.widgets.platform.linux
+import lumex.widgets.platform.web
+import lumex.widgets.platform.harmonyos
+import lumex.widgets.platform.embedded
+import lumex.widgets.platform.foldable
+
+// ─── Widget Count Summary ────────────────────────────────────────────────────
+// core/layout.lumex        ~65 widgets
+// core/text.lumex          ~12 widgets
+// core/input.lumex         ~20 widgets
+// core/buttons.lumex       ~25 widgets
+// core/navigation.lumex    ~30 widgets
+// core/overlay.lumex       ~30 widgets
+// core/scroll.lumex        ~22 widgets
+// core/sliver.lumex        ~28 widgets
+// core/animation.lumex     ~35 widgets
+// core/data_display.lumex  ~30 widgets (chips + data + progress)
+// core/images.lumex        ~12 widgets
+// core/utility.lumex       ~55 widgets (transform, clip, focus, semantics, drag)
+// core/theme.lumex         ~44 widgets (MaterialApp, Theme, all XxxTheme overrides)
+// core/advanced.lumex      ~91 widgets (search, magnifier, 2D scroll, reorder, etc.)
+// cupertino/all.lumex      ~65 widgets (incl. text-selection & magnifier additions)
+// platform/theme_tokens    ~8 stores + tokens
+// platform/android         ~8 widgets + stores
+// platform/ios             ~8 widgets + stores
+// platform/windows         ~40 widgets + stores (Fluent UI / WinUI 3)
+// platform/macos           ~35 widgets + stores (AppKit)
+// platform/linux           ~35 widgets + stores (GTK4 / Libadwaita)
+// platform/web             ~20 widgets + stores (HTML5 / PWA)
+// platform/harmonyos       ~40 widgets + stores (ArkUI)
+// platform/embedded        ~25 widgets + stores (LVGL-inspired)
+// platform/foldable        ~30 widgets + stores (Dual + Triple screen)
+// ─────────────────────────────────────────────────────────────────────────────
+// TOTAL: ~900+ widget/component definitions
+
+// ─── Platform Detection ──────────────────────────────────────────────────────
+pub fn currentPlatform() -> LumexPlatform
+pub fn isAndroid() -> Bool
+pub fn isIOS() -> Bool
+pub fn isWindows() -> Bool
+pub fn isMacOS() -> Bool
+pub fn isLinux() -> Bool
+pub fn isWeb() -> Bool
+pub fn isHarmonyOS() -> Bool
+pub fn isEmbedded() -> Bool
+pub fn isFoldable() -> Bool
+pub fn isDualScreen() -> Bool
+pub fn isTripleScreen() -> Bool
+pub fn isDesktop() -> Bool
+pub fn isMobile() -> Bool
+pub fn isTablet() -> Bool
+
+// ─── Adaptive Widget Factory ─────────────────────────────────────────────────
+// Returns the appropriate platform widget based on the current platform.
+
+pub fn adaptiveButton(
+    label: String,
+    onPressed: Fn() -> Void,
+    style: AdaptiveButtonStyle = AdaptiveButtonStyle.primary
+) -> Widget
+
+pub fn adaptiveTextField(
+    placeholder: String?,
+    controller: TextEditingController?,
+    onChanged: Fn(String) -> Void?
+) -> Widget
+
+pub fn adaptiveSwitch(
+    value: Bool,
+    onChanged: Fn(Bool) -> Void
+) -> Widget
+
+pub fn adaptiveCheckbox(
+    value: Bool?,
+    onChanged: Fn(Bool) -> Void
+) -> Widget
+
+pub fn adaptiveSlider(
+    value: Float,
+    min: Float,
+    max: Float,
+    onChanged: Fn(Float) -> Void
+) -> Widget
+
+pub fn adaptiveProgressIndicator(
+    value: Float?,
+    linear: Bool = false
+) -> Widget
+
+pub fn adaptiveNavigationScaffold(
+    destinations: List<NavigationDestination>,
+    selectedIndex: Int,
+    onDestinationSelected: Fn(Int) -> Void,
+    body: Widget
+) -> Widget
+
+pub fn adaptiveDialog(
+    title: String,
+    content: Widget,
+    primaryAction: Widget?,
+    secondaryAction: Widget?,
+    context: BuildContext
+) -> Future<Void>
+
+pub fn adaptiveTheme(
+    seedColor: Color,
+    brightness: Brightness
+) -> ThemeData
+
+enum AdaptiveButtonStyle
+    Primary
+    Secondary
+    Destructive
+    Ghost

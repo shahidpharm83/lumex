@@ -1,0 +1,11 @@
+[package]
+name = "lumex_tutorial"
+version = "0.1.0"
+edition = "2.0"
+entry = "lib/main.lumex"
+ui = "lib/frontend/screens/widgets_screen.lumex"
+
+[runtime]
+fps_cap = 240
+min_size = false
+targets = ["android", "ios", "windows", "linux", "macos", "harmonyos", "embedded", "web"]

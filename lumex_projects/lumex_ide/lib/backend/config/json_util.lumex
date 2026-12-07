@@ -1,0 +1,15 @@
+module lumex_ide.backend.json
+
+pub fn b_json_escape(value: String) -> String
+    return str_replace(str_replace(value, "\\", "\\\\"), "\"", "\\\"")
+
+pub fn b_json_string(value: String) -> String
+    return "\"" + b_json_escape(value) + "\""
+
+pub fn b_json_pair(key: String, value: String) -> String
+    return b_json_string(key) + ":" + b_json_string(value)
+
+pub fn b_json_bool(value: Bool) -> String
+    if value
+        return "true"
+    return "false"

@@ -1,0 +1,49 @@
+module lumex_ide.frontend.workspace_service
+
+import "../../shared/validation/input_guards.lumex"
+
+pub fn file_exists(path: String) -> Bool
+    return fs_exists(path)
+
+pub fn read_source(path: String) -> String
+    return fs_read_str(path)
+
+pub fn write_source(path: String, source: String) -> Void
+    fs_write_str(path, source)
+    return
+
+pub fn make_dir(path: String) -> Void
+    fs_mkdir(path)
+    return
+
+pub fn list_files(root: String) -> String
+    return str(fs_list_dir(root))
+
+pub fn search(root: String, query: String) -> String
+    if !is_non_empty(query)
+        return "[]"
+    return "scan:" + root + ":" + query
+
+pub fn create_project_tree(root: String, name: String) -> Void
+    fs_mkdir(path_join([root, "lib/frontend/screens"]))
+    fs_mkdir(path_join([root, "lib/backend"]))
+    fs_mkdir(path_join([root, "lib/shared"]))
+    fs_mkdir(path_join([root, "assets"]))
+    return
+
+pub fn project_manifest(name: String) -> String
+    return "[package]\nname = \"" + name + "\"\nversion = \"0.1.0\"\nedition = \"2.0\"\nentry = \"main.lumex\"\nui = \"lib/frontend/screens/ide_screen.lumex\"\n"
+
+pub fn main_template(name: String) -> String
+    return "module " + name + ".main\n\nimport lumex.std\n\npub fn main() -> Void\n    print(\"Hello, " + name + "\")\n    return\n"
+
+pub fn snippet(kind: String) -> String
+    if kind == "fullui"
+        return "pub screen Demo\n    Column\n        widgetId: \"demo-root\"\n        Text \"Hello UI\"\n            widgetId: \"demo-title\"\n"
+    if kind == "backend"
+        return "pub fn health() -> String\n    return \"{\\\"status\\\":\\\"ok\\\"}\"\n"
+    if kind == "ai"
+        return "pub fn embedding(text: String) -> List<Float>\n    return [0.0]\n"
+    if kind == "crypto"
+        return "pub fn token_preview(token: String) -> String\n    return redact_secret(token)\n"
+    return "pub fn main() -> Void\n    print(\"Hello, Lumex\")\n    return\n"

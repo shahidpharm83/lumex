@@ -1,0 +1,411 @@
+module lumex.widgets.core.data_display
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — DATA DISPLAY, CARDS, LISTS & CHIPS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Card ────────────────────────────────────────────────────────────────────
+widget Card
+    prop color: Color?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop elevation: Float?
+    prop shape: ShapeBorder?
+    prop borderOnForeground: Bool = true
+    prop margin: EdgeInsetsGeometry?
+    prop clipBehavior: Clip?
+    prop child: Widget?
+    prop semanticContainer: Bool = true
+
+// ─── ListTile ────────────────────────────────────────────────────────────────
+widget ListTile
+    prop leading: Widget?
+    prop title: Widget?
+    prop subtitle: Widget?
+    prop trailing: Widget?
+    prop isThreeLine: Bool = false
+    prop dense: Bool?
+    prop visualDensity: VisualDensity?
+    prop shape: ShapeBorder?
+    prop style: ListTileStyle?
+    prop selectedColor: Color?
+    prop iconColor: Color?
+    prop textColor: Color?
+    prop titleTextStyle: TextStyle?
+    prop subtitleTextStyle: TextStyle?
+    prop leadingAndTrailingTextStyle: TextStyle?
+    prop contentPadding: EdgeInsetsGeometry?
+    prop enabled: Bool = true
+    prop mouseCursor: MouseCursor?
+    prop selected: Bool = false
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop splashColor: Color?
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop tileColor: Color?
+    prop selectedTileColor: Color?
+    prop enableFeedback: Bool?
+    prop horizontalTitleGap: Float?
+    prop minVerticalPadding: Float?
+    prop minLeadingWidth: Float?
+    prop minTileHeight: Float?
+    prop titleAlignment: ListTileTitleAlignment?
+    prop internalAddSemanticForOnTap: Bool = false
+    event onTap: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── AboutListTile ───────────────────────────────────────────────────────────
+widget AboutListTile
+    prop icon: Widget?
+    prop applicationName: String?
+    prop applicationVersion: String?
+    prop applicationIcon: Widget?
+    prop applicationLegalese: String?
+    prop child: Widget?
+    prop dense: Bool?
+
+// ─── DataTable ───────────────────────────────────────────────────────────────
+widget DataTable
+    required prop columns: List<DataColumn>
+    required prop rows: List<DataRow>
+    prop sortColumnIndex: Int?
+    prop sortAscending: Bool = true
+    prop onSelectAll: Fn(Bool) -> Void?
+    prop decoration: Decoration?
+    prop dataRowColor: MaterialStateProperty<Color>?
+    prop dataRowMinHeight: Float?
+    prop dataRowMaxHeight: Float?
+    prop dataTextStyle: TextStyle?
+    prop headingRowColor: MaterialStateProperty<Color>?
+    prop headingRowHeight: Float?
+    prop headingTextStyle: TextStyle?
+    prop horizontalMargin: Float?
+    prop columnSpacing: Float?
+    prop showCheckboxColumn: Bool = true
+    prop showBottomBorder: Bool = false
+    prop dividerThickness: Float?
+    prop clipBehavior: Clip = Clip.none
+    prop border: TableBorder?
+    prop checkboxHorizontalMargin: Float?
+    prop headingRowDecoration: BoxDecoration?
+
+// ─── PaginatedDataTable ──────────────────────────────────────────────────────
+widget PaginatedDataTable
+    required prop columns: List<DataColumn>
+    required prop source: DataTableSource
+    prop header: Widget?
+    prop actions: List<Widget>?
+    prop sortColumnIndex: Int?
+    prop sortAscending: Bool = true
+    prop dataRowMinHeight: Float?
+    prop dataRowMaxHeight: Float?
+    prop headingRowHeight: Float = 56.0
+    prop horizontalMargin: Float = 24.0
+    prop columnSpacing: Float = 56.0
+    prop showCheckboxColumn: Bool = true
+    prop showFirstLastButtons: Bool = false
+    prop initialFirstRowIndex: Int = 0
+    prop rowsPerPage: Int = PaginatedDataTable.defaultRowsPerPage
+    prop availableRowsPerPage: List<Int> = [defaultRowsPerPage, defaultRowsPerPage * 2, defaultRowsPerPage * 5, defaultRowsPerPage * 10]
+    prop controller: PaginatorController?
+    prop checkboxHorizontalMargin: Float?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    event onSelectAll: Fn(Bool) -> Void?
+    event onRowsPerPageChanged: Fn(Int) -> Void?
+    event onPageChanged: Fn(Int) -> Void?
+
+// ─── GridTile ────────────────────────────────────────────────────────────────
+widget GridTile
+    required prop child: Widget
+    prop header: Widget?
+    prop footer: Widget?
+
+// ─── GridTileBar ─────────────────────────────────────────────────────────────
+widget GridTileBar
+    prop backgroundColor: Color?
+    prop leading: Widget?
+    prop title: Widget?
+    prop subtitle: Widget?
+    prop trailing: Widget?
+
+// ─── Chip ────────────────────────────────────────────────────────────────────
+widget Chip
+    required prop label: Widget
+    prop avatar: Widget?
+    prop labelStyle: TextStyle?
+    prop labelPadding: EdgeInsetsGeometry?
+    prop deleteIcon: Widget?
+    prop deleteIconColor: Color?
+    prop deleteButtonTooltipMessage: String?
+    prop side: BorderSide?
+    prop shape: OutlinedBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop backgroundColor: Color?
+    prop color: MaterialStateProperty<Color>?
+    prop padding: EdgeInsetsGeometry?
+    prop visualDensity: VisualDensity?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop iconTheme: IconThemeData?
+    prop avatarBorder: ShapeBorder = CircleBorder()
+    event onDeleted: Fn() -> Void?
+
+// ─── ActionChip ──────────────────────────────────────────────────────────────
+widget ActionChip
+    required prop label: Widget
+    prop avatar: Widget?
+    prop labelStyle: TextStyle?
+    prop labelPadding: EdgeInsetsGeometry?
+    prop side: BorderSide?
+    prop shape: OutlinedBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop backgroundColor: Color?
+    prop disabledColor: Color?
+    prop color: MaterialStateProperty<Color>?
+    prop padding: EdgeInsetsGeometry?
+    prop visualDensity: VisualDensity?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop iconTheme: IconThemeData?
+    prop tooltip: String?
+    prop mouseCursor: MouseCursor?
+    prop isEnabled: Bool = true
+    event onPressed: Fn() -> Void?
+
+// ─── FilterChip ──────────────────────────────────────────────────────────────
+widget FilterChip
+    required prop label: Widget
+    required prop selected: Bool
+    prop avatar: Widget?
+    prop labelStyle: TextStyle?
+    prop labelPadding: EdgeInsetsGeometry?
+    prop side: BorderSide?
+    prop shape: OutlinedBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop backgroundColor: Color?
+    prop disabledColor: Color?
+    prop selectedColor: Color?
+    prop color: MaterialStateProperty<Color>?
+    prop padding: EdgeInsetsGeometry?
+    prop visualDensity: VisualDensity?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop elevation: Float?
+    prop pressElevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop iconTheme: IconThemeData?
+    prop selectedShadowColor: Color?
+    prop tooltip: String?
+    prop showCheckmark: Bool?
+    prop checkmarkColor: Color?
+    prop avatarBorder: ShapeBorder = CircleBorder()
+    prop isEnabled: Bool = true
+    prop useDeleteButtonTooltip: Bool = true
+    event onSelected: Fn(Bool) -> Void?
+
+// ─── ChoiceChip ──────────────────────────────────────────────────────────────
+widget ChoiceChip
+    required prop label: Widget
+    required prop selected: Bool
+    prop avatar: Widget?
+    prop labelStyle: TextStyle?
+    prop labelPadding: EdgeInsetsGeometry?
+    prop side: BorderSide?
+    prop shape: OutlinedBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop backgroundColor: Color?
+    prop disabledColor: Color?
+    prop selectedColor: Color?
+    prop color: MaterialStateProperty<Color>?
+    prop padding: EdgeInsetsGeometry?
+    prop visualDensity: VisualDensity?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop elevation: Float?
+    prop pressElevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop iconTheme: IconThemeData?
+    prop selectedShadowColor: Color?
+    prop tooltip: String?
+    prop showCheckmark: Bool?
+    prop checkmarkColor: Color?
+    prop avatarBorder: ShapeBorder = CircleBorder()
+    prop isEnabled: Bool = true
+    event onSelected: Fn(Bool) -> Void?
+
+// ─── InputChip ───────────────────────────────────────────────────────────────
+widget InputChip
+    required prop label: Widget
+    prop avatar: Widget?
+    prop labelStyle: TextStyle?
+    prop labelPadding: EdgeInsetsGeometry?
+    prop selected: Bool = false
+    prop isEnabled: Bool = true
+    prop deleteIcon: Widget?
+    prop deleteIconColor: Color?
+    prop deleteButtonTooltipMessage: String?
+    prop side: BorderSide?
+    prop shape: OutlinedBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop backgroundColor: Color?
+    prop disabledColor: Color?
+    prop selectedColor: Color?
+    prop color: MaterialStateProperty<Color>?
+    prop padding: EdgeInsetsGeometry?
+    prop visualDensity: VisualDensity?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop elevation: Float?
+    prop pressElevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop iconTheme: IconThemeData?
+    prop selectedShadowColor: Color?
+    prop showCheckmark: Bool?
+    prop checkmarkColor: Color?
+    prop avatarBorder: ShapeBorder = CircleBorder()
+    prop tooltip: String?
+    prop useDeleteButtonTooltip: Bool = true
+    event onPressed: Fn() -> Void?
+    event onSelected: Fn(Bool) -> Void?
+    event onDeleted: Fn() -> Void?
+
+// ─── Badge ───────────────────────────────────────────────────────────────────
+widget Badge
+    prop child: Widget?
+    prop label: Widget?
+    prop backgroundColor: Color?
+    prop textColor: Color?
+    prop smallSize: Float?
+    prop largeSize: Float?
+    prop textStyle: TextStyle?
+    prop padding: EdgeInsetsGeometry?
+    prop alignment: AlignmentGeometry = AlignmentDirectional.topEnd
+    prop offset: Offset?
+    prop isLabelVisible: Bool = true
+
+// ─── CircleAvatar ────────────────────────────────────────────────────────────
+widget CircleAvatar
+    prop child: Widget?
+    prop backgroundColor: Color?
+    prop backgroundImage: ImageProvider?
+    prop foregroundImage: ImageProvider?
+    prop onBackgroundImageError: Fn(Object, StackTrace) -> Void?
+    prop onForegroundImageError: Fn(Object, StackTrace) -> Void?
+    prop foregroundColor: Color?
+    prop radius: Float?
+    prop minRadius: Float?
+    prop maxRadius: Float?
+
+// ─── LinearProgressIndicator ─────────────────────────────────────────────────
+widget LinearProgressIndicator
+    prop value: Float?
+    prop backgroundColor: Color?
+    prop color: Color?
+    prop valueColor: Animation<Color>?
+    prop semanticsLabel: String?
+    prop semanticsValue: String?
+    prop minHeight: Float?
+    prop borderRadius: BorderRadiusGeometry = BorderRadius.zero
+    prop stopIndicatorColor: Color?
+    prop stopIndicatorRadius: Float?
+    prop trackGap: Float?
+    prop year2023: Bool?
+
+// ─── CircularProgressIndicator ───────────────────────────────────────────────
+widget CircularProgressIndicator
+    prop value: Float?
+    prop backgroundColor: Color?
+    prop color: Color?
+    prop valueColor: Animation<Color>?
+    prop strokeWidth: Float = 4.0
+    prop strokeAlign: Float = CircularProgressIndicator.strokeAlignCenter
+    prop semanticsLabel: String?
+    prop semanticsValue: String?
+    prop strokeCap: StrokeCap?
+    prop constraints: BoxConstraints?
+    prop year2023: Bool?
+
+// ─── RefreshProgressIndicator ────────────────────────────────────────────────
+widget RefreshProgressIndicator
+    prop value: Float?
+    prop backgroundColor: Color?
+    prop color: Color?
+    prop valueColor: Animation<Color>?
+    prop strokeWidth: Float = RefreshProgressIndicator.defaultStrokeWidth
+    prop strokeAlign: Float = CircularProgressIndicator.strokeAlignCenter
+    prop semanticsLabel: String?
+    prop semanticsValue: String?
+    prop strokeCap: StrokeCap?
+    prop elevation: Float = 2.0
+    prop indicatorPadding: EdgeInsetsGeometry = EdgeInsets.all(4.0)
+
+// ─── CalendarDatePicker ───────────────────────────────────────────────────────
+widget CalendarDatePicker
+    required prop initialDate: DateTime?
+    required prop firstDate: DateTime
+    required prop lastDate: DateTime
+    prop currentDate: DateTime?
+    prop initialCalendarMode: DatePickerMode = DatePickerMode.day
+    prop selectableDayPredicate: Fn(DateTime) -> Bool?
+    required event onDateChanged: Fn(DateTime) -> Void
+    event onDisplayedMonthChanged: Fn(DateTime) -> Void?
+
+// ─── YearPicker ──────────────────────────────────────────────────────────────
+widget YearPicker
+    required prop firstDate: DateTime
+    required prop lastDate: DateTime
+    prop currentDate: DateTime?
+    prop initialDate: DateTime?
+    prop controller: ScrollController?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop restorationId: String?
+    prop selectedDate: DateTime?
+    required event onChanged: Fn(DateTime) -> Void
+
+// ─── MergeableMaterial ───────────────────────────────────────────────────────
+widget MergeableMaterial
+    prop mainAxis: Axis = Axis.vertical
+    prop elevation: Float = 2
+    prop hasDividers: Bool = false
+    prop dividerColor: Color?
+    prop children: List<MergeableMaterialItem> = []
+
+// ─── Material ────────────────────────────────────────────────────────────────
+widget Material
+    prop child: Widget?
+    prop type: MaterialType = MaterialType.canvas
+    prop elevation: Float = 0.0
+    prop color: Color?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop textStyle: TextStyle?
+    prop borderRadius: BorderRadiusGeometry?
+    prop shape: ShapeBorder?
+    prop borderOnForeground: Bool = true
+    prop clipBehavior: Clip = Clip.none
+    prop animationDuration: Duration = kThemeChangeDuration
+
+// ─── Ink ─────────────────────────────────────────────────────────────────────
+widget Ink
+    prop child: Widget?
+    prop padding: EdgeInsetsGeometry?
+    prop color: Color?
+    prop decoration: Decoration?
+    prop width: Float?
+    prop height: Float?

@@ -1,0 +1,299 @@
+module lumex_tutorial.frontend.screens
+
+pub screen WidgetCatalog
+    Scaffold
+        widgetId: "widget-catalog-scaffold"
+        slot appBar:
+            AppBar
+                widgetId: "widget-catalog-appbar"
+                title: "Lumex UI widget catalog"
+        slot body:
+            Column
+                widgetId: "widget-catalog-content"
+                Text "Every widget with a dedicated Web and Windows renderer."
+                    widgetId: "widget-catalog-intro"
+
+                Text "Buttons"
+                    widgetId: "buttons-heading"
+                Wrap
+                    widgetId: "button-examples"
+                    ElevatedButton
+                        widgetId: "elevated-button"
+                        onPressed: onElevatedPressed
+                        slot child:
+                            Text "Elevated"
+                                widgetId: "elevated-button-label"
+                    FilledButton
+                        widgetId: "filled-button"
+                        onPressed: onFilledPressed
+                        slot child:
+                            Text "Filled"
+                                widgetId: "filled-button-label"
+                    OutlinedButton
+                        widgetId: "outlined-button"
+                        onPressed: onOutlinedPressed
+                        slot child:
+                            Text "Outlined"
+                                widgetId: "outlined-button-label"
+                    TextButton
+                        widgetId: "text-button"
+                        onPressed: onTextPressed
+                        slot child:
+                            Text "Text"
+                                widgetId: "text-button-label"
+                    IconButton
+                        widgetId: "icon-button"
+                        icon: "settings"
+                        tooltip: "Settings"
+                        onPressed: onIconPressed
+                    FloatingActionButton
+                        widgetId: "floating-action-button"
+                        label: "Add"
+                        onPressed: onAddPressed
+                    CupertinoButton
+                        widgetId: "cupertino-button"
+                        onPressed: onCupertinoPressed
+                        slot child:
+                            Text "Cupertino"
+                                widgetId: "cupertino-button-label"
+                    ActionChip
+                        widgetId: "action-chip"
+                        label: "Action chip"
+                        onPressed: onChipPressed
+
+                Divider
+                    widgetId: "buttons-divider"
+                Text "Layout and app-shell widgets"
+                    widgetId: "layout-heading"
+                Wrap
+                    widgetId: "wrapper-examples"
+                    AdaptiveScaffold
+                        widgetId: "adaptive-scaffold"
+                        Text "AdaptiveScaffold"
+                            widgetId: "adaptive-scaffold-child"
+                    Container
+                        widgetId: "container"
+                        Text "Container"
+                            widgetId: "container-child"
+                    SafeArea
+                        widgetId: "safe-area"
+                        sliver: false
+                        Text "SafeArea"
+                            widgetId: "safe-area-child"
+                    DecoratedBox
+                        widgetId: "decorated-box"
+                        decoration: sampleDecoration
+                        Text "DecoratedBox"
+                            widgetId: "decorated-box-child"
+                    Material
+                        widgetId: "material"
+                        Text "Material"
+                            widgetId: "material-child"
+                    Align
+                        widgetId: "align"
+                        Text "Align"
+                            widgetId: "align-child"
+                    SizedBox
+                        widgetId: "sized-box"
+                        width: 180
+                        height: 40
+                        Text "SizedBox"
+                            widgetId: "sized-box-child"
+                    Expanded
+                        widgetId: "expanded"
+                        flex: 1
+                        Text "Expanded"
+                            widgetId: "expanded-child"
+                    Flexible
+                        widgetId: "flexible"
+                        flex: 1
+                        Text "Flexible"
+                            widgetId: "flexible-child"
+                    Visibility
+                        widgetId: "visibility"
+                        visible: true
+                        Text "Visibility"
+                            widgetId: "visibility-child"
+                    IgnorePointer
+                        widgetId: "ignore-pointer"
+                        ignoring: 0
+                        Text "IgnorePointer"
+                            widgetId: "ignore-pointer-child"
+                    AbsorbPointer
+                        widgetId: "absorb-pointer"
+                        absorbing: 0
+                        Text "AbsorbPointer"
+                            widgetId: "absorb-pointer-child"
+                    ListView
+                        widgetId: "list-view"
+                        itemBuilder: buildListItem
+                        slot children:
+                            Text "ListView"
+                                widgetId: "list-view-child"
+                    SingleChildScrollView
+                        widgetId: "single-child-scroll-view"
+                        slot children:
+                            Text "SingleChildScrollView"
+                                widgetId: "single-child-scroll-view-child"
+                    CustomScrollView
+                        widgetId: "custom-scroll-view"
+                        slot children:
+                            Text "CustomScrollView"
+                                widgetId: "custom-scroll-view-child"
+                    ListTile
+                        widgetId: "list-tile"
+                        title: "ListTile"
+                        Text "ListTile content"
+                            widgetId: "list-tile-child"
+
+                Divider
+                    widgetId: "layout-divider"
+                Text "Text and selection controls"
+                    widgetId: "controls-heading"
+                TextField
+                    widgetId: "text-field"
+                    semanticsLabel: "TextField"
+                    onChanged: onTextChanged
+                TextFormField
+                    widgetId: "text-form-field"
+                    semanticsLabel: "TextFormField"
+                    onChanged: onFormChanged
+                SearchBar
+                    widgetId: "search-bar"
+                    builder: buildSearch
+                    suggestionsBuilder: buildSuggestions
+                    hintText: "SearchBar"
+                    onChanged: onSearchChanged
+                SearchField
+                    widgetId: "search-field"
+                    hintText: "SearchField"
+                    onChanged: onSearchFieldChanged
+                RichEditor
+                    widgetId: "rich-editor"
+                    label: "RichEditor"
+                    hintText: "Enter notes"
+                    multiline: true
+                    onChanged: onRichTextChanged
+                Wrap
+                    widgetId: "selection-examples"
+                    Checkbox
+                        widgetId: "checkbox"
+                        title: "Checkbox"
+                        value: true
+                        onChanged: onCheckboxChanged
+                    CheckboxListTile
+                        widgetId: "checkbox-list-tile"
+                        title: "CheckboxListTile"
+                        value: false
+                        onChanged: onCheckboxTileChanged
+                    Radio
+                        widgetId: "radio"
+                        value: "standard"
+                        groupValue: "standard"
+                        onChanged: onRadioChanged
+                    RadioListTile
+                        widgetId: "radio-list-tile"
+                        title: "RadioListTile"
+                        value: "alternate"
+                        groupValue: "standard"
+                        onChanged: onRadioTileChanged
+                    Switch
+                        widgetId: "switch"
+                        title: "Switch"
+                        value: true
+                        onChanged: onSwitchChanged
+                    SwitchListTile
+                        widgetId: "switch-list-tile"
+                        title: "SwitchListTile"
+                        value: false
+                        onChanged: onSwitchTileChanged
+                Slider
+                    widgetId: "slider"
+                    min: 0
+                    max: 100
+                    value: 35
+                    onChanged: onSliderChanged
+                RangeSlider
+                    widgetId: "range-slider"
+                    values: "[20,70]"
+                    min: 0
+                    max: 100
+                    onChanged: onRangeChanged
+
+                Divider
+                    widgetId: "controls-divider"
+                Text "Progress, images, and icons"
+                    widgetId: "display-heading"
+                Row
+                    widgetId: "progress-examples"
+                    LinearProgressIndicator
+                        widgetId: "linear-progress"
+                        value: 0.6
+                    CircularProgressIndicator
+                        widgetId: "circular-progress"
+                        value: 0.6
+                Wrap
+                    widgetId: "image-icon-examples"
+                    Image
+                        widgetId: "image"
+                        image: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22%232563eb%22%2F%3E%3C%2Fsvg%3E"
+                        semanticsLabel: "Blue sample image"
+                    FadeInImage
+                        widgetId: "fade-in-image"
+                        src: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22%232563eb%22%2F%3E%3C/svg%3E"
+                        alt: "FadeInImage sample"
+                    CircleAvatar
+                        widgetId: "circle-avatar"
+                        backgroundImage: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22%232563eb%22%2F%3E%3C%2Fsvg%3E"
+                        semanticsLabel: "CircleAvatar sample"
+                    Icon
+                        widgetId: "icon"
+                        icon: "settings"
+                        semanticsLabel: "Settings icon"
+
+                Divider
+                    widgetId: "primitives-divider"
+                Text "Core layout primitives"
+                    widgetId: "primitives-heading"
+                Card
+                    widgetId: "example-card"
+                    Column
+                        widgetId: "example-card-content"
+                        Text "Card"
+                            widgetId: "card-label"
+                        Surface
+                            widgetId: "example-surface"
+                            Text "Surface"
+                                widgetId: "surface-label"
+                        Padding
+                            widgetId: "example-padding"
+                            padding: 12
+                            Center
+                                widgetId: "example-center"
+                                Text "Padding and Center"
+                                    widgetId: "center-label"
+                Stack
+                    widgetId: "example-stack"
+                    Surface
+                        widgetId: "stack-surface"
+                        Text "Stack"
+                            widgetId: "stack-label"
+                    Center
+                        widgetId: "stack-center"
+                        Button "Built-in Button"
+                            widgetId: "built-in-button"
+                            onTap: onBuiltInButton
+                Row
+                    widgetId: "example-row"
+                    Text "Row"
+                        widgetId: "row-label"
+                    Spacer
+                        widgetId: "row-spacer"
+                    Text "Spacer"
+                        widgetId: "spacer-label"
+                Wrap
+                    widgetId: "example-wrap"
+                    Text "Wrap"
+                        widgetId: "wrap-label"
+                    Text "Column"
+                        widgetId: "column-label"

@@ -1,0 +1,4 @@
+module lumex_tutorial.backend.server
+
+pub fn backend_health_banner() -> String
+    return "Backend API Ready (/api/health)"

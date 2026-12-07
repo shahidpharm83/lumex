@@ -1,0 +1,1066 @@
+﻿module lumex_ide.frontend.widgets.ide.right_dock
+
+ui RightDock
+    Card
+        widgetId: "right-dock"
+        expand: true
+        background: $bg2
+        overflow: "hidden"
+        Column
+            expand: true
+            overflow: "hidden"
+
+            // ── Tab bar ──────────────────────────────────────────────────
+            // Each tab is an active/inactive pair; the store flags decide which
+            // one shows, so the selected tab is always highlighted.
+            Row
+                background: $bg3
+                borderBottom: "1px solid $border"
+                flexShrink: 0
+                padding: "0 4px"
+                gap: "2px"
+                Button "Agent"
+                    widgetId: "right-agent-tab"
+                    expand: true
+                    hidden: AppStore.right_agent_hidden
+                    fontSize: "11px"
+                    padding: "4px 10px"
+                    borderRadius: "0"
+                    border: "none"
+                    borderBottom: "2px solid $accent2"
+                    color: $text
+                    onTap: openRightToolAgent
+                    Icon
+                        icon: "smart_toy"
+                        size: "12px"
+                        color: $icon
+                Button "Agent"
+                    widgetId: "right-agent-tab-off"
+                    expand: true
+                    hidden: AppStore.right_emulator_hidden
+                    fontSize: "11px"
+                    padding: "4px 10px"
+                    borderRadius: "0"
+                    border: "none"
+                    borderBottom: "2px solid transparent"
+                    color: $text-muted
+                    onTap: openRightToolAgent
+                    Icon
+                        icon: "smart_toy"
+                        size: "12px"
+                        color: $icon
+                Button "Emulator"
+                    widgetId: "right-emulator-tab"
+                    expand: true
+                    hidden: AppStore.right_emulator_hidden
+                    fontSize: "11px"
+                    padding: "4px 10px"
+                    borderRadius: "0"
+                    border: "none"
+                    borderBottom: "2px solid $accent2"
+                    color: $text
+                    onTap: openRightToolEmulator
+                    Icon
+                        icon: "phone_android"
+                        size: "12px"
+                        color: $icon
+                Button "Emulator"
+                    widgetId: "right-emulator-tab-off"
+                    expand: true
+                    hidden: AppStore.right_agent_hidden
+                    fontSize: "11px"
+                    padding: "4px 10px"
+                    borderRadius: "0"
+                    border: "none"
+                    borderBottom: "2px solid transparent"
+                    color: $text-muted
+                    onTap: openRightToolEmulator
+                    Icon
+                        icon: "phone_android"
+                        size: "12px"
+                        color: $icon
+                Button "×"
+                    widgetId: "close-right-drawer"
+                    title: "Close agent"
+                    padding: "4px 8px"
+                    borderRadius: "0"
+                    border: "none"
+                    color: $text-muted
+                    fontSize: "14px"
+                    onTap: closeSideDrawers
+
+            // ── AI Agent panel ───────────────────────────────────────────
+            // Claude Code-style chat: compact header, text-only toolbar, message list,
+            // composer with mode toggles and Send.
+            Column
+                widgetId: "pane-agent"
+                hidden: AppStore.right_agent_hidden
+                expand: true
+                padding: "8px"
+                gap: "6px"
+                Row
+                    alignItems: "center"
+                    Text "Lumex Agent"
+                        widgetId: "agent-heading"
+                        style: labelMedium
+                        color: $text
+                Row
+                    gap: "4px"
+                    Button "New chat"
+                        widgetId: "agent-new-chat"
+                        fontSize: "11px"
+                        padding: "2px 8px"
+                        onTap: clearAgentChat
+                    Button "Usage"
+                        widgetId: "agent-usage"
+                        fontSize: "11px"
+                        padding: "2px 8px"
+                        onTap: showTokenUsage
+                    Button "Reindex"
+                        widgetId: "agent-reindex"
+                        fontSize: "11px"
+                        padding: "2px 8px"
+                        onTap: reindexLumexAgent
+                    Button "Providers"
+                        widgetId: "agent-providers"
+                        fontSize: "11px"
+                        padding: "2px 8px"
+                        onTap: openProviderManager
+                Column
+                    widgetId: "agent-chat"
+                    expand: true
+                    overflowY: "auto"
+                    gap: "10px"
+                    padding: "4px 2px"
+                    Column
+                        widgetId: "agent-empty"
+                        hidden: AppStore.agent_empty_hidden
+                        gap: "8px"
+                        padding: "12px 4px"
+                        Text "Ask Lumex"
+                            style: labelMedium
+                            color: $text
+                        Text "Ask about Lumex code, the SDK or the IDE. Answers are grounded in the indexed SDK docs."
+                            style: caption
+                            wrapText: true
+                        Button "Bind a TextField to a store field"
+                            widgetId: "agent-suggest-1"
+                            fontSize: "12px"
+                            padding: "6px 8px"
+                            onTap: useSuggestion1
+                        Button "Add a screen to this project"
+                            widgetId: "agent-suggest-2"
+                            fontSize: "12px"
+                            padding: "6px 8px"
+                            onTap: useSuggestion2
+                        Button "Which widgets does the emulator support?"
+                            widgetId: "agent-suggest-3"
+                            fontSize: "12px"
+                            padding: "6px 8px"
+                            onTap: useSuggestion3
+                    // Message slot 1: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-1"
+                        hidden: AppStore.msg_1_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-1-user"
+                            hidden: AppStore.msg_1_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_1_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-1-bot"
+                            hidden: AppStore.msg_1_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_1_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 2: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-2"
+                        hidden: AppStore.msg_2_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-2-user"
+                            hidden: AppStore.msg_2_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_2_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-2-bot"
+                            hidden: AppStore.msg_2_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_2_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 3: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-3"
+                        hidden: AppStore.msg_3_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-3-user"
+                            hidden: AppStore.msg_3_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_3_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-3-bot"
+                            hidden: AppStore.msg_3_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_3_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 4: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-4"
+                        hidden: AppStore.msg_4_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-4-user"
+                            hidden: AppStore.msg_4_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_4_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-4-bot"
+                            hidden: AppStore.msg_4_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_4_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 5: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-5"
+                        hidden: AppStore.msg_5_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-5-user"
+                            hidden: AppStore.msg_5_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_5_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-5-bot"
+                            hidden: AppStore.msg_5_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_5_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 6: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-6"
+                        hidden: AppStore.msg_6_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-6-user"
+                            hidden: AppStore.msg_6_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_6_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-6-bot"
+                            hidden: AppStore.msg_6_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_6_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 7: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-7"
+                        hidden: AppStore.msg_7_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-7-user"
+                            hidden: AppStore.msg_7_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_7_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-7-bot"
+                            hidden: AppStore.msg_7_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_7_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 8: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-8"
+                        hidden: AppStore.msg_8_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-8-user"
+                            hidden: AppStore.msg_8_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_8_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-8-bot"
+                            hidden: AppStore.msg_8_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_8_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 9: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-9"
+                        hidden: AppStore.msg_9_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-9-user"
+                            hidden: AppStore.msg_9_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_9_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-9-bot"
+                            hidden: AppStore.msg_9_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_9_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                    // Message slot 10: a question sits in a rounded box, an answer is plain text.
+                    Column
+                        widgetId: "msg-10"
+                        hidden: AppStore.msg_10_hidden
+                        gap: "4px"
+                        Container
+                            widgetId: "msg-10-user"
+                            hidden: AppStore.msg_10_user_hidden
+                            background: $bg3
+                            borderRadius: "8px"
+                            padding: "8px 10px"
+                            Text ""
+                                bindText: AppStore.msg_10_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                        Column
+                            widgetId: "msg-10-bot"
+                            hidden: AppStore.msg_10_bot_hidden
+                            gap: "2px"
+                            padding: "0 2px"
+                            Text "Lumex"
+                                style: caption
+                                color: $accent
+                            Text ""
+                                bindText: AppStore.msg_10_text
+                                wrapText: true
+                                fontSize: "12px"
+                                color: $text
+                Row
+                    padding: "2px 2px 0 2px"
+                    Text ""
+                        widgetId: "agent-status-line"
+                        style: caption
+                        bindText: AppStore.agent_status
+                Container
+                    widgetId: "agent-composer"
+                    background: $bg3
+                    borderRadius: "10px"
+                    padding: "8px"
+                    Column
+                        gap: "6px"
+                        TextField
+                            widgetId: "agent-prompt"
+                            semanticsLabel: "Ask the Lumex AI agent"
+                            hintText: "Ask about Lumex..."
+                            bindValue: AppStore.agent_prompt
+                            onChanged: updateAgentPrompt
+                        Row
+                            gap: "4px"
+                            alignItems: "center"
+                            Button "Auto-fix"
+                                widgetId: "agent-autofix"
+                                fontSize: "11px"
+                                padding: "2px 8px"
+                                onTap: toggleAgentAutoFixButton
+                            Button "Agentic"
+                                widgetId: "agent-agentic"
+                                fontSize: "11px"
+                                padding: "2px 8px"
+                                onTap: toggleAgentAgenticButton
+                            Spacer
+                            Button "Send"
+                                widgetId: "agent-send"
+                                background: $accent2
+                                color: "#fff"
+                                border: "none"
+                                fontSize: "12px"
+                                padding: "4px 10px"
+                                onTap: sendAgentPrompt
+
+            // ── Emulator panel ───────────────────────────────────────────
+            Column
+                widgetId: "pane-emulator"
+                hidden: AppStore.right_emulator_hidden
+                expand: true
+                overflowY: "auto"
+                padding: "8px"
+
+                // Device category toolbar
+                Row
+                    gap: "2px"
+                    padding: "0 0 4px 0"
+                    Row
+                        widgetId: "emulator-phone"
+                        expand: true
+                        height: "26px"
+                        alignItems: "center"
+                        justifyContent: "center"
+                        title: "Mobile"
+                        onTap: showPhonePreview
+                        Spacer
+                            expand: true
+                        Icon
+                            icon: "phone_android"
+                            size: "16px"
+                            color: $icon
+                        Spacer
+                            expand: true
+                    Row
+                        widgetId: "emulator-tablet"
+                        expand: true
+                        height: "26px"
+                        alignItems: "center"
+                        justifyContent: "center"
+                        title: "Tablet"
+                        onTap: showTabletPreview
+                        Spacer
+                            expand: true
+                        Icon
+                            icon: "tablet_android"
+                            size: "16px"
+                            color: $icon
+                        Spacer
+                            expand: true
+                    Row
+                        widgetId: "emulator-desktop"
+                        expand: true
+                        height: "26px"
+                        alignItems: "center"
+                        justifyContent: "center"
+                        title: "Desktop"
+                        onTap: showDesktopPreview
+                        Spacer
+                            expand: true
+                        Icon
+                            icon: "desktop_windows"
+                            size: "16px"
+                            color: $icon
+                        Spacer
+                            expand: true
+                    Row
+                        widgetId: "emulator-web"
+                        expand: true
+                        height: "26px"
+                        alignItems: "center"
+                        justifyContent: "center"
+                        title: "Web"
+                        onTap: showWebPreview
+                        Spacer
+                            expand: true
+                        Icon
+                            icon: "language"
+                            size: "16px"
+                            color: $icon
+                        Spacer
+                            expand: true
+                    Row
+                        widgetId: "emulator-embedded"
+                        expand: true
+                        height: "26px"
+                        alignItems: "center"
+                        justifyContent: "center"
+                        title: "Embedded / IoT"
+                        onTap: showEmbeddedPreview
+                        Spacer
+                            expand: true
+                        Icon
+                            icon: "developer_board"
+                            size: "16px"
+                            color: $icon
+                        Spacer
+                            expand: true
+                // Device dropdown: the trigger shows the current device; the options follow the category icon picked above.
+                Column
+                    padding: "0 0 6px 0"
+                    Row
+                        widgetId: "device-dropdown"
+                        background: $bg3
+                        borderRadius: "4px"
+                        height: "28px"
+                        padding: "0 8px"
+                        gap: "6px"
+                        alignItems: "center"
+                        onTap: toggleDeviceMenu
+                        Text ""
+                            widgetId: "device-dropdown-label"
+                            bindText: AppStore.device_label
+                            fontSize: "12px"
+                            color: $text
+                        Spacer
+                        Icon
+                            icon: "expand_more"
+                            size: "14px"
+                            color: $icon
+                    Column
+                        widgetId: "device-menu"
+                        hidden: AppStore.device_menu_hidden
+                        background: $bg3
+                        borderRadius: "4px"
+                        margin: "2px 0 0 0"
+                        Row
+                            widgetId: "device-opt-1"
+                            hidden: AppStore.opt_1_hidden
+                            height: "28px"
+                            padding: "0 8px"
+                            alignItems: "center"
+                            onTap: pickDeviceOption1
+                            Text ""
+                                bindText: AppStore.opt_1_label
+                                fontSize: "12px"
+                                color: $text
+                        Row
+                            widgetId: "device-opt-2"
+                            hidden: AppStore.opt_2_hidden
+                            height: "28px"
+                            padding: "0 8px"
+                            alignItems: "center"
+                            onTap: pickDeviceOption2
+                            Text ""
+                                bindText: AppStore.opt_2_label
+                                fontSize: "12px"
+                                color: $text
+                        Row
+                            widgetId: "device-opt-3"
+                            hidden: AppStore.opt_3_hidden
+                            height: "28px"
+                            padding: "0 8px"
+                            alignItems: "center"
+                            onTap: pickDeviceOption3
+                            Text ""
+                                bindText: AppStore.opt_3_label
+                                fontSize: "12px"
+                                color: $text
+                        Row
+                            widgetId: "device-opt-4"
+                            hidden: AppStore.opt_4_hidden
+                            height: "28px"
+                            padding: "0 8px"
+                            alignItems: "center"
+                            onTap: pickDeviceOption4
+                            Text ""
+                                bindText: AppStore.opt_4_label
+                                fontSize: "12px"
+                                color: $text
+                        Row
+                            widgetId: "device-opt-5"
+                            hidden: AppStore.opt_5_hidden
+                            height: "28px"
+                            padding: "0 8px"
+                            alignItems: "center"
+                            onTap: pickDeviceOption5
+                            Text ""
+                                bindText: AppStore.opt_5_label
+                                fontSize: "12px"
+                                color: $text
+                Text ""
+                    widgetId: "emulator-renderer-badge"
+                    bindText: AppStore.device_theme
+                    style: caption
+                    color: $text-muted
+
+                // Emulator canvas viewport
+                Container
+                    widgetId: "emu-stage"
+                    background: "#0f172a"
+                    borderRadius: 12
+                    padding: "12px"
+                    margin: "0 0 6px 0"
+                    Column
+                        alignItems: "center"
+                        // One frame per device category; the selected category's frame is shown.
+                        Container
+                            widgetId: "emulator-device-frame"
+                            hidden: AppStore.emu_phone_hidden
+                            width: 220
+                            height: 400
+                            background: $emu-bg3
+                            borderRadius: 24
+                            padding: "10px"
+                            Column
+                                expand: true
+                                background: $emu-bg
+                                overflow: "hidden"
+                                Row
+                                    height: 22
+                                    background: $emu-bg2
+                                    padding: "0 8px"
+                                    alignItems: "center"
+                                    gap: "6px"
+                                    Row
+                                        hidden: AppStore.screen_mac_dots_hidden
+                                        gap: "4px"
+                                        Container
+                                            width: 8
+                                            height: 8
+                                            borderRadius: 4
+                                            background: "#ff5f57"
+                                        Container
+                                            width: 8
+                                            height: 8
+                                            borderRadius: 4
+                                            background: "#febc2e"
+                                        Container
+                                            width: 8
+                                            height: 8
+                                            borderRadius: 4
+                                            background: "#28c840"
+                                    Text ""
+                                        bindText: AppStore.screen_bar_text
+                                        fontSize: "10px"
+                                        color: $emu-text
+                                Container
+                                    expand: true
+                                    padding: "8px"
+                                    Text ""
+                                        widgetId: "emu-canvas-placeholder"
+                                        bindText: AppStore.device_label
+                                        fontSize: "11px"
+                                        color: $emu-text-muted
+                                Row
+                                    hidden: AppStore.screen_android_nav_hidden
+                                    height: 28
+                                    background: $emu-bg2
+                                    alignItems: "center"
+                                    Spacer
+                                    Icon
+                                        icon: "arrow_back"
+                                        size: "14px"
+                                        color: $emu-icon
+                                    Spacer
+                                    Icon
+                                        icon: "stop"
+                                        size: "14px"
+                                        color: $emu-icon
+                                    Spacer
+                                    Icon
+                                        icon: "search"
+                                        size: "14px"
+                                        color: $emu-icon
+                                    Spacer
+                                Row
+                                    hidden: AppStore.screen_ios_nav_hidden
+                                    height: 22
+                                    background: $emu-bg2
+                                    alignItems: "center"
+                                    Spacer
+                                    Container
+                                        width: 90
+                                        height: 4
+                                        borderRadius: 2
+                                        background: $emu-text
+                                    Spacer
+                        Container
+                            widgetId: "emulator-dual-frame"
+                            hidden: AppStore.emu_dual_hidden
+                            width: 260
+                            height: 340
+                            background: $emu-bg3
+                            borderRadius: 20
+                            Row
+                                gap: "4px"
+                                padding: "8px"
+                                Column
+                                    expand: true
+                                    background: $emu-bg
+                                    overflow: "hidden"
+                                    Row
+                                        height: 20
+                                        background: $emu-bg2
+                                        padding: "0 6px"
+                                        alignItems: "center"
+                                        Text ""
+                                            bindText: AppStore.screen_bar_text
+                                            fontSize: "10px"
+                                            color: $emu-text
+                                    Container
+                                        expand: true
+                                        padding: "6px"
+                                        Text ""
+                                            bindText: AppStore.device_label
+                                            fontSize: "10px"
+                                            color: $emu-text-muted
+                                Column
+                                    expand: true
+                                    background: $emu-bg
+                                    overflow: "hidden"
+                                    Row
+                                        height: 20
+                                        background: $emu-bg2
+                                        padding: "0 6px"
+                                        alignItems: "center"
+                                        Text ""
+                                            bindText: AppStore.screen_bar_text
+                                            fontSize: "10px"
+                                            color: $emu-text
+                                    Container
+                                        expand: true
+                        Container
+                            widgetId: "emulator-triple-frame"
+                            hidden: AppStore.emu_triple_hidden
+                            width: 260
+                            height: 300
+                            background: $emu-bg3
+                            borderRadius: 20
+                            Row
+                                gap: "4px"
+                                padding: "8px"
+                                Column
+                                    expand: true
+                                    background: $emu-bg
+                                    overflow: "hidden"
+                                    Row
+                                        height: 20
+                                        background: $emu-bg2
+                                        padding: "0 6px"
+                                        alignItems: "center"
+                                        Text ""
+                                            bindText: AppStore.screen_bar_text
+                                            fontSize: "10px"
+                                            color: $emu-text
+                                    Container
+                                        expand: true
+                                        padding: "6px"
+                                        Text ""
+                                            bindText: AppStore.device_label
+                                            fontSize: "10px"
+                                            color: $emu-text-muted
+                                Column
+                                    expand: true
+                                    background: $emu-bg
+                                    overflow: "hidden"
+                                    Row
+                                        height: 20
+                                        background: $emu-bg2
+                                        padding: "0 6px"
+                                        alignItems: "center"
+                                        Text ""
+                                            bindText: AppStore.screen_bar_text
+                                            fontSize: "10px"
+                                            color: $emu-text
+                                    Container
+                                        expand: true
+                                Column
+                                    expand: true
+                                    background: $emu-bg
+                                    overflow: "hidden"
+                                    Row
+                                        height: 20
+                                        background: $emu-bg2
+                                        padding: "0 6px"
+                                        alignItems: "center"
+                                        Text ""
+                                            bindText: AppStore.screen_bar_text
+                                            fontSize: "10px"
+                                            color: $emu-text
+                                    Container
+                                        expand: true
+                        Container
+                            widgetId: "emulator-tablet-frame"
+                            hidden: AppStore.emu_tablet_hidden
+                            width: 260
+                            height: 340
+                            background: $emu-bg3
+                            borderRadius: 16
+                            padding: "10px"
+                            Column
+                                expand: true
+                                background: $emu-bg
+                                overflow: "hidden"
+                                Row
+                                    height: 22
+                                    background: $emu-bg2
+                                    padding: "0 8px"
+                                    alignItems: "center"
+                                    Text ""
+                                        bindText: AppStore.screen_bar_text
+                                        fontSize: "10px"
+                                        color: $emu-text
+                                Container
+                                    expand: true
+                                    padding: "8px"
+                                    Text ""
+                                        bindText: AppStore.device_label
+                                        fontSize: "11px"
+                                        color: $emu-text-muted
+                                Row
+                                    hidden: AppStore.screen_android_nav_hidden
+                                    height: 28
+                                    background: $emu-bg2
+                                    alignItems: "center"
+                                    Spacer
+                                    Icon
+                                        icon: "arrow_back"
+                                        size: "14px"
+                                        color: $emu-icon
+                                    Spacer
+                                    Icon
+                                        icon: "stop"
+                                        size: "14px"
+                                        color: $emu-icon
+                                    Spacer
+                                    Icon
+                                        icon: "search"
+                                        size: "14px"
+                                        color: $emu-icon
+                                    Spacer
+                                Row
+                                    hidden: AppStore.screen_ios_nav_hidden
+                                    height: 22
+                                    background: $emu-bg2
+                                    alignItems: "center"
+                                    Spacer
+                                    Container
+                                        width: 90
+                                        height: 4
+                                        borderRadius: 2
+                                        background: $emu-text
+                                    Spacer
+                        Container
+                            widgetId: "emulator-desktop-frame"
+                            hidden: AppStore.emu_desktop_hidden
+                            width: 300
+                            height: 190
+                            background: $emu-bg3
+                            borderRadius: 8
+                            padding: "10px"
+                            Column
+                                expand: true
+                                background: $emu-bg
+                                overflow: "hidden"
+                                Row
+                                    height: 22
+                                    background: $emu-bg2
+                                    padding: "0 8px"
+                                    alignItems: "center"
+                                    gap: "6px"
+                                    Row
+                                        hidden: AppStore.screen_mac_dots_hidden
+                                        gap: "4px"
+                                        Container
+                                            width: 8
+                                            height: 8
+                                            borderRadius: 4
+                                            background: "#ff5f57"
+                                        Container
+                                            width: 8
+                                            height: 8
+                                            borderRadius: 4
+                                            background: "#febc2e"
+                                        Container
+                                            width: 8
+                                            height: 8
+                                            borderRadius: 4
+                                            background: "#28c840"
+                                    Text ""
+                                        bindText: AppStore.screen_bar_text
+                                        fontSize: "10px"
+                                        color: $emu-text
+                                Container
+                                    expand: true
+                                    padding: "8px"
+                                    Text ""
+                                        bindText: AppStore.device_label
+                                        fontSize: "11px"
+                                        color: $emu-text-muted
+                        Container
+                            widgetId: "emulator-web-frame"
+                            hidden: AppStore.emu_web_hidden
+                            width: 300
+                            height: 220
+                            background: $emu-bg3
+                            borderRadius: 8
+                            padding: "10px"
+                            Column
+                                expand: true
+                                background: $emu-bg
+                                overflow: "hidden"
+                                Row
+                                    height: 22
+                                    background: $emu-bg2
+                                    padding: "0 8px"
+                                    alignItems: "center"
+                                    Text ""
+                                        bindText: AppStore.screen_bar_text
+                                        fontSize: "10px"
+                                        color: $emu-text
+                                Container
+                                    expand: true
+                                    padding: "8px"
+                                    Text ""
+                                        bindText: AppStore.device_label
+                                        fontSize: "11px"
+                                        color: $emu-text-muted
+                        Container
+                            widgetId: "emulator-embedded-frame"
+                            hidden: AppStore.emu_embedded_hidden
+                            width: 240
+                            height: 160
+                            background: $emu-bg3
+                            borderRadius: 8
+                            padding: "10px"
+                            Column
+                                expand: true
+                                background: $emu-bg
+                                overflow: "hidden"
+                                Row
+                                    height: 22
+                                    background: $emu-bg2
+                                    padding: "0 8px"
+                                    alignItems: "center"
+                                    Text ""
+                                        bindText: AppStore.screen_bar_text
+                                        fontSize: "10px"
+                                        color: $emu-text
+                                Container
+                                    expand: true
+                                    padding: "8px"
+                                    Text ""
+                                        bindText: AppStore.device_label
+                                        fontSize: "11px"
+                                        color: $emu-text-muted
+
+                // FPS / jank stats bar
+                Row
+                    background: $bg3
+                    borderRadius: "4px"
+                    height: "28px"
+                    padding: "0 8px"
+                    gap: "6px"
+                    alignItems: "stretch"
+                    Button ""
+                        widgetId: "emu-fullscreen-open"
+                        title: "Full screen"
+                        expand: true
+                        padding: "2px 6px"
+                        border: "none"
+                        color: $text
+                        onTap: openEmulatorFullscreen
+                        Icon
+                            icon: "fullscreen"
+                            size: "16px"
+                            color: $icon
+                    Button "Hot Reload"
+                        widgetId: "stats-hot-reload"
+                        expand: true
+                        fontSize: "11px"
+                        padding: "1px 6px"
+                        color: $text
+                        onTap: reloadEmulatorState
+                        Icon
+                            icon: "bolt"
+                            size: "12px"
+                            color: "amber.400"
+

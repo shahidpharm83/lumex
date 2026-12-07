@@ -1,0 +1,39 @@
+module lumex_ide.shared.models
+
+class AppInfo
+    name: String
+    version: String
+    fps_cap: Int
+    edition: String
+
+class FileEntry
+    path: String
+    name: String
+    is_dir: Bool
+
+class TutorialLesson
+    id: String
+    title: String
+    level: String
+    done: Bool
+    score: Int
+
+class AgentMessage
+    role: String
+    content: String
+    timestamp: String
+
+class DeviceProfile
+    name: String
+    platform: String
+    width: Int
+    height: Int
+    dpi: Int
+    fps: Int
+
+class BuildResult
+    success: Bool
+    platform: String
+    output: String
+    ast_nodes: Int
+    errors: List<String>

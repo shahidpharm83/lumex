@@ -1,6 +1,22 @@
 node_modules/
 sdk-rust/target/
+lumex_projects/lumex_tutorial/build/
+lumex_projects/lumex_tutorial/windows/target/
 dist-electron/
 dist-web/
 *.log
 .DS_Store
+.env
+.lumex-agent-index.json
+.lumex-agent-usage.json
+.env.tmp
+
+# Build output, emulator images and Android SDK downloads (large and machine-specific)
+dist/
+sdk-rust/virtual-devices/
+sdk-rust/sdk-rust/
+sdk-rust/android-app/target/
+sdk-rust/android-app/build/
+lumex_projects/*/build/
+lumex_projects/*/dist/
+*.keystore

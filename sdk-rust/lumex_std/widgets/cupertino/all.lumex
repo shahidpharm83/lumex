@@ -1,0 +1,578 @@
+module lumex.widgets.cupertino
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — CUPERTINO (iOS / macOS) WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── App & Theme ─────────────────────────────────────────────────────────────
+widget CupertinoApp
+    prop navigatorKey: GlobalKey<NavigatorState>?
+    prop home: Widget?
+    prop theme: CupertinoThemeData?
+    prop routes: Map<String, Fn(BuildContext) -> Widget> = {}
+    prop initialRoute: String?
+    prop navigatorObservers: List<NavigatorObserver> = []
+    prop builder: Fn(BuildContext, Widget) -> Widget?
+    prop title: String = ""
+    prop onGenerateTitle: Fn(BuildContext) -> String?
+    prop color: Color?
+    prop locale: Locale?
+    prop localizationsDelegates: Iterable<LocalizationsDelegate>?
+    prop supportedLocales: Iterable<Locale> = [Locale("en", "US")]
+    prop showPerformanceOverlay: Bool = false
+    prop showSemanticsDebugger: Bool = false
+    prop debugShowCheckedModeBanner: Bool = true
+    prop shortcuts: Map<ShortcutActivator, Intent>?
+    prop actions: Map<Type, Action<Intent>>?
+    prop restorationScopeId: String?
+    prop scrollBehavior: ScrollBehavior?
+    prop useInheritedMediaQuery: Bool = false
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+    event onUnknownRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+widget CupertinoTheme
+    required prop data: CupertinoThemeData
+    required prop child: Widget
+
+// ─── Scaffold & Navigation ───────────────────────────────────────────────────
+widget CupertinoPageScaffold
+    required prop child: Widget
+    prop navigationBar: ObstructingPreferredSizeWidget?
+    prop backgroundColor: Color?
+    prop resizeToAvoidBottomInset: Bool = true
+
+widget CupertinoTabScaffold
+    required prop tabBar: CupertinoTabBar
+    required prop tabBuilder: Fn(BuildContext, Int) -> Widget
+    prop controller: CupertinoTabController?
+    prop backgroundColor: Color?
+    prop resizeToAvoidBottomInset: Bool = true
+
+widget CupertinoTabView
+    prop defaultTitle: String?
+    prop navigatorKey: GlobalKey<NavigatorState>?
+    prop routes: Map<String, Fn(BuildContext) -> Widget>?
+    prop navigatorObservers: List<NavigatorObserver> = []
+    prop restorationScopeId: String?
+    event builder: Fn(BuildContext) -> Widget?
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+    event onUnknownRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+widget CupertinoTabBar
+    required prop items: List<BottomNavigationBarItem>
+    prop currentIndex: Int = 0
+    prop backgroundColor: Color?
+    prop activeColor: Color?
+    prop inactiveColor: Color = CupertinoColors.inactiveGray
+    prop iconSize: Float = 30.0
+    prop height: Float = 50.0
+    prop border: Border? = Border(top: BorderSide(color: Color(0x4C000000), width: 0.0))
+    event onTap: Fn(Int) -> Void?
+
+widget CupertinoNavigationBar
+    prop leading: Widget?
+    prop automaticallyImplyLeading: Bool = true
+    prop automaticallyImplyMiddle: Bool = true
+    prop previousPageTitle: String?
+    prop middle: Widget?
+    prop trailing: Widget?
+    prop border: Border? = Border(bottom: BorderSide(color: Color(0x4C000000), width: 0.0))
+    prop backgroundColor: Color?
+    prop brightness: Brightness?
+    prop padding: EdgeInsetsDirectional?
+    prop transitionBetweenRoutes: Bool = true
+    prop heroTag: Object = _HeroTag(null)
+
+widget CupertinoNavigationBarBackButton
+    prop color: Color?
+    prop previousPageTitle: String?
+    event onPressed: Fn() -> Void?
+
+widget CupertinoSliverNavigationBar
+    prop largeTitle: Widget?
+    prop leading: Widget?
+    prop automaticallyImplyLeading: Bool = true
+    prop automaticallyImplyTitle: Bool = true
+    prop alwaysShowMiddle: Bool = true
+    prop previousPageTitle: String?
+    prop middle: Widget?
+    prop trailing: Widget?
+    prop border: Border? = Border(bottom: BorderSide(color: Color(0x4C000000), width: 0.0))
+    prop backgroundColor: Color?
+    prop brightness: Brightness?
+    prop padding: EdgeInsetsDirectional?
+    prop transitionBetweenRoutes: Bool = true
+    prop heroTag: Object = _HeroTag(null)
+    prop stretch: Bool = false
+
+// ─── Buttons ─────────────────────────────────────────────────────────────────
+widget CupertinoButton
+    required prop child: Widget
+    prop padding: EdgeInsetsGeometry?
+    prop color: Color?
+    prop disabledColor: Color = CupertinoColors.quaternarySystemFill
+    prop minSize: Float? = kMinInteractiveDimensionCupertino
+    prop pressedOpacity: Float? = 0.4
+    prop borderRadius: BorderRadius? = BorderRadius.all(Radius.circular(8.0))
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop sizeStyle: CupertinoButtonSize = CupertinoButtonSize.medium
+    prop enabled: Bool = true
+    event onPressed: Fn() -> Void?
+
+widget CupertinoIconButton
+    required prop icon: Widget
+    prop color: Color?
+    prop disabledColor: Color?
+    prop minSize: Float = kMinInteractiveDimensionCupertino
+    prop padding: EdgeInsetsGeometry = EdgeInsets.all(8.0)
+    prop alignment: AlignmentGeometry = Alignment.center
+    event onPressed: Fn() -> Void?
+
+// ─── Controls ────────────────────────────────────────────────────────────────
+widget CupertinoSwitch
+    required prop value: Bool
+    prop activeTrackColor: Color?
+    prop inactiveTrackColor: Color?
+    prop thumbColor: Color?
+    prop focusColor: Color?
+    prop trackColor: Color?
+    prop activeColor: Color?
+    prop onFocusChange: Fn(Bool) -> Void?
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop applyTheme: Bool?
+    prop mouseCursor: MouseCursor = SystemMouseCursors.click
+    required event onChanged: Fn(Bool) -> Void?
+
+widget CupertinoSlider
+    required prop value: Float
+    prop min: Float = 0.0
+    prop max: Float = 1.0
+    prop divisions: Int?
+    prop activeColor: Color?
+    prop thumbColor: Color = CupertinoColors.white
+    prop enabled: Bool = true
+    event onChanged: Fn(Float) -> Void?
+    event onChangeStart: Fn(Float) -> Void?
+    event onChangeEnd: Fn(Float) -> Void?
+
+widget CupertinoCheckbox
+    required prop value: Bool?
+    prop tristate: Bool = false
+    prop activeColor: Color?
+    prop checkColor: Color?
+    prop focusColor: Color?
+    prop inactiveColor: Color?
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    required event onChanged: Fn(Bool) -> Void?
+
+widget CupertinoRadio<T>
+    required prop value: T
+    required prop groupValue: T?
+    prop toggleable: Bool = false
+    prop activeColor: Color?
+    prop inactiveColor: Color?
+    prop focusColor: Color?
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    prop useCheckmarkStyle: Bool = false
+    event onChanged: Fn(T) -> Void?
+
+// ─── Text Fields ─────────────────────────────────────────────────────────────
+widget CupertinoTextField
+    prop controller: TextEditingController?
+    prop focusNode: FocusNode?
+    prop undoController: UndoHistoryController?
+    prop decoration: BoxDecoration? = BoxDecoration(border: Border.all(color: CupertinoColors.lightBackgroundGray), borderRadius: BorderRadius.all(Radius.circular(5.0)))
+    prop padding: EdgeInsetsGeometry = EdgeInsets.fromLTRB(6.0, 7.0, 6.0, 7.0)
+    prop placeholder: String?
+    prop placeholderStyle: TextStyle = TextStyle(fontWeight: FontWeight.w400, color: CupertinoColors.placeholderText)
+    prop prefix: Widget?
+    prop prefixMode: OverlayVisibilityMode = OverlayVisibilityMode.always
+    prop suffix: Widget?
+    prop suffixMode: OverlayVisibilityMode = OverlayVisibilityMode.editing
+    prop clearButtonMode: OverlayVisibilityMode = OverlayVisibilityMode.never
+    prop clearButtonSemanticLabel: String?
+    prop keyboardType: TextInputType?
+    prop textInputAction: TextInputAction?
+    prop textCapitalization: TextCapitalization = TextCapitalization.none
+    prop style: TextStyle?
+    prop strutStyle: StrutStyle?
+    prop textAlign: TextAlign = TextAlign.start
+    prop textAlignVertical: TextAlignVertical?
+    prop textDirection: TextDirection?
+    prop readOnly: Bool = false
+    prop showCursor: Bool?
+    prop autofocus: Bool = false
+    prop obscuringCharacter: String = "•"
+    prop obscureText: Bool = false
+    prop autocorrect: Bool = true
+    prop smartDashesType: SmartDashesType?
+    prop smartQuotesType: SmartQuotesType?
+    prop enableSuggestions: Bool = true
+    prop maxLines: Int? = 1
+    prop minLines: Int?
+    prop expands: Bool = false
+    prop maxLength: Int?
+    prop maxLengthEnforcement: MaxLengthEnforcement?
+    prop inputFormatters: List<TextInputFormatter>?
+    prop enabled: Bool?
+    prop cursorWidth: Float = 2.0
+    prop cursorHeight: Float?
+    prop cursorRadius: Radius = Radius.circular(2.0)
+    prop cursorOpacityAnimates: Bool = true
+    prop cursorColor: Color?
+    prop selectionHeightStyle: ui.BoxHeightStyle = ui.BoxHeightStyle.tight
+    prop selectionWidthStyle: ui.BoxWidthStyle = ui.BoxWidthStyle.tight
+    prop keyboardAppearance: Brightness?
+    prop scrollPadding: EdgeInsets = EdgeInsets.all(20.0)
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop enableInteractiveSelection: Bool?
+    prop selectionControls: TextSelectionControls?
+    prop scrollController: ScrollController?
+    prop scrollPhysics: ScrollPhysics?
+    prop autofillHints: Iterable<String>?
+    prop contentInsertionConfiguration: ContentInsertionConfiguration?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop restorationId: String?
+    prop scribbleEnabled: Bool = true
+    prop enableIMEPersonalizedLearning: Bool = true
+    prop contextMenuBuilder: Fn(BuildContext, EditableTextState) -> Widget?
+    prop spellCheckConfiguration: SpellCheckConfiguration?
+    event onChanged: Fn(String) -> Void?
+    event onEditingComplete: Fn() -> Void?
+    event onSubmitted: Fn(String) -> Void?
+    event onTap: Fn() -> Void?
+    event onTapOutside: Fn(PointerDownEvent) -> Void?
+
+widget CupertinoTextFormFieldRow
+    prop controller: TextEditingController?
+    prop prefix: Widget?
+    prop padding: EdgeInsetsGeometry = EdgeInsets.symmetric(horizontal: 16.0)
+    prop validator: Fn(String) -> String?
+    prop autovalidateMode: AutovalidateMode?
+    prop initialValue: String?
+    prop focusNode: FocusNode?
+    prop decoration: BoxDecoration?
+    prop keyboardType: TextInputType?
+    prop textCapitalization: TextCapitalization = TextCapitalization.none
+    prop textInputAction: TextInputAction?
+    prop style: TextStyle?
+    prop textAlign: TextAlign = TextAlign.start
+    prop textAlignVertical: TextAlignVertical?
+    prop autofocus: Bool = false
+    prop readOnly: Bool = false
+    prop showCursor: Bool?
+    prop obscureText: Bool = false
+    prop autocorrect: Bool = true
+    prop maxLines: Int? = 1
+    prop minLines: Int?
+    prop expands: Bool = false
+    prop maxLength: Int?
+    prop enabled: Bool?
+    prop cursorWidth: Float = 2.0
+    prop cursorHeight: Float?
+    prop cursorColor: Color?
+    prop keyboardAppearance: Brightness?
+    prop scrollPadding: EdgeInsets = EdgeInsets.all(20.0)
+    prop enableInteractiveSelection: Bool = true
+    prop selectionControls: TextSelectionControls?
+    prop autofillHints: Iterable<String>?
+    prop restorationId: String?
+    event onChanged: Fn(String) -> Void?
+    event onEditingComplete: Fn() -> Void?
+    event onFieldSubmitted: Fn(String) -> Void?
+    event onSaved: Fn(String) -> Void?
+    event onTap: Fn() -> Void?
+
+// ─── Pickers ─────────────────────────────────────────────────────────────────
+widget CupertinoDatePicker
+    prop mode: CupertinoDatePickerMode = CupertinoDatePickerMode.dateAndTime
+    required prop onDateTimeChanged: Fn(DateTime) -> Void
+    prop initialDateTime: DateTime?
+    prop minimumDate: DateTime?
+    prop maximumDate: DateTime?
+    prop minimumYear: Int = 1
+    prop maximumYear: Int?
+    prop minuteInterval: Int = 1
+    prop use24hFormat: Bool = false
+    prop dateOrder: DatePickerDateOrder?
+    prop backgroundColor: Color?
+    prop showDayOfWeek: Bool = false
+    prop itemExtent: Float = _kItemExtent
+
+widget CupertinoTimerPicker
+    prop mode: CupertinoTimerPickerMode = CupertinoTimerPickerMode.hms
+    prop initialTimerDuration: Duration = Duration.zero
+    prop minuteInterval: Int = 1
+    prop secondInterval: Int = 1
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop backgroundColor: Color?
+    prop itemExtent: Float = _kItemExtent
+    required event onTimerDurationChanged: Fn(Duration) -> Void
+
+widget CupertinoPicker
+    prop diameterRatio: Float = _kDefaultDiameterRatio
+    prop backgroundColor: Color?
+    prop offAxisFraction: Float = 0.0
+    prop useMagnifier: Bool = false
+    prop magnification: Float = 1.0
+    prop scrollController: FixedExtentScrollController?
+    prop squeeze: Float = _kSqueeze
+    required prop itemExtent: Float
+    prop looping: Bool = false
+    prop selectionOverlay: Widget? = CupertinoPickerDefaultSelectionOverlay()
+    required prop children: List<Widget>
+    required event onSelectedItemChanged: Fn(Int) -> Void
+
+// ─── Dialogs & Sheets ────────────────────────────────────────────────────────
+widget CupertinoAlertDialog
+    prop title: Widget?
+    prop content: Widget?
+    prop actions: List<Widget> = []
+    prop scrollController: ScrollController?
+    prop actionScrollController: ScrollController?
+    prop insetAnimationDuration: Duration = Duration(milliseconds: 100)
+    prop insetAnimationCurve: Curve = Curves.decelerate
+
+widget CupertinoDialog
+    prop title: Widget?
+    prop content: Widget?
+    prop actions: List<Widget> = []
+    prop backgroundColor: Color?
+    prop dividerColor: Color?
+    prop insetAnimationDuration: Duration = Duration(milliseconds: 100)
+    prop insetAnimationCurve: Curve = Curves.decelerate
+
+widget CupertinoDialogAction
+    prop isDefaultAction: Bool = false
+    prop isDestructiveAction: Bool = false
+    prop textStyle: TextStyle?
+    prop child: Widget?
+    event onPressed: Fn() -> Void?
+
+widget CupertinoActionSheet
+    prop title: Widget?
+    prop message: Widget?
+    prop actions: List<Widget>?
+    prop messageScrollController: ScrollController?
+    prop actionScrollController: ScrollController?
+    prop cancelButton: Widget?
+
+widget CupertinoActionSheetAction
+    prop isDefaultAction: Bool = false
+    prop isDestructiveAction: Bool = false
+    required prop child: Widget
+    required event onPressed: Fn() -> Void
+
+widget CupertinoPopupSurface
+    prop isSurfacePainted: Bool = true
+    prop child: Widget?
+
+// ─── Indicators & Lists ──────────────────────────────────────────────────────
+widget CupertinoActivityIndicator
+    prop animating: Bool = true
+    prop radius: Float = _kDefaultIndicatorRadius
+    prop color: Color?
+
+widget CupertinoListSection
+    prop children: List<Widget>?
+    prop header: Widget?
+    prop footer: Widget?
+    prop margin: EdgeInsetsGeometry?
+    prop backgroundColor: Color = CupertinoColors.systemGroupedBackground
+    prop decoration: BoxDecoration?
+    prop clipBehavior: Clip = Clip.none
+    prop dividerMargin: Float = _kBaseDividerMargin
+    prop additionalDividerMargin: Float?
+    prop topMargin: Float?
+    prop hasLeading: Bool = true
+    prop separatorColor: Color?
+    prop type: CupertinoListSectionType = CupertinoListSectionType.insetGrouped
+
+widget CupertinoListTile
+    required prop title: Widget
+    prop subtitle: Widget?
+    prop additionalInfo: Widget?
+    prop leading: Widget?
+    prop leadingSize: Float = _kLeadingSize
+    prop leadingToTitle: Float = _kLeadingToTitle
+    prop trailing: Widget?
+    prop padding: EdgeInsetsGeometry?
+    prop backgroundColor: Color?
+    prop backgroundColorActivated: Color?
+    prop enabled: Bool = true
+    event onTap: Fn() -> Void?
+
+// ─── Context Menu ─────────────────────────────────────────────────────────────
+widget CupertinoContextMenu
+    required prop child: Widget
+    required prop actions: List<Widget>
+    prop enableHapticFeedback: Bool = false
+    prop previewBuilder: Fn(BuildContext, Animation<Float>, Widget) -> Widget?
+
+widget CupertinoContextMenuAction
+    required prop child: Widget
+    prop isDefaultAction: Bool = false
+    prop isDestructiveAction: Bool = false
+    prop trailingIcon: IconData?
+    event onPressed: Fn() -> Void?
+
+// ─── Misc Cupertino ───────────────────────────────────────────────────────────
+widget CupertinoFormSection
+    prop header: Widget?
+    prop footer: Widget?
+    prop margin: EdgeInsetsGeometry = EdgeInsets.zero
+    prop clipBehavior: Clip = Clip.none
+    prop decoration: BoxDecoration?
+    prop backgroundColor: Color?
+    required prop children: List<Widget>
+
+widget CupertinoFormRow
+    required prop child: Widget
+    prop prefix: Widget?
+    prop padding: EdgeInsetsGeometry?
+    prop helper: Widget?
+    prop error: Widget?
+
+widget CupertinoScrollbar
+    required prop child: Widget
+    prop controller: ScrollController?
+    prop thumbVisibility: Bool?
+    prop thickness: Float?
+    prop thicknessWhileDragging: Float = CupertinoScrollbar.defaultThicknessWhileDragging
+    prop radius: Radius?
+    prop radiusWhileDragging: Radius = CupertinoScrollbar.defaultRadiusWhileDragging
+    prop notificationPredicate: Fn(ScrollNotification) -> Bool = defaultScrollNotificationPredicate
+    prop scrollbarOrientation: ScrollbarOrientation?
+
+widget CupertinoSearchTextField
+    prop controller: TextEditingController?
+    prop focusNode: FocusNode?
+    prop decoration: BoxDecoration?
+    prop backgroundColor: Color?
+    prop borderRadius: BorderRadius? = BorderRadius.all(Radius.circular(10.0))
+    prop itemColor: Color = CupertinoColors.secondaryLabel
+    prop itemSize: Float = 20.0
+    prop prefixInsets: EdgeInsetsGeometry = EdgeInsetsDirectional.fromSTEB(6.0, 0.0, 0.0, 4.0)
+    prop prefixIcon: Widget = Icon(CupertinoIcons.search)
+    prop suffixInsets: EdgeInsetsGeometry = EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 5.0, 2.0)
+    prop suffixIcon: Icon = Icon(CupertinoIcons.xmark_circle_fill)
+    prop suffixMode: OverlayVisibilityMode = OverlayVisibilityMode.editing
+    prop placeholder: String?
+    prop placeholderStyle: TextStyle?
+    prop style: TextStyle?
+    prop autofocus: Bool = false
+    prop autocorrect: Bool = true
+    prop enabled: Bool?
+    prop restorationId: String?
+    prop smartQuotesType: SmartQuotesType = SmartQuotesType.disabled
+    prop smartDashesType: SmartDashesType = SmartDashesType.disabled
+    event onChanged: Fn(String) -> Void?
+    event onSubmitted: Fn(String) -> Void?
+    event onTap: Fn() -> Void?
+
+widget CupertinoSlidingSegmentedControl<T>
+    required prop groupValue: T?
+    required prop children: Map<T, Widget>
+    prop thumbColor: Color = CupertinoColors.tertiarySystemFill
+    prop backgroundColor: Color = CupertinoColors.tertiarySystemFill
+    prop padding: EdgeInsets = EdgeInsets.symmetric(vertical: 2.0, horizontal: 3.0)
+    event onValueChanged: Fn(T) -> Void?
+
+widget CupertinoSegmentedControl<T>
+    required prop children: Map<T, Widget>
+    required prop groupValue: T?
+    prop unselectedColor: Color?
+    prop selectedColor: Color?
+    prop borderColor: Color?
+    prop pressedColor: Color?
+    prop padding: EdgeInsets?
+    event onValueChanged: Fn(T) -> Void?
+
+widget CupertinoPageTransition
+    required prop primaryRouteAnimation: Animation<Float>
+    required prop secondaryRouteAnimation: Animation<Float>
+    required prop linearTransition: Bool
+    required prop child: Widget
+
+widget CupertinoFullscreenDialogTransition
+    required prop primaryRouteAnimation: Animation<Float>
+    required prop secondaryRouteAnimation: Animation<Float>
+    required prop child: Widget
+    required prop linearTransition: Bool
+
+// ─── Text Selection & Magnification ──────────────────────────────────────────
+
+widget CupertinoAdaptiveTextSelectionToolbar
+    required prop anchors: TextSelectionToolbarAnchors
+    prop buttonItems: List<ContextMenuButtonItem>?
+    prop children: List<Widget>?
+
+widget CupertinoDesktopTextSelectionToolbar
+    required prop anchor: Offset
+    required prop children: List<Widget>
+
+widget CupertinoDesktopTextSelectionToolbarButton
+    required prop child: Widget
+    prop onPressed: Fn() -> Void?
+
+widget CupertinoTextSelectionToolbar
+    required prop anchorAbove: Offset
+    required prop anchorBelow: Offset
+    required prop children: List<Widget>
+
+widget CupertinoTextSelectionToolbarButton
+    required prop child: Widget
+    prop onPressed: Fn() -> Void?
+
+widget CupertinoSpellCheckSuggestionsToolbar
+    required prop anchors: TextSelectionToolbarAnchors
+    required prop buttonItems: List<ContextMenuButtonItem>
+
+widget CupertinoMagnifier
+    required prop controller: MagnifierController
+    required prop magnifierInfo: ValueNotifier<MagnifierInfo>
+    prop additionalFocalPointOffset: Offset = Offset.zero
+    prop borderRadius: BorderRadius = BorderRadius.circular(12.0)
+    prop size: Size = Size(80.0, 50.0)
+
+widget CupertinoTextMagnifier
+    required prop magnifierInfo: ValueNotifier<MagnifierInfo>
+    prop controller: MagnifierController?
+
+// ─── Scroll & Refresh ────────────────────────────────────────────────────────
+
+widget CupertinoSliverRefreshControl
+    prop refreshTriggerPullDistance: Float = 100.0
+    prop refreshIndicatorExtent: Float = 60.0
+    prop builder: Fn(BuildContext, RefreshIndicatorMode, Float, Float, Float) -> Widget?
+    event onRefresh: Fn() -> Future<Void>?
+
+enum RefreshIndicatorMode
+    Inactive
+    Drag
+    Armed
+    Refresh
+    Done
+
+// ─── List Tile Accessories ───────────────────────────────────────────────────
+
+widget CupertinoListTileChevron
+
+// ─── Picker Overlay ──────────────────────────────────────────────────────────
+
+widget CupertinoPickerDefaultSelectionOverlay
+    prop background: Color = CupertinoColors.tertiarySystemFill
+
+// ─── Interface Level ──────────────────────────────────────────────────────────
+
+widget CupertinoUserInterfaceLevel
+    required prop data: CupertinoUserInterfaceLevelData
+    required prop child: Widget
+
+enum CupertinoUserInterfaceLevelData
+    Base
+    Elevated

@@ -1,0 +1,15 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_database_connect_json(engine: String, connection: String) -> String
+    return "{" + b_json_pair("engine", engine) + "," + b_json_pair("connection", connection) + "}"
+
+pub fn b_database_query_json(query: String, read_only: Bool) -> String
+    return "{" + b_json_pair("query", query) + "," + b_json_pair("read_only", b_json_bool(read_only)) + "}"
+
+pub fn b_database_result_json(rows: Int, engine: String) -> String
+    return "{" + b_json_pair("rows", str(rows)) + "," + b_json_pair("engine", engine) + "}"
+
+pub fn b_database_routes() -> String
+    return "POST /api/db/connect, POST /api/db/query, POST /api/db/seed, POST /api/db/backup"

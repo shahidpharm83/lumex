@@ -1,0 +1,33 @@
+module lumex_ide.frontend.widgets.ide.panels.diagnostics
+
+ui DiagnosticsPanel
+    Card
+        widgetId: "diagnostics-panel"
+        Column
+            widgetId: "diagnostics-content"
+            Text "DIAGNOSTICS & REFERENCE"
+                widgetId: "diagnostics-title"
+                style: bodyMedium
+            Text "LSP problems 0 · warnings 0 · 1,200 SDK symbols indexed"
+                widgetId: "diagnostics-summary"
+                style: caption
+            Wrap
+                widgetId: "diagnostics-actions"
+                Button "Run LSP"
+                    widgetId: "diagnostics-run"
+                    onTap: runDiagnostics
+                Button "Format Document"
+                    widgetId: "diagnostics-format"
+                    onTap: formatDocument
+                Button "Symbol Reference"
+                    widgetId: "diagnostics-symbols"
+                    onTap: showSdkReference
+                Button "API Test"
+                    widgetId: "diagnostics-api"
+                    onTap: runApiTest
+                Button "Security Check"
+                    widgetId: "diagnostics-security"
+                    onTap: runSecurityCheck
+                Button "Backend Routes"
+                    widgetId: "diagnostics-routes"
+                    onTap: showBackendRoutes

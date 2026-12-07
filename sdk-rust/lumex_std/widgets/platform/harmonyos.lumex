@@ -1,0 +1,633 @@
+module lumex.widgets.platform.harmonyos
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — HARMONYOS PLATFORM ADAPTER
+// ArkUI / ArkTS / OpenHarmony Design Language
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum HarmonyColorMode
+    System
+    Light
+    Dark
+
+enum HarmonyDeviceType
+    Phone
+    Tablet
+    TV
+    Wearable
+    Foldable
+    PC
+
+store HarmonyTheme
+    var colorMode: HarmonyColorMode = HarmonyColorMode.System
+    var deviceType: HarmonyDeviceType = HarmonyDeviceType.Phone
+    // HarmonyOS color tokens (Design Language System)
+    var brand: Color = Color(0xFF1E7BF7)
+    var warning: Color = Color(0xFFFF7D23)
+    var alert: Color = Color(0xFFFA2A2D)
+    var confirm: Color = Color(0xFF30D158)
+    var link: Color = Color(0xFF1E7BF7)
+    // Neutral palette
+    var black: Color = Color(0xFF000000)
+    var white: Color = Color(0xFFFFFFFF)
+    var neutralGray1: Color = Color(0xFFF1F3F5)
+    var neutralGray2: Color = Color(0xFFE6E8EB)
+    var neutralGray3: Color = Color(0xFFBEC2CC)
+    var neutralGray4: Color = Color(0xFF999FAB)
+    var neutralGray5: Color = Color(0xFF666B77)
+    var neutralGray6: Color = Color(0xFF404650)
+    var neutralGray7: Color = Color(0xFF1A1E24)
+    // Typography
+    var fontFamilyChinese: String = "HarmonyOS Sans SC"
+    var fontFamilyLatin: String = "HarmonyOS Sans"
+
+widget HarmonyApp
+    required prop child: Widget
+    prop theme: HarmonyTheme?
+    prop colorMode: HarmonyColorMode = HarmonyColorMode.System
+    prop title: String = ""
+    prop routes: Map<String, Fn(BuildContext) -> Widget> = {}
+    prop locale: Locale?
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+// ArkUI Navigation (HarmonyOS 4.0+)
+widget HarmonyNavigation
+    prop navDestination: Widget?
+    prop title: Widget?
+    prop menus: List<Widget> = []
+    prop toolBar: HarmonyToolBar?
+    prop navBarWidth: Float?
+    prop hideNavBar: Bool = false
+    prop hideTitleBar: Bool = false
+    prop hideBackButton: Bool = false
+    prop backButtonIcon: Widget?
+    prop splitRatio: Float?
+    prop mode: HarmonyNavigationMode = HarmonyNavigationMode.auto
+
+enum HarmonyNavigationMode
+    Stack
+    Split
+    Auto
+
+widget HarmonyNavRouter
+    required prop child: Widget
+    prop navDestination: Widget?
+    prop mode: HarmonyRouterMode = HarmonyRouterMode.standard
+
+enum HarmonyRouterMode
+    Standard
+    Single
+
+// ArkUI TabsController
+widget HarmonyTabs
+    required prop items: List<HarmonyTabItem>
+    prop barPosition: HarmonyBarPosition = HarmonyBarPosition.start
+    prop vertical: Bool = false
+    prop scrollable: Bool = true
+    prop animationDuration: Float = 200
+    prop controller: HarmonyTabsController?
+    event onChange: Fn(Int) -> Void?
+
+widget HarmonyTabItem
+    required prop label: String
+    required prop child: Widget
+    prop icon: Widget?
+    prop iconSelected: Widget?
+
+enum HarmonyBarPosition
+    Start
+    End
+
+// ArkUI Button
+widget HarmonyButton
+    required prop label: String
+    prop type: HarmonyButtonType = HarmonyButtonType.normal
+    prop stateEffect: Bool = true
+    prop enabled: Bool = true
+    prop icon: Widget?
+    prop backgroundColor: Color?
+    prop fontColor: Color?
+    prop fontSize: Float?
+    prop borderRadius: Float?
+    event onClick: Fn() -> Void?
+
+enum HarmonyButtonType
+    Normal
+    Capsule
+    Circle
+    Custom
+
+// ArkUI Toggle
+widget HarmonyToggle
+    required prop value: Bool
+    prop type: HarmonyToggleType = HarmonyToggleType.switch_
+    prop selectedColor: Color?
+    prop switchPointColor: Color?
+    event onChange: Fn(Bool) -> Void?
+
+enum HarmonyToggleType
+    Checkbox
+    Switch
+    Button
+
+// ArkUI Radio
+widget HarmonyRadio
+    required prop value: String
+    required prop group: String
+    prop checked: Bool = false
+    event onChange: Fn(Bool) -> Void?
+
+// ArkUI Slider
+widget HarmonySlider
+    required prop value: Float
+    prop min: Float = 0.0
+    prop max: Float = 100.0
+    prop step: Float = 1.0
+    prop style: HarmonySliderStyle = HarmonySliderStyle.outset
+    prop showSteps: Bool = false
+    prop showTips: Bool = false
+    prop vertical: Bool = false
+    prop blockColor: Color?
+    prop trackColor: Color?
+    prop selectedColor: Color?
+    event onChange: Fn(Float, HarmonySliderChangeMode) -> Void?
+
+enum HarmonySliderStyle
+    OutSet
+    InSet
+
+enum HarmonySliderChangeMode
+    Click
+    Moving
+    End
+    Moving2
+
+// ArkUI TextInput
+widget HarmonyTextInput
+    prop controller: HarmonyTextInputController?
+    prop placeholder: String?
+    prop type: HarmonyTextInputType = HarmonyTextInputType.normal
+    prop maxLength: Int?
+    prop style: HarmonyTextInputStyle = HarmonyTextInputStyle.default_
+    prop caretColor: Color?
+    prop selectedBackgroundColor: Color?
+    prop showPasswordIcon: Bool = true
+    prop passwordIcon: Widget?
+    prop enabled: Bool = true
+    event onChange: Fn(String) -> Void?
+    event onSubmit: Fn(HarmonyEnterKeyType) -> Void?
+    event onCopy: Fn(String) -> Void?
+    event onCut: Fn(String) -> Void?
+    event onPaste: Fn(String) -> Void?
+
+enum HarmonyTextInputType
+    Normal
+    Password
+    Email
+    Number
+    PhoneNumber
+    UserName
+    NewPassword
+    NumberPassword
+
+enum HarmonyTextInputStyle
+    Default
+    Inline
+
+enum HarmonyEnterKeyType
+    Go
+    Search
+    Send
+    Next
+    Done
+    Previous
+    NewLine
+
+// ArkUI TextArea
+widget HarmonyTextArea
+    prop controller: HarmonyTextAreaController?
+    prop placeholder: String?
+    prop maxLength: Int?
+    prop style: HarmonyTextAreaStyle = HarmonyTextAreaStyle.default_
+    prop caretColor: Color?
+    event onChange: Fn(String) -> Void?
+    event onSubmit: Fn(HarmonyEnterKeyType) -> Void?
+
+enum HarmonyTextAreaStyle
+    Default
+    Inline
+
+// ArkUI Search
+widget HarmonySearch
+    prop value: String?
+    prop placeholder: String?
+    prop searchButton: HarmonySearchButton?
+    prop controller: HarmonySearchController?
+    event onChange: Fn(String) -> Void?
+    event onSubmit: Fn(String) -> Void?
+
+store HarmonySearchButton
+    var value: String
+    var fontSize: Float?
+    var fontColor: Color?
+
+// ArkUI Select (Dropdown)
+widget HarmonySelect
+    required prop options: List<HarmonySelectOption>
+    prop selected: Int = 0
+    prop value: String?
+    prop font: HarmonyFont?
+    prop fontColor: Color?
+    prop selectedOptionBgColor: Color?
+    prop selectedOptionFontColor: Color?
+    prop optionBgColor: Color?
+    prop optionFontColor: Color?
+    prop optionFont: HarmonyFont?
+    prop space: Float?
+    prop arrowPosition: HarmonyArrowPosition = HarmonyArrowPosition.end
+    event onSelect: Fn(Int, String) -> Void?
+
+store HarmonySelectOption
+    var value: String
+    var icon: Widget?
+
+store HarmonyFont
+    var size: Float?
+    var weight: Int?
+    var family: String?
+    var style: HarmonyFontStyle = HarmonyFontStyle.normal
+
+enum HarmonyFontStyle
+    Normal
+    Italic
+
+enum HarmonyArrowPosition
+    End
+    Start
+
+// ArkUI Checkbox
+widget HarmonyCheckbox
+    required prop name: String
+    required prop group: String
+    prop select: Bool = false
+    prop selectedColor: Color?
+    prop unselectedColor: Color?
+    prop mark: HarmonyCheckboxMark?
+    event onChange: Fn(Bool) -> Void?
+
+store HarmonyCheckboxMark
+    var strokeColor: Color?
+    var size: Float?
+    var strokeWidth: Float?
+
+// ArkUI CheckboxGroup
+widget HarmonyCheckboxGroup
+    required prop name: String
+    prop selectAll: Bool = false
+    prop selectedColor: Color?
+    event onChange: Fn(HarmonyCheckboxGroupResult) -> Void?
+
+store HarmonyCheckboxGroupResult
+    var name: List<String>
+    var status: HarmonySelectStatus
+
+enum HarmonySelectStatus
+    All
+    Part
+    None
+
+// ArkUI DatePicker
+widget HarmonyDatePicker
+    prop start: DateTime?
+    prop end: DateTime?
+    prop selected: DateTime?
+    prop lunar: Bool = false
+    prop showTime: Bool = false
+    prop useMilitaryTime: Bool = false
+    event onDateChange: Fn(HarmonyDatePickerResult) -> Void?
+
+store HarmonyDatePickerResult
+    var year: Int
+    var month: Int
+    var day: Int
+
+// ArkUI TimePicker
+widget HarmonyTimePicker
+    prop selected: DateTime?
+    prop useMilitaryTime: Bool = false
+    event onChange: Fn(HarmonyTimePickerResult) -> Void?
+
+store HarmonyTimePickerResult
+    var hour: Int
+    var minute: Int
+    var second: Int
+
+// ArkUI Progress
+widget HarmonyProgress
+    required prop value: Float
+    required prop total: Float
+    prop type: HarmonyProgressStyle = HarmonyProgressStyle.linear
+    prop color: Color?
+    prop backgroundColor: Color?
+    prop strokeWidth: Float?
+    prop scaleCount: Int?
+    prop scaleWidth: Float?
+    prop enableSmoothEffect: Bool = true
+    prop showDefaultPercentage: Bool = false
+
+enum HarmonyProgressStyle
+    Linear
+    Ring
+    Eclipse
+    ScaleRing
+    Capsule
+
+// ArkUI LoadingProgress
+widget HarmonyLoadingProgress
+    prop color: Color?
+    prop enableLoading: Bool = true
+
+// ArkUI Image
+widget HarmonyImage
+    required prop src: Dynamic
+    prop width: Float?
+    prop height: Float?
+    prop alt: Widget?
+    prop objectFit: HarmonyImageFit = HarmonyImageFit.cover
+    prop objectRepeat: HarmonyImageRepeat = HarmonyImageRepeat.noRepeat
+    prop interpolation: HarmonyImageInterpolation = HarmonyImageInterpolation.none
+    prop renderMode: HarmonyImageRenderMode = HarmonyImageRenderMode.original
+    prop syncLoad: Bool = false
+    prop colorFilter: Matrix?
+    event onComplete: Fn(HarmonyImageLoadResult) -> Void?
+    event onError: Fn(HarmonyImageErrorResult) -> Void?
+
+enum HarmonyImageFit
+    Contain
+    Cover
+    Auto
+    Fill
+    ScaleDown
+    None
+    TopStart
+    Top
+    TopEnd
+    Start
+    Center
+    End
+    BottomStart
+    Bottom
+    BottomEnd
+
+enum HarmonyImageRepeat
+    NoRepeat
+    X
+    Y
+    XY
+
+enum HarmonyImageInterpolation
+    None
+    High
+    Medium
+    Low
+
+enum HarmonyImageRenderMode
+    Original
+    Template
+
+store HarmonyImageLoadResult
+    var width: Int
+    var height: Int
+    var componentWidth: Float
+    var componentHeight: Float
+    var loadingStatus: Int
+
+store HarmonyImageErrorResult
+    var componentWidth: Float
+    var componentHeight: Float
+    var message: String
+
+// ArkUI List
+widget HarmonyList
+    prop space: Float = 0
+    prop initialIndex: Int = 0
+    prop scroller: HarmonyScroller?
+    prop listDirection: HarmonyAxis = HarmonyAxis.vertical
+    prop divider: HarmonyListDivider?
+    prop scrollBar: HarmonyBarState = HarmonyBarState.auto
+    prop scrollBarColor: String?
+    prop scrollBarWidth: Float?
+    prop sticky: HarmonyStickyStyle = HarmonyStickyStyle.none
+    prop lanes: Dynamic?
+    prop alignListItem: HarmonyListItemAlign = HarmonyListItemAlign.start
+    prop cachedCount: Int = 1
+    prop editMode: Bool = false
+    prop chainAnimation: Bool = false
+    prop multiSelectable: Bool = false
+    prop contentStartOffset: Float = 0
+    prop contentEndOffset: Float = 0
+    prop friction: Float?
+    prop maintainVisibleContentPosition: Bool = false
+    required prop children: List<Widget>
+    event onScroll: Fn(Float, HarmonyScrollState) -> Void?
+    event onScrollIndex: Fn(Int, Int, HarmonyScrollState) -> Void?
+    event onScrollStart: Fn() -> Void?
+    event onScrollStop: Fn() -> Void?
+    event onScrollFrameBegin: Fn(Float, HarmonyScrollState) -> HarmonyScrollFrameResult?
+    event onItemDelete: Fn(Int) -> Bool?
+    event onItemMove: Fn(Int, Int) -> Bool?
+
+enum HarmonyAxis
+    Horizontal
+    Vertical
+    Free
+
+store HarmonyListDivider
+    var strokeWidth: Float
+    var color: Color?
+    var startMargin: Float = 0
+    var endMargin: Float = 0
+
+enum HarmonyBarState
+    Off
+    On
+    Auto
+
+enum HarmonyStickyStyle
+    None
+    Normal
+    Opacity
+
+enum HarmonyListItemAlign
+    Start
+    Center
+    End
+
+enum HarmonyScrollState
+    Idle
+    Scroll
+    Fling
+
+store HarmonyScrollFrameResult
+    var offsetRemain: Float
+
+// ArkUI Grid
+widget HarmonyGrid
+    prop columnsTemplate: String?
+    prop rowsTemplate: String?
+    prop columnsGap: Float = 0
+    prop rowsGap: Float = 0
+    prop scrollBar: HarmonyBarState = HarmonyBarState.auto
+    prop scrollBarColor: String?
+    prop scrollBarWidth: Float?
+    prop cachedCount: Int = 1
+    prop editMode: Bool = false
+    prop layoutDirection: HarmonyGridDirection = HarmonyGridDirection.row
+    prop maxCount: Int = 1
+    prop minCount: Int = 1
+    prop cellLength: Float = 0
+    prop multiSelectable: Bool = false
+    prop supportAnimation: Bool = false
+    required prop children: List<Widget>
+    event onScrollIndex: Fn(Int, Int) -> Void?
+    event onItemDragStart: Fn(HarmonyItemDragInfo, Int) -> Widget?
+    event onItemDragEnter: Fn(HarmonyItemDragInfo) -> Void?
+    event onItemDragMove: Fn(HarmonyItemDragInfo, Int, Int) -> Void?
+    event onItemDragLeave: Fn(HarmonyItemDragInfo, Int) -> Void?
+    event onItemDrop: Fn(HarmonyItemDragInfo, Int, Int, Bool) -> Void?
+
+enum HarmonyGridDirection
+    Row
+    RowReverse
+    Column
+    ColumnReverse
+
+store HarmonyItemDragInfo
+    var x: Float
+    var y: Float
+
+// ArkUI Panel (bottom sheet)
+widget HarmonyPanel
+    required prop show: Bool
+    prop type: HarmonyPanelType = HarmonyPanelType.foldable
+    prop defaultProportion: Float = 0.25
+    prop miniHeight: Float = 48
+    prop halfHeight: Float?
+    prop fullHeight: Float?
+    prop maxSideBarWidth: Float?
+    prop minSideBarWidth: Float?
+    prop backgroundMask: Color?
+    prop showCloseIcon: Bool = false
+    prop dragBar: Bool = true
+    prop customHeight: Dynamic?
+    prop mode: HarmonyPanelMode = HarmonyPanelMode.half
+    prop detents: List<Dynamic> = []
+    prop scrollLock: Bool = false
+    required prop child: Widget
+    event onChange: Fn(Float, Float, HarmonyPanelMode) -> Void?
+    event onHeightChange: Fn(Float) -> Void?
+
+enum HarmonyPanelType
+    Minibar
+    Foldable
+    Temporary
+    Custom
+    Center
+
+enum HarmonyPanelMode
+    Mini
+    Half
+    Full
+
+// ArkUI Swiper
+widget HarmonySwiper
+    prop controller: HarmonySwiperController?
+    prop index: Int = 0
+    prop autoPlay: Bool = false
+    prop interval: Float = 3000
+    prop indicator: Dynamic = true
+    prop loop: Bool = true
+    prop duration: Float = 400
+    prop curve: HarmonyCurve = HarmonyCurve.linear
+    prop itemSpace: Dynamic = 0
+    prop displayMode: HarmonySwiperDisplayMode = HarmonySwiperDisplayMode.stretch
+    prop effectMode: HarmonyEdgeEffect = HarmonyEdgeEffect.spring
+    prop disableSwipe: Bool = false
+    prop displayCount: Dynamic = 1
+    prop prevMargin: Float = 0
+    prop nextMargin: Float = 0
+    prop vertical: Bool = false
+    prop cachedCount: Int = 1
+    prop displayArrow: Dynamic = false
+    prop customContentTransition: HarmonySwipeCustomTransition?
+    required prop children: List<Widget>
+    event onChange: Fn(Int) -> Void?
+    event onAnimationStart: Fn(Int, Int, HarmonySwiperAnimationEvent) -> Void?
+    event onAnimationEnd: Fn(Int, HarmonySwiperAnimationEvent) -> Void?
+    event onGestureSwipe: Fn(Int, HarmonySwiperAnimationEvent) -> Void?
+
+enum HarmonySwiperDisplayMode
+    Stretch
+    AutoLinear
+
+enum HarmonyEdgeEffect
+    Spring
+    Fade
+    None
+
+enum HarmonyCurve
+    Linear
+    Ease
+    EaseIn
+    EaseOut
+    EaseInOut
+    FastOutSlowIn
+    LinearOutSlowIn
+    FastOutLinearIn
+    ExtremeDeceleration
+    Sharp
+    Rhythm
+    Smooth
+    Friction
+
+store HarmonySwiperAnimationEvent
+    var currentOffset: Float
+    var targetOffset: Float
+    var velocity: Float
+
+store HarmonySwipeCustomTransition
+    var timeout: Float
+
+// ArkUI Stepper
+widget HarmonyStepper
+    prop index: Int = 0
+    required prop children: List<Widget>
+    event onFinish: Fn() -> Void?
+    event onSkip: Fn() -> Void?
+    event onChange: Fn(Int, Int) -> Void?
+
+// ArkUI Navigation bar / toolbar
+widget HarmonyToolBar
+    required prop items: List<HarmonyToolBarItem>
+    prop menus: List<HarmonyToolBarItem> = []
+
+store HarmonyToolBarItem
+    var value: String
+    var icon: Widget?
+    var isEnabled: Bool = true
+    var status: HarmonyToolBarItemStatus = HarmonyToolBarItemStatus.normal
+    var text: Widget?
+    var action: Fn() -> Void?
+    var iconStyle: HarmonyToolBarIconStyle?
+
+enum HarmonyToolBarItemStatus
+    Normal
+    Disabled
+    Active
+
+store HarmonyToolBarIconStyle
+    var color: Color?
+    var size: Float?
+
+pub fn harmonyLightTheme() -> HarmonyTheme
+pub fn harmonyDarkTheme() -> HarmonyTheme

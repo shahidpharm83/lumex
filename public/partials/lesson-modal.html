@@ -1,0 +1,270 @@
+
+    <div id="lessonModal" class="lesson-modal" role="dialog" aria-modal="true" aria-labelledby="lessonModalTitle" onclick="if(event.target===this) closeLessonModal()">
+        <div class="lesson-box" tabindex="-1">
+            <div class="lesson-appbar">
+                <div class="lesson-brand">
+                    <button type="button" id="lessonSidebarToggle" class="lesson-sidebar-toggle" onclick="toggleLessonSidebar()" aria-label="Toggle lesson list" aria-expanded="false" title="Toggle lesson list"><i class="fa-solid fa-bars"></i></button>
+                    <div class="lesson-brand-mark"><i class="fa-solid fa-graduation-cap"></i></div>
+                    <div class="min-w-0">
+                        <div class="lesson-brand-title">Lumex Academy</div>
+                        <div class="lesson-brand-sub" id="lessonAppSubtitle">Interactive tutorial web app</div>
+                    </div>
+                </div>
+                <div class="lesson-appbar-actions">
+                    <span id="lessonAppProgress" class="lesson-progress-pill">0 / 30</span>
+                    <span id="lessonScorePill" class="lesson-progress-pill lesson-score-pill">0 pts</span>
+                    <button type="button" id="lessonModalClose" onclick="closeLessonModal()" class="text-slate-500 hover:text-white" title="Close tutorial" aria-label="Close tutorial"><i class="fa-solid fa-xmark text-lg"></i></button>
+                </div>
+            </div>
+            <div id="lessonDrawerBackdrop" class="lesson-drawer-backdrop" onclick="toggleLessonSidebar(false)" aria-hidden="true"></div>
+            <div class="lesson-app-shell">
+                <aside id="lessonSidebar" class="lesson-sidebar">
+                    <div class="p-3 border-b border-slate-800">
+                        <div class="flex items-center justify-between text-[9px] text-slate-400">
+                            <span class="font-bold text-indigo-300">Learning path</span>
+                            <span class="flex items-center gap-2"><span id="lessonNavCount">—</span><button type="button" onclick="toggleLessonSidebar(false)" class="text-slate-500 hover:text-white" aria-label="Close lesson drawer" title="Close drawer"><i class="fa-solid fa-xmark"></i></button></span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden"><div id="lessonAppProgressBar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+                        <div class="mt-2 flex items-center justify-between text-[9px] text-slate-500"><span>Learning score</span><span id="lessonNavScore" class="text-indigo-300 font-bold">0 pts</span></div>
+                    </div>
+                    <div class="p-3 space-y-2">
+                        <div id="lessonLevelNav" class="lesson-nav-level"></div>
+                        <input id="lessonNavSearch" class="lesson-nav-search" type="search" oninput="renderTutorials()" placeholder="Search lessons… (Ctrl+K)" aria-label="Search lessons" spellcheck="false">
+                        <div id="lessonNavList" class="space-y-1.5"></div>
+                    </div>
+                </aside>
+                <main class="lesson-main">
+                    <div class="lesson-hero">
+                        <div id="lessonModalMeta" class="lesson-hero-kicker"></div>
+                        <h1 id="lessonModalTitle" class="lesson-hero-title"></h1>
+                        <div id="lessonHeroSummary" class="lesson-hero-summary"></div>
+                        <div id="lessonHeroChips" class="lesson-chips"></div>
+                    </div>
+                    <div id="lessonScorePanel" class="lesson-score-panel"></div>
+                    <section class="lesson-section">
+                        <div class="lesson-section-title"><i class="fa-solid fa-book-open text-sky-300"></i>Start here · Lumex at a glance</div>
+                        <details id="lessonPrimer" class="lumex-primer">
+                            <summary>New to Lumex? Read the beginner introduction first.</summary>
+                            <div id="lessonPrimerContent"></div>
+                        </details>
+                    </section>
+                    <section class="lesson-section">
+                        <div class="lesson-section-title"><i class="fa-solid fa-list-check text-indigo-400"></i>Guided path · one step at a time</div>
+                        <div id="lessonStepProgress" class="lesson-step-progress"></div>
+                        <div id="lessonModalSteps" class="space-y-2.5"></div>
+                    </section>
+                    <details id="lessonNotes" class="lesson-notes">
+                        <summary><i class="fa-solid fa-layer-group mr-2"></i>Step notes <span>optional · concept map + deep dive</span></summary>
+                        <div id="lessonModalGuide" class="lesson-guide"></div>
+                        <div id="lessonDeepDive"></div>
+                    </details>
+                </main>
+                <section class="lesson-workbench">
+                    <div class="lesson-workbench-head">
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-bold text-indigo-200">Interactive workbench</div>
+                            <div id="playgroundStatus" class="text-[9px] text-slate-500" aria-live="polite">Ready</div>
+                        </div>
+                        <div class="lesson-lab-tabs">
+                            <button type="button" data-workbench-tab="code" class="active" onclick="switchWorkbenchTab('code')">Code</button>
+                            <button type="button" data-workbench-tab="functions" onclick="switchWorkbenchTab('functions')">Functions</button>
+                            <button type="button" id="workbenchTabWidgets" data-workbench-tab="widgets" onclick="switchWorkbenchTab('widgets')">Widgets</button>
+                            <button type="button" data-workbench-tab="backend" onclick="switchWorkbenchTab('backend')">Backend</button>
+                        </div>
+                        <div class="lesson-workbench-actions">
+                            <button type="button" onclick="resetPlayground()">Reset</button>
+                            <button type="button" onclick="compilePlayground()">Compile</button>
+                            <button type="button" id="lessonCopyBtn" class="lesson-copy-btn" onclick="copyLessonCode()" title="Copy playground code (Ctrl+Shift+C)"><i class="fa-solid fa-copy"></i>Copy</button>
+                            <button type="button" onclick="insertPlayground()">Insert</button>
+                            <button type="button" onclick="runPlayground()" class="bg-emerald-700 border-emerald-600 text-white">Run</button>
+                        </div>
+                    </div>
+                    <div id="lessonLabFocus" class="lesson-lab-focus">
+                        <div class="lesson-lab-focus-icon"><i class="fa-solid fa-circle-dot"></i></div>
+                        <div class="lesson-lab-focus-copy">
+                            <div id="lessonLabTopic" class="lesson-lab-focus-title">Choose a step on the left to start this lab</div>
+                            <div id="lessonLabHint" class="lesson-lab-focus-hint">Each step opens the matching code, function, widget, or backend lab automatically.</div>
+                            <div class="lesson-lab-focus-actions">
+                                <button type="button" onclick="openFocusedLab()"><i class="fa-solid fa-play mr-1"></i>Open matching lab</button>
+                                <button type="button" onclick="takeFocusedExam()"><i class="fa-solid fa-list-check mr-1"></i>Take step exam</button>
+                                <button type="button" onclick="compilePlayground()"><i class="fa-solid fa-gears mr-1"></i>Compile code</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="lesson-workbench-body">
+                        <div id="lessonWorkbenchCode" class="lesson-lab-pane active">
+                            <div id="lessonReferencePanel" class="lesson-reference">
+                                <div class="lesson-reference-head">
+                                    <span class="lesson-reference-title"><i class="fa-solid fa-book mr-1"></i>Complete SDK reference</span>
+                                    <span id="lessonReferenceCount" class="lesson-reference-count"></span>
+                                </div>
+                                <input id="lessonReferenceFilter" type="search" placeholder="Filter this reference…" aria-label="Filter SDK reference" spellcheck="false" oninput="filterLessonReference()">
+                                <pre id="lessonModalReference"></pre>
+                            </div>
+                            <div class="playground-pane">
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <span class="text-[10px] font-bold text-emerald-300 flex items-center gap-2"><i class="fa-solid fa-flask"></i>Live playground</span>
+                                    <span id="lessonLineCount" class="text-[9px] text-slate-500">0 lines</span>
+                                </div>
+                                <textarea id="lessonPlayground" spellcheck="false" aria-label="Editable lesson playground"></textarea>
+                            </div>
+                        </div>
+                        <div id="lessonWorkbenchFunctions" class="lesson-lab-pane">
+                            <div class="lesson-lab-section">
+                                <div class="lesson-lab-title">Function playground · live preview</div>
+                                <div class="lesson-lab-grid">
+                                    <div>
+                                        <label for="lessonFunctionPicker">SDK symbol</label>
+                                        <input id="lessonFunctionSearch" type="search" placeholder="Search 1,200 symbols" oninput="filterFunctionSymbols()">
+                                        <select id="lessonFunctionPicker" onchange="updateFunctionPreview()"><option value="">Loading symbols…</option></select>
+                                    </div>
+                                    <div>
+                                        <label for="lessonFunctionArgs">Arguments · comma separated</label>
+                                        <input id="lessonFunctionArgs" type="text" spellcheck="false" placeholder='"Lumex SDK", "SDK"' oninput="updateFunctionPreview()">
+                                    </div>
+                                </div>
+                                <div class="lesson-lab-actions">
+                                    <button type="button" onclick="runFunctionPreview()"><i class="fa-solid fa-play mr-1"></i>Run preview</button>
+                                    <button type="button" onclick="verifyFunctionSignature()"><i class="fa-solid fa-check-double mr-1"></i>Verify signature</button>
+                                    <button type="button" onclick="insertFunctionCall()"><i class="fa-solid fa-file-import mr-1"></i>Insert call into code</button>
+                                </div>
+                            </div>
+                            <pre id="lessonFunctionOutput" class="lesson-lab-output">Choose a symbol to preview its result.</pre>
+                        </div>
+                        <div id="lessonWorkbenchWidgets" class="lesson-lab-pane">
+                            <div class="lesson-lab-section">
+                                <div id="lessonWidgetTitle" class="lesson-lab-title">UI widget lab · lesson widget</div>
+                                <div id="lessonWidgetNotice" class="widget-lab-notice">Choose a lesson in the Lumex UI framework section.</div>
+                                <div class="widget-lab-subtitle">Widget catalog</div>
+                                <div class="lesson-widget-dynamic-grid">
+                                    <div>
+                                        <label for="lessonWidgetCatalogSearch">Search widget</label>
+                                        <input id="lessonWidgetCatalogSearch" type="search" placeholder="Search 569 widgets" oninput="filterLessonWidgetCatalog()">
+                                    </div>
+                                    <div>
+                                        <label for="lessonWidgetCatalogPicker">Widget from catalog</label>
+                                        <select id="lessonWidgetCatalogPicker" onchange="selectLessonWidget(this.value)"></select>
+                                    </div>
+                                </div>
+                                <div class="widget-lab-subtitle">Properties</div>
+                                <div id="lessonWidgetProperties" class="lesson-widget-dynamic-grid"></div>
+                                <div class="widget-lab-subtitle">Events</div>
+                                <div id="lessonWidgetEvents" class="lesson-widget-dynamic-grid"></div>
+                                <div id="lessonWidgetLegacyControls" hidden>
+                                    <div class="lesson-lab-grid">
+                                        <div>
+                                            <label for="lessonWidgetPicker">Widget</label>
+                                            <select id="lessonWidgetPicker" onchange="updateWidgetPreview()"><option value="">Loading widgets…</option></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetLabel">Label / value</label>
+                                            <input id="lessonWidgetLabel" type="text" value="Hello Lumex" oninput="updateWidgetPreview()">
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetColor">Accent color</label>
+                                            <select id="lessonWidgetColor" onchange="updateWidgetPreview()"></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetIcon">Icon constant</label>
+                                            <input id="lessonWidgetIconSearch" type="search" placeholder="Search 7,999 icons" oninput="filterWidgetIcons()">
+                                            <select id="lessonWidgetIcon" onchange="updateWidgetPreview()"></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetSize">Size</label>
+                                            <select id="lessonWidgetSize" onchange="updateWidgetPreview()"><option value="md">Medium</option><option value="sm">Small</option><option value="lg">Large</option></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetBackground">Background property</label>
+                                            <select id="lessonWidgetBackground" onchange="updateWidgetPreview()"><option value="none">Default surface</option></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetRadius">Corner radius</label>
+                                            <select id="lessonWidgetRadius" onchange="updateWidgetPreview()"><option value="18">18 px</option><option value="8">8 px</option><option value="28">28 px</option><option value="0">Square</option></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetPadding">Padding</label>
+                                            <select id="lessonWidgetPadding" onchange="updateWidgetPreview()"><option value="16">16 px</option><option value="8">8 px</option><option value="24">24 px</option></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetFont">Font size</label>
+                                            <select id="lessonWidgetFont" onchange="updateWidgetPreview()"><option value="14">14 px</option><option value="11">11 px</option><option value="20">20 px</option></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetElevation">Elevation</label>
+                                            <select id="lessonWidgetElevation" onchange="updateWidgetPreview()"><option value="14">High</option><option value="4">Low</option><option value="0">Flat</option></select>
+                                        </div>
+                                        <div>
+                                            <label for="lessonWidgetAlign">Alignment</label>
+                                            <select id="lessonWidgetAlign" onchange="updateWidgetPreview()"><option value="center">Center</option><option value="start">Start</option><option value="end">End</option></select>
+                                        </div>
+                                        <label class="lesson-check"><input id="lessonWidgetDisabled" type="checkbox" onchange="updateWidgetPreview()">Disabled state</label>
+                                    </div>
+                                </div>
+                                <div class="lesson-lab-actions">
+                                    <button type="button" onclick="insertWidgetCall()"><i class="fa-solid fa-file-import mr-1"></i>Insert widget into code</button>
+                                    <button id="lessonWidgetIconInsertBtn" type="button" hidden onclick="insertWidgetIconCall()"><i class="fa-solid fa-icons mr-1"></i>Insert icon call</button>
+                                </div>
+                            </div>
+                            <div class="lesson-lab-section">
+                                <div class="lesson-lab-title">Lumex UI syntax · properties and events</div>
+                                <pre id="lessonWidgetContract" class="widget-contract">Choose a UI framework lesson to load its widget contract.</pre>
+                            </div>
+                            <div class="lesson-lab-section">
+                                <div class="lesson-lab-title">Lumex compiler input · edit and render</div>
+                                <textarea id="lessonWidgetSource" class="widget-source" spellcheck="false" aria-label="Lumex widget source" oninput="widgetSourceDirty=true"></textarea>
+                                <div class="lesson-lab-actions">
+                                    <button type="button" onclick="compileWidgetPreview()"><i class="fa-solid fa-gears mr-1"></i>Compile &amp; render</button>
+                                    <button type="button" onclick="resetWidgetSource()"><i class="fa-solid fa-rotate-left mr-1"></i>Reset source</button>
+                                </div>
+                                <pre id="lessonWidgetCompilerOutput" class="widget-compiler-output">Choose a widget to compile.</pre>
+                            </div>
+                            <div class="lesson-lab-section">
+                                <div id="lessonWidgetPreview" class="widget-preview-stage"><span class="text-slate-500">Loading widget catalog…</span></div>
+                                <div id="lessonWidgetMeta" class="widget-preview-meta"></div>
+                                <div id="lessonWidgetState" class="widget-state-view"><div class="widget-state-title">Live values · change any control above</div></div>
+                            </div>
+                        </div>
+                        <div id="lessonWorkbenchBackend" class="lesson-lab-pane">
+                            <div class="lesson-lab-section">
+                                <div class="lesson-lab-title">Lumex backend lab · live Rust server</div>
+                                <div id="lessonBackendCards" class="lesson-backend-grid"><div class="lesson-backend-card"><span>Status</span><strong>Checking…</strong></div></div>
+                                <div class="lesson-lab-grid">
+                                    <div>
+                                        <label for="lessonBackendEndpoint">Endpoint</label>
+                                        <select id="lessonBackendEndpoint" onchange="updateBackendBody()">
+                                            <option value="/api/health">/api/health · server health</option>
+                                            <option value="/api/version">/api/version · SDK version</option>
+                                            <option value="/api/sdk/catalog">/api/sdk/catalog · 1,200 symbols</option>
+                                            <option value="/api/ui/widgets">/api/ui/widgets · 569 widgets</option>
+                                            <option value="/api/compile">/api/compile · compile playground</option>
+                                            <option value="/api/test">/api/test · run playground tests</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="lessonBackendMethod">Method</label>
+                                        <input id="lessonBackendMethod" type="text" value="GET" readonly>
+                                    </div>
+                                </div>
+                                <div class="lesson-lab-actions">
+                                    <button type="button" onclick="runBackendRequest()"><i class="fa-solid fa-paper-plane mr-1"></i>Send request</button>
+                                    <button type="button" onclick="refreshBackendStatus()"><i class="fa-solid fa-heart-pulse mr-1"></i>Refresh status</button>
+                                    <button type="button" onclick="openBackendInTerminal()"><i class="fa-solid fa-terminal mr-1"></i>Show in terminal</button>
+                                </div>
+                                <pre id="lessonBackendOutput" class="lesson-lab-output">Choose an endpoint and send a request.</pre>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <div class="lesson-footer">
+                <span class="text-[10px] text-slate-500" id="lessonModalLang"></span>
+                <span class="flex items-center gap-2 flex-wrap justify-end">
+                    <button onclick="openPreviousLesson()" class="bg-slate-700 hover:bg-slate-600 text-white"><i class="fa-solid fa-arrow-left mr-1"></i>Previous</button>
+                    <button onclick="markActiveComplete()" class="bg-slate-700 hover:bg-slate-600 text-white"><i class="fa-solid fa-check mr-1"></i>Finish &amp; score</button>
+                    <button onclick="openNextLesson()" class="bg-violet-700 hover:bg-violet-600 text-white"><i class="fa-solid fa-arrow-right mr-1"></i>Next</button>
+                    <button onclick="insertLesson()" class="bg-indigo-600 hover:bg-indigo-500 text-white"><i class="fa-solid fa-file-import mr-1"></i>Insert into Editor</button>
+                    <button onclick="runPlayground()" class="bg-emerald-700 hover:bg-emerald-600 text-white"><i class="fa-solid fa-mobile-screen mr-1"></i>Run in Emulator</button>
+                </span>
+            </div>
+        </div>
+    </div>

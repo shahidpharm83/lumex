@@ -1,0 +1,12 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_tutorial_json(level: String, lesson_id: String, step: Int) -> String
+    return "{" + b_json_pair("level", level) + "," + b_json_pair("lesson_id", lesson_id) + "," + b_json_pair("step", str(step)) + "}"
+
+pub fn b_tutorial_progress_json(completed: Int, total: Int, score: Int) -> String
+    return "{" + b_json_pair("completed", str(completed)) + "," + b_json_pair("total", str(total)) + "," + b_json_pair("score", str(score)) + "}"
+
+pub fn b_tutorial_routes() -> String
+    return "GET /api/tutorial/list, POST /api/tutorial/run, POST /api/tutorial/quiz"

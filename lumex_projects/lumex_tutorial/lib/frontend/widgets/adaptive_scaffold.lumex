@@ -1,0 +1,4 @@
+module lumex_tutorial.frontend.widgets
+
+pub fn scaffold_title(name: String) -> String
+    return name + " Workspace"

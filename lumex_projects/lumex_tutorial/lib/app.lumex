@@ -1,0 +1,4 @@
+module lumex_tutorial.app
+
+pub fn app_banner() -> str
+    return "lumex_tutorial (Lumex v11)"

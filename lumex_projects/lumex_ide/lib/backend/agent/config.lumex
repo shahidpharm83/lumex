@@ -1,0 +1,165 @@
+module lumex_ide.backend.agent.config
+
+import "text.lumex"
+import "env.lumex"
+import "providers.lumex"
+
+// Provider, model and API-key settings for the AI provider console. Settings are written to
+// the workspace .env file; key values are only returned masked.
+
+// The last four characters of a key, so the console can show which key is stored.
+pub fn mask_key(key: String) -> String
+    let length: Int = str_len(key)
+    if length <= 8
+        return "****"
+    return "****" + str_slice(key, length - 4, length)
+
+// Replaces every KEY=... line with one KEY=value line (appended when KEY is not present).
+pub fn dotenv_set(lines: List<String>, key: String, value: String) -> List<String>
+    var out: List<String> = []
+    var found: Bool = false
+    for line in lines
+        let trimmed: String = str_trim(line)
+        if str_starts_with(trimmed, key + "=")
+            if !found
+                out = list_append(out, key + "=" + value)
+                found = true
+        if !str_starts_with(trimmed, key + "=")
+            out = list_append(out, line)
+    if !found
+        out = list_append(out, key + "=" + value)
+    return out
+
+// Removes every KEY=... line.
+pub fn dotenv_drop(lines: List<String>, key: String) -> List<String>
+    var out: List<String> = []
+    for line in lines
+        if !str_starts_with(str_trim(line), key + "=")
+            out = list_append(out, line)
+    return out
+
+pub fn write_env(lines: List<String>) -> Void
+    fs_write_str(".env", str_join(lines, "\n"))
+    return
+
+// A comma-separated list with `item` added when it is not already present.
+pub fn csv_with(text: String, item: String) -> String
+    var items: List<String> = csv_items(text)
+    if !list_has(items, item)
+        items = list_append(items, item)
+    return str_join(items, ",")
+
+// Every variable that can hold a provider's keys (the comma list is written to the first one).
+pub fn key_var_names(id: String) -> List<String>
+    let key: String = upper_id(id)
+    var names: List<String> = ["LUMEX_AI_" + key + "_API_KEY"]
+    var number: Int = 2
+    while number <= 8
+        names = list_append(names, "LUMEX_AI_" + key + "_API_KEY_" + str(number))
+        number = number + 1
+    return names
+
+// Writes the complete key list into LUMEX_AI_<ID>_API_KEYS and removes the numbered variants.
+pub fn store_keys(lines: List<String>, id: String, keys: List<String>) -> List<String>
+    var out: List<String> = lines
+    for name in key_var_names(id)
+        out = dotenv_drop(out, name)
+    return dotenv_set(out, "LUMEX_AI_" + upper_id(id) + "_API_KEYS", str_join(keys, ","))
+
+pub fn add_key(lines: List<String>, id: String, key: String) -> List<String>
+    var keys: List<String> = provider_keys(lines, id)
+    if !list_has(keys, key)
+        keys = list_append(keys, key)
+    return store_keys(lines, id, keys)
+
+// Removes the key at a 1-based position in the provider's key list.
+pub fn remove_key_at(lines: List<String>, id: String, index: Int) -> List<String>
+    let keys: List<String> = provider_keys(lines, id)
+    var kept: List<String> = []
+    var position: Int = 1
+    for key in keys
+        if position != index
+            kept = list_append(kept, key)
+        position = position + 1
+    return store_keys(lines, id, kept)
+
+pub fn current_model(lines: List<String>, id: String) -> String
+    let models: List<String> = provider_models(lines, id, "")
+    if list_len(models) == 0
+        return ""
+    return list_get(models, 0)
+
+// The fallback models of a provider, comma-separated (everything after the current model).
+pub fn fallback_text(lines: List<String>, id: String) -> String
+    let models: List<String> = provider_models(lines, id, "")
+    var rest: List<String> = []
+    var index: Int = 0
+    for model in models
+        if index > 0
+            rest = list_append(rest, model)
+        index = index + 1
+    return str_join(rest, ",")
+
+// The console state of one provider. Keys are masked, at most four are listed by key_1..key_4.
+pub fn config_json(lines: List<String>, id: String) -> String
+    let keys: List<String> = provider_keys(lines, id)
+    let initialized: List<String> = initialized_ids(lines)
+    var fields: List<String> = [
+        jpair("success", "true"),
+        jpair("provider", jstr(id)),
+        jpair("provider_label", jstr(provider_label(id))),
+        jpair("primary_provider", jstr(primary_id(lines, ""))),
+        jpair("model", jstr(current_model(lines, id))),
+        jpair("fallback_models", jstr(fallback_text(lines, id))),
+        jpair("initialized", jbool(list_has(initialized, id))),
+        jpair("initialized_providers", jstr(str_join(initialized, ","))),
+        jpair("key_count", str(list_len(keys)))
+    ]
+    var index: Int = 1
+    for key in keys
+        if index <= 4
+            fields = list_append(fields, jpair("key_" + str(index), jstr(mask_key(key))))
+        index = index + 1
+    return jobject(fields)
+
+// Activates a provider with its model and fallback models. Body: {provider, model, fallback_models}.
+pub fn save_config(body: String) -> String
+    let id: String = str_to_lower(str_trim(json_text(body, "provider")))
+    if id == ""
+        return ""
+    var lines: List<String> = read_env_lines()
+    lines = dotenv_set(lines, "LUMEX_AI_PROVIDER", id)
+    let model: String = str_trim(json_text(body, "model"))
+    if model != ""
+        lines = dotenv_set(lines, "LUMEX_AI_" + upper_id(id) + "_MODEL", model)
+    lines = dotenv_set(lines, "LUMEX_AI_" + upper_id(id) + "_FALLBACK_MODELS", csv_items_text(json_text(body, "fallback_models")))
+    lines = dotenv_set(lines, "LUMEX_AI_INITIALIZED_PROVIDERS", csv_with(env_value(lines, "LUMEX_AI_INITIALIZED_PROVIDERS"), id))
+    write_env(lines)
+    return config_json(lines, id)
+
+// Adds a key to a provider and marks the provider initialized. Body: {provider, key}.
+pub fn add_key_request(body: String) -> String
+    let id: String = str_to_lower(str_trim(json_text(body, "provider")))
+    let key: String = str_trim(json_text(body, "key"))
+    if id == "" || key == ""
+        return ""
+    var lines: List<String> = read_env_lines()
+    lines = add_key(lines, id, key)
+    lines = dotenv_set(lines, "LUMEX_AI_INITIALIZED_PROVIDERS", csv_with(env_value(lines, "LUMEX_AI_INITIALIZED_PROVIDERS"), id))
+    write_env(lines)
+    return config_json(lines, id)
+
+// Removes the key at a 1-based index. Body: {provider, index}.
+pub fn remove_key_request(body: String) -> String
+    let id: String = str_to_lower(str_trim(json_text(body, "provider")))
+    let index: Int = to_int(json_raw(body, "index"))
+    if id == "" || index < 1
+        return ""
+    var lines: List<String> = read_env_lines()
+    lines = remove_key_at(lines, id, index)
+    write_env(lines)
+    return config_json(lines, id)
+
+// Model lists are stored as comma-separated text; spaces around the commas are removed.
+pub fn csv_items_text(text: String) -> String
+    return str_join(csv_items(text), ",")

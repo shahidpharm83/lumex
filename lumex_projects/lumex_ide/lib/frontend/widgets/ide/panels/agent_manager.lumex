@@ -1,0 +1,134 @@
+module lumex_ide.frontend.widgets.ide.panels.agent_manager
+
+// AI provider console: one modal for the active provider, its model and fallback models,
+// and its API keys (shown masked). Opened from the agent dock's Providers button.
+ui AgentManagerPanel
+    Column
+        widgetId: "agent-manager-overlay"
+        hidden: AppStore.agent_manager_hidden
+        expand: true
+        background: "rgba(0, 0, 0, 0.6)"
+        alignItems: "center"
+        justifyContent: "center"
+        padding: "16px"
+        Card
+            widgetId: "agent-manager"
+            width: 360
+            background: $bg2
+            borderRadius: "6px"
+            padding: "12px"
+            Column
+                widgetId: "agent-manager-content"
+                Row
+                    widgetId: "agent-manager-header"
+                    Text "AI Provider Console"
+                        widgetId: "agent-manager-title"
+                        style: labelMedium
+                    Spacer
+                        widgetId: "agent-manager-spacer"
+                    Button "✕"
+                        widgetId: "agent-manager-close"
+                        title: "Close AI provider console"
+                        onTap: closeAgentManager
+                Text "PROVIDER"
+                    widgetId: "agent-provider-heading"
+                    style: caption
+                Row
+                    widgetId: "agent-provider-picker"
+                    Button "‹"
+                        widgetId: "agent-provider-prev"
+                        title: "Previous provider"
+                        onTap: prevAgentProvider
+                    Text "Google Gemini"
+                        widgetId: "agent-provider-name"
+                        style: labelMedium
+                        bindText: AppStore.agent_provider_label
+                    Button "›"
+                        widgetId: "agent-provider-next"
+                        title: "Next provider"
+                        onTap: nextAgentProvider
+                Text "MODEL"
+                    widgetId: "agent-model-heading"
+                    style: caption
+                TextField
+                    widgetId: "agent-model"
+                    semanticsLabel: "Model"
+                    hintText: "Model name, e.g. gemini-flash-latest"
+                    bindValue: AppStore.agent_model
+                    onChanged: updateAgentModel
+                Text "FALLBACK MODELS (comma separated, tried in order)"
+                    widgetId: "agent-fallback-heading"
+                    style: caption
+                TextField
+                    widgetId: "agent-fallback-models"
+                    semanticsLabel: "Fallback models"
+                    hintText: "model-a, model-b"
+                    bindValue: AppStore.agent_fallback
+                    onChanged: updateAgentFallback
+                Text "API KEYS"
+                    widgetId: "agent-keys-heading"
+                    style: caption
+                Text "No API keys stored for this provider."
+                    widgetId: "agent-key-count"
+                    style: caption
+                    bindText: AppStore.agent_key_count_label
+                Row
+                    widgetId: "agent-key-row-1"
+                    Text ""
+                        widgetId: "agent-key-1"
+                        bindText: AppStore.agent_key_1
+                    Button "Remove"
+                        widgetId: "agent-key-remove-1"
+                        onTap: removeAgentKey1
+                Row
+                    widgetId: "agent-key-row-2"
+                    Text ""
+                        widgetId: "agent-key-2"
+                        bindText: AppStore.agent_key_2
+                    Button "Remove"
+                        widgetId: "agent-key-remove-2"
+                        onTap: removeAgentKey2
+                Row
+                    widgetId: "agent-key-row-3"
+                    Text ""
+                        widgetId: "agent-key-3"
+                        bindText: AppStore.agent_key_3
+                    Button "Remove"
+                        widgetId: "agent-key-remove-3"
+                        onTap: removeAgentKey3
+                Row
+                    widgetId: "agent-key-row-4"
+                    Text ""
+                        widgetId: "agent-key-4"
+                        bindText: AppStore.agent_key_4
+                    Button "Remove"
+                        widgetId: "agent-key-remove-4"
+                        onTap: removeAgentKey4
+                TextField
+                    widgetId: "agent-new-key"
+                    semanticsLabel: "New API key"
+                    obscureText: true
+                    hintText: "Paste a new API key"
+                    bindValue: AppStore.agent_new_key
+                    onChanged: updateAgentNewKey
+                Button "Add key"
+                    widgetId: "agent-add-key"
+                    onTap: addAgentKey
+                Text ""
+                    widgetId: "agent-manager-message"
+                    style: caption
+                    bindText: AppStore.agent_manager_message
+                Row
+                    widgetId: "agent-settings-actions"
+                    Button "Save & use"
+                        widgetId: "agent-save-config"
+                        onTap: saveAgentConfig
+                    Button "Test"
+                        widgetId: "agent-test-provider"
+                        onTap: testAgentProvider
+                    Button "Usage"
+                        widgetId: "agent-refresh-usage"
+                        onTap: showAgentUsage
+                    Button "Reload"
+                        widgetId: "agent-reload"
+                        onTap: openAgentManager

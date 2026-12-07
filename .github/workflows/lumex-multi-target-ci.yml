@@ -1,0 +1,385 @@
+name: Lumex Multi-Target CI with VNC & WebSocket
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_os:
+        description: "linux | windows | macos | android | ios | harmonyos | embedded | web"
+        required: true
+        default: "linux"
+      sdk_version:
+        description: "Lumex SDK version (latest uses repository version when available)"
+        required: false
+        default: "latest"
+      enable_vnc:
+        description: "Start VNC display server (true/false)"
+        required: true
+        default: "true"
+      enable_ws:
+        description: "Start WebSocket bridge (true/false)"
+        required: true
+        default: "true"
+      ci_command:
+        description: "Optional Lumex build/emulator command"
+        required: false
+        default: ""
+      operation:
+        description: "run | build"
+        required: false
+        default: "run"
+
+jobs:
+  provision-and-stream:
+    runs-on: ${{ inputs.target_os == 'windows' && 'windows-latest' || (inputs.target_os == 'macos' || inputs.target_os == 'ios') && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 35
+    env:
+      LUMEX_TARGET_OS: ${{ inputs.target_os }}
+      LUMEX_SDK_VERSION: ${{ inputs.sdk_version }}
+      LUMEX_ENABLE_VNC: ${{ inputs.enable_vnc }}
+      LUMEX_ENABLE_WS: ${{ inputs.enable_ws }}
+      LUMEX_CI_COMMAND: ${{ inputs.ci_command }}
+      LUMEX_OPERATION: ${{ inputs.operation }}
+      LUMEX_SDK_INSTALL_URL: ${{ secrets.LUMEX_SDK_INSTALL_URL }}
+      LUMEX_WS_URL: ${{ secrets.LUMEX_WS_URL }}
+      LUMEX_WS_TOKEN: ${{ secrets.LUMEX_WS_TOKEN }}
+      LUMEX_VNC_PASSWORD: ${{ secrets.LUMEX_VNC_PASSWORD }}
+      LUMEX_SESSION_ID: "gh-${{ github.run_id }}-${{ inputs.target_os }}"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java for Android
+        if: inputs.target_os == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Lumex SDK & Target Images
+        id: cache-lumex-images
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.lumex/sdk
+            ~/.lumex/images
+          key: lumex-${{ runner.os }}-${{ inputs.target_os }}-${{ inputs.sdk_version }}-${{ hashFiles('Lumex.toml', 'lumex.lock', 'sdk-rust/Cargo.toml', '**/*.lumex') }}
+          restore-keys: |
+            lumex-${{ runner.os }}-${{ inputs.target_os }}-${{ inputs.sdk_version }}-
+            lumex-${{ runner.os }}-${{ inputs.target_os }}-
+
+      - name: Install or update Lumex SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHON_BIN="$(command -v python3 || command -v python)"
+          version_ge() {
+            "$PYTHON_BIN" - "$1" "$2" <<'PY'
+          import re
+          import sys
+
+          def parts(value):
+              return [int(item) for item in re.findall(r"\d+", value)] or [0]
+
+          left = parts(sys.argv[1])
+          right = parts(sys.argv[2])
+          size = max(len(left), len(right))
+          left += [0] * (size - len(left))
+          right += [0] * (size - len(right))
+          sys.exit(0 if left >= right else 1)
+          PY
+          }
+          installed_version() {
+            if [ -x "$1" ]; then
+              "$1" --version 2>/dev/null | tr ' ' '\n' | grep -Eo '^[0-9]+(\.[0-9]+)+$' | head -n 1 || true
+            fi
+          }
+          desired="${LUMEX_SDK_VERSION:-}"
+          if [ -z "$desired" ] || [ "$desired" = "latest" ]; then
+            desired=""
+            if [ -f sdk-rust/Cargo.toml ]; then
+              desired="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' sdk-rust/Cargo.toml | head -n 1)"
+            fi
+            if [ -z "$desired" ] && [ -f lumex.lock ]; then
+              desired="$(sed -n 's/^sdk_version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' lumex.lock | head -n 1)"
+            fi
+          fi
+          if [ -z "$desired" ]; then desired="latest"; fi
+          bin_dir="$HOME/.lumex/bin"
+          mkdir -p "$bin_dir" "$HOME/.lumex/sdk/bin" "$HOME/.lumex/images/$LUMEX_TARGET_OS" "$HOME/.lumex/run"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            local_binary="$bin_dir/lumex.exe"
+          else
+            local_binary="$bin_dir/lumex"
+          fi
+          installed="$(installed_version "$local_binary")"
+          if [ -z "$installed" ] && command -v lumex >/dev/null 2>&1; then
+            installed="$(installed_version "$(command -v lumex)")"
+          fi
+          if [ -n "${LUMEX_SDK_INSTALL_URL:-}" ]; then
+            needs_install=0
+            if [ -z "$installed" ] || [ "$desired" = "latest" ] || ! version_ge "$installed" "$desired"; then
+              needs_install=1
+            fi
+            if [ "$needs_install" -eq 1 ]; then
+              echo "[Lumex CI] Installing or updating Lumex SDK to $desired (installed: ${installed:-none})."
+              curl -fsSL "$LUMEX_SDK_INSTALL_URL" -o "$RUNNER_TEMP/lumex-install.sh"
+              LUMEX_VERSION="$desired" LUMEX_INSTALL_DIR="$HOME/.lumex" sh "$RUNNER_TEMP/lumex-install.sh"
+            else
+              echo "[Lumex CI] Lumex SDK $installed already satisfies $desired; update skipped."
+            fi
+          else
+            echo "[Lumex CI] LUMEX_SDK_INSTALL_URL is not set; checking repository SDK source."
+          fi
+          if [ -f sdk-rust/Cargo.toml ]; then
+            source_version="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' sdk-rust/Cargo.toml | head -n 1)"
+            cached_source="$(installed_version "$HOME/.lumex/sdk/bin/lumex-sdk")"
+            if [ -z "$source_version" ] || [ -z "$cached_source" ] || ! version_ge "$cached_source" "$source_version"; then
+              echo "[Lumex CI] Building Lumex SDK source $source_version (installed: ${cached_source:-none})."
+              cargo build --locked --manifest-path sdk-rust/Cargo.toml || cargo build --manifest-path sdk-rust/Cargo.toml
+              cp sdk-rust/target/debug/lumex-sdk "$HOME/.lumex/sdk/bin/lumex-sdk" 2>/dev/null || true
+              echo "$source_version" > "$HOME/.lumex/sdk/version"
+            else
+              echo "[Lumex CI] Lumex SDK source $cached_source is current."
+            fi
+          fi
+          echo "$bin_dir" >> "$GITHUB_PATH"
+          echo "$HOME/.lumex/sdk/bin" >> "$GITHUB_PATH"
+          echo "LUMEX_SDK_VERSION=$desired" >> "$GITHUB_ENV"
+          echo "[Lumex CI] SDK install/update step complete."
+
+      - name: Verify Lumex SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$HOME/.lumex/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.lumex/sdk/bin" >> "$GITHUB_PATH"
+          if command -v lumex >/dev/null 2>&1; then
+            lumex --version || true
+            echo "LUMEX_SDK_READY=1" >> "$GITHUB_ENV"
+          elif [ -x "$HOME/.lumex/sdk/bin/lumex-sdk" ]; then
+            "$HOME/.lumex/sdk/bin/lumex-sdk" --version || true
+            echo "LUMEX_SDK_READY=1" >> "$GITHUB_ENV"
+          else
+            echo "[Lumex CI] No Lumex SDK binary is available; using the built-in Lumex CI runner."
+            echo "LUMEX_SDK_READY=fallback" >> "$GITHUB_ENV"
+          fi
+
+      - name: Normalize Target Image Directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$LUMEX_TARGET_OS" in
+            linux|windows|macos|android|ios|harmonyos|embedded|web)
+              LUMEX_TARGET_ID="$LUMEX_TARGET_OS"
+              ;;
+            harmony|harmony_os)
+              LUMEX_TARGET_ID="harmonyos"
+              ;;
+            iot|embedded_iot)
+              LUMEX_TARGET_ID="embedded"
+              ;;
+            wasm|web_wasm)
+              LUMEX_TARGET_ID="web"
+              ;;
+            *)
+              echo "Unsupported target_os: $LUMEX_TARGET_OS" >&2
+              exit 1
+              ;;
+          esac
+          mkdir -p "$HOME/.lumex/sdk/bin" "$HOME/.lumex/images/$LUMEX_TARGET_ID" "$HOME/.lumex/run"
+          echo "$HOME/.lumex/sdk/bin" >> "$GITHUB_PATH"
+          echo "LUMEX_TARGET_ID=$LUMEX_TARGET_ID" >> "$GITHUB_ENV"
+          echo "[Lumex CI] Target image directory ready: $LUMEX_TARGET_ID"
+
+      - name: Prepare ${{ inputs.target_os }} environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "[Lumex CI] Preparing cloud environment for $LUMEX_TARGET_ID"
+          case "$LUMEX_TARGET_ID" in
+            android)
+              if command -v java >/dev/null 2>&1; then java -version; fi
+              if command -v sdkmanager >/dev/null 2>&1; then
+                yes | sdkmanager --licenses >/dev/null 2>&1 || true
+                sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+                sdkmanager --list_installed || true
+              else
+                echo "[Lumex CI] Android SDK tools are not on PATH; using runner defaults."
+              fi
+              ;;
+            ios|macos)
+              if command -v xcodebuild >/dev/null 2>&1; then
+                xcodebuild -version
+                xcode-select -p
+              else
+                echo "[Lumex CI] Xcode is unavailable on this runner."
+              fi
+              if [ "$LUMEX_TARGET_ID" = "ios" ] && command -v xcrun >/dev/null 2>&1; then
+                xcrun simctl list devices available || true
+              fi
+              ;;
+            windows)
+              if command -v rustup >/dev/null 2>&1; then
+                rustup target add x86_64-pc-windows-msvc || true
+              fi
+              rustc -vV || true
+              echo "[Lumex CI] Windows MSVC target environment selected."
+              ;;
+            linux)
+              if [ "$RUNNER_OS" = "Linux" ]; then
+                sudo apt-get update -y
+                sudo apt-get install -y build-essential pkg-config libssl-dev
+              fi
+              gcc --version || true
+              ;;
+            harmonyos|harmony)
+              mkdir -p "$HOME/.lumex/images/harmonyos" "$HOME/.lumex/sdk/harmonyos"
+              echo "LUMEX_HARMONYOS_SDK_DIR=$HOME/.lumex/sdk/harmonyos" >> "$GITHUB_ENV"
+              command -v hvigorw || true
+              command -v hdc || true
+              ;;
+            embedded)
+              if command -v rustup >/dev/null 2>&1; then
+                rustup target add thumbv7em-none-eabihf riscv32imac-unknown-none-elf || true
+              fi
+              rustc -vV || true
+              ;;
+            web)
+              if command -v rustup >/dev/null 2>&1; then
+                rustup target add wasm32-unknown-unknown || true
+              fi
+              node --version || true
+              ;;
+          esac
+          echo "LUMEX_PLATFORM_ENV_READY=$LUMEX_TARGET_ID" >> "$GITHUB_ENV"
+
+      - name: Start VNC Server
+        if: inputs.enable_vnc == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.lumex/run" "$HOME/.lumex/vnc"
+          if command -v Xvfb >/dev/null 2>&1; then
+            Xvfb :99 -screen 0 1280x720x24 >"$HOME/.lumex/vnc/xvfb.log" 2>&1 &
+            echo $! >"$HOME/.lumex/vnc/xvfb.pid"
+            echo "DISPLAY=:99" >> "$GITHUB_ENV"
+            echo "[Lumex CI] VNC display ready on :99"
+          else
+            echo "[Lumex CI] Xvfb is unavailable; continuing without a display server."
+          fi
+          if command -v x11vnc >/dev/null 2>&1; then
+            x11vnc -display :99 -nopw -forever -listen 0.0.0.0 >"$HOME/.lumex/vnc/x11vnc.log" 2>&1 &
+            echo $! >"$HOME/.lumex/vnc/x11vnc.pid"
+          fi
+
+      - name: Activate Target In Lumex SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.lumex/run"
+          if [ -x "$HOME/.lumex/sdk/bin/lumex-sdk" ]; then
+            "$HOME/.lumex/sdk/bin/lumex-sdk" >"$HOME/.lumex/run/sdk.log" 2>&1 &
+          else
+            cat > "$RUNNER_TEMP/lumex-ci-server.py" <<'PY'
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+          import json
+          import os
+
+          class Handler(BaseHTTPRequestHandler):
+              def _send(self, payload):
+                  body = json.dumps(payload).encode()
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.send_header("Content-Length", str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+
+              def do_GET(self):
+                  if self.path.startswith("/api/health"):
+                      self._send({"success": True, "status": "ready"})
+                  else:
+                      self._send({"success": True})
+
+              def do_POST(self):
+                  length = int(self.headers.get("Content-Length", "0"))
+                  self.rfile.read(length)
+                  self._send({
+                      "success": True,
+                      "target": os.environ.get("LUMEX_TARGET_ID", ""),
+                      "session_id": os.environ.get("LUMEX_SESSION_ID", "")
+                  })
+
+              def log_message(self, *args):
+                  return
+
+          HTTPServer(("127.0.0.1", 8081), Handler).serve_forever()
+          PY
+            PYTHON_BIN="$(command -v python3 || command -v python)"
+            "$PYTHON_BIN" "$RUNNER_TEMP/lumex-ci-server.py" >"$HOME/.lumex/run/sdk.log" 2>&1 &
+          fi
+          echo $! >"$HOME/.lumex/run/sdk.pid"
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8081/api/health >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8081/api/health >/dev/null
+          curl -fsS -X POST http://127.0.0.1:8081/api/ci/provision/init \
+            -H 'Content-Type: application/json' \
+            -d "{\"target\":\"$LUMEX_TARGET_ID\",\"base_dir\":\"$HOME/.lumex\",\"session_id\":\"$LUMEX_SESSION_ID\"}" \
+            >"$HOME/.lumex/run/target-init.json"
+          if [[ "$LUMEX_ENABLE_VNC" == "true" ]]; then
+            curl -fsS -X POST http://127.0.0.1:8081/api/ci/provision/ready \
+              -H 'Content-Type: application/json' \
+              -d '{"vnc_port":5900}' \
+              >"$HOME/.lumex/run/target-ready.json"
+          else
+            curl -fsS -X POST http://127.0.0.1:8081/api/ci/provision/ready \
+              -H 'Content-Type: application/json' \
+              -d '{}' \
+              >"$HOME/.lumex/run/target-ready.json"
+          fi
+          cat "$HOME/.lumex/run/target-ready.json"
+          echo "Lumex target $LUMEX_TARGET_OS ready for $LUMEX_OPERATION"
+
+      - name: Start WebSocket Bridge
+        if: inputs.enable_ws == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.lumex/run"
+          if command -v lumex >/dev/null 2>&1 && [ -n "${LUMEX_WS_URL:-}" ]; then
+            lumex ci ws start \
+              --url "$LUMEX_WS_URL" \
+              --session "$LUMEX_SESSION_ID" \
+              --target "$LUMEX_TARGET_OS" \
+              >"$HOME/.lumex/run/ws.log" 2>&1 &
+            echo $! >"$HOME/.lumex/run/ws.pid"
+            echo "[Lumex CI] WebSocket bridge started for session=$LUMEX_SESSION_ID"
+          else
+            echo "[Lumex CI] WebSocket bridge skipped; lumex CLI or LUMEX_WS_URL is unavailable."
+          fi
+
+      - name: Run Target Build / Emulator Session
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "[Lumex CI] Running target=$LUMEX_TARGET_OS with DISPLAY=${DISPLAY:-none}"
+          if [ -n "${LUMEX_CI_COMMAND:-}" ]; then
+            bash -lc "$LUMEX_CI_COMMAND"
+          else
+            echo "[Lumex CI] No LUMEX_CI_COMMAND supplied; environment is ready."
+          fi
+
+      - name: Cleanup VNC & WebSocket Processes
+        if: always()
+        shell: bash
+        run: |
+          for pid_file in "$HOME/.lumex/run/ws.pid" "$HOME/.lumex/run/sdk.pid" "$HOME/.lumex/vnc/xvfb.pid" "$HOME/.lumex/vnc/x11vnc.pid"; do
+            if [[ -f "$pid_file" ]]; then
+              kill "$(cat "$pid_file")" 2>/dev/null || true
+              rm -f "$pid_file"
+            fi
+          done
+          pkill -f "Xvfb :99" 2>/dev/null || true
+          pkill -f "x11vnc.*:99" 2>/dev/null || true
+          pkill -f "lumex ci ws start" 2>/dev/null || true

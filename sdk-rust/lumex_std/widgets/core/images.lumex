@@ -1,0 +1,214 @@
+module lumex.widgets.core.images
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — IMAGE & ICON WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Image ───────────────────────────────────────────────────────────────────
+widget Image
+    required prop image: ImageProvider
+    prop frameBuilder: Fn(BuildContext, Widget, Int, Bool) -> Widget?
+    prop loadingBuilder: Fn(BuildContext, Widget, ImageChunkEvent) -> Widget?
+    prop errorBuilder: Fn(BuildContext, Object, StackTrace) -> Widget?
+    prop semanticLabel: String?
+    prop excludeFromSemantics: Bool = false
+    prop width: Float?
+    prop height: Float?
+    prop color: Color?
+    prop opacity: Animation<Float>?
+    prop colorBlendMode: BlendMode?
+    prop fit: BoxFit?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop repeat: ImageRepeat = ImageRepeat.noRepeat
+    prop centerSlice: Rect?
+    prop matchTextDirection: Bool = false
+    prop gaplessPlayback: Bool = false
+    prop isAntiAlias: Bool = false
+    prop filterQuality: FilterQuality = FilterQuality.low
+
+// ─── Image.network ───────────────────────────────────────────────────────────
+widget ImageNetwork
+    required prop src: String
+    prop frameBuilder: Fn(BuildContext, Widget, Int, Bool) -> Widget?
+    prop loadingBuilder: Fn(BuildContext, Widget, ImageChunkEvent) -> Widget?
+    prop errorBuilder: Fn(BuildContext, Object, StackTrace) -> Widget?
+    prop semanticLabel: String?
+    prop excludeFromSemantics: Bool = false
+    prop width: Float?
+    prop height: Float?
+    prop color: Color?
+    prop opacity: Animation<Float>?
+    prop colorBlendMode: BlendMode?
+    prop fit: BoxFit?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop repeat: ImageRepeat = ImageRepeat.noRepeat
+    prop centerSlice: Rect?
+    prop matchTextDirection: Bool = false
+    prop gaplessPlayback: Bool = false
+    prop isAntiAlias: Bool = false
+    prop filterQuality: FilterQuality = FilterQuality.low
+    prop headers: Map<String, String>?
+    prop cacheWidth: Int?
+    prop cacheHeight: Int?
+    prop scale: Float = 1.0
+
+// ─── Image.asset ─────────────────────────────────────────────────────────────
+widget ImageAsset
+    required prop name: String
+    prop bundle: AssetBundle?
+    prop frameBuilder: Fn(BuildContext, Widget, Int, Bool) -> Widget?
+    prop errorBuilder: Fn(BuildContext, Object, StackTrace) -> Widget?
+    prop semanticLabel: String?
+    prop excludeFromSemantics: Bool = false
+    prop scale: Float?
+    prop width: Float?
+    prop height: Float?
+    prop color: Color?
+    prop opacity: Animation<Float>?
+    prop colorBlendMode: BlendMode?
+    prop fit: BoxFit?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop repeat: ImageRepeat = ImageRepeat.noRepeat
+    prop centerSlice: Rect?
+    prop matchTextDirection: Bool = false
+    prop gaplessPlayback: Bool = false
+    prop isAntiAlias: Bool = false
+    prop filterQuality: FilterQuality = FilterQuality.low
+    prop cacheWidth: Int?
+    prop cacheHeight: Int?
+
+// ─── Image.file ──────────────────────────────────────────────────────────────
+widget ImageFile
+    required prop file: File
+    prop frameBuilder: Fn(BuildContext, Widget, Int, Bool) -> Widget?
+    prop errorBuilder: Fn(BuildContext, Object, StackTrace) -> Widget?
+    prop semanticLabel: String?
+    prop excludeFromSemantics: Bool = false
+    prop scale: Float = 1.0
+    prop width: Float?
+    prop height: Float?
+    prop color: Color?
+    prop opacity: Animation<Float>?
+    prop colorBlendMode: BlendMode?
+    prop fit: BoxFit?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop repeat: ImageRepeat = ImageRepeat.noRepeat
+    prop centerSlice: Rect?
+    prop matchTextDirection: Bool = false
+    prop gaplessPlayback: Bool = false
+    prop isAntiAlias: Bool = false
+    prop filterQuality: FilterQuality = FilterQuality.low
+    prop cacheWidth: Int?
+    prop cacheHeight: Int?
+
+// ─── Image.memory ────────────────────────────────────────────────────────────
+widget ImageMemory
+    required prop bytes: Uint8List
+    prop frameBuilder: Fn(BuildContext, Widget, Int, Bool) -> Widget?
+    prop errorBuilder: Fn(BuildContext, Object, StackTrace) -> Widget?
+    prop semanticLabel: String?
+    prop excludeFromSemantics: Bool = false
+    prop scale: Float = 1.0
+    prop width: Float?
+    prop height: Float?
+    prop color: Color?
+    prop opacity: Animation<Float>?
+    prop colorBlendMode: BlendMode?
+    prop fit: BoxFit?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop repeat: ImageRepeat = ImageRepeat.noRepeat
+    prop centerSlice: Rect?
+    prop matchTextDirection: Bool = false
+    prop gaplessPlayback: Bool = false
+    prop isAntiAlias: Bool = false
+    prop filterQuality: FilterQuality = FilterQuality.low
+    prop cacheWidth: Int?
+    prop cacheHeight: Int?
+
+// ─── RawImage ────────────────────────────────────────────────────────────────
+widget RawImage
+    prop image: ui.Image?
+    prop debugImageLabel: String?
+    prop width: Float?
+    prop height: Float?
+    prop scale: Float = 1.0
+    prop color: Color?
+    prop opacity: Animation<Float>?
+    prop colorBlendMode: BlendMode?
+    prop fit: BoxFit?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop repeat: ImageRepeat = ImageRepeat.noRepeat
+    prop centerSlice: Rect?
+    prop matchTextDirection: Bool = false
+    prop invertColors: Bool = false
+    prop isAntiAlias: Bool = false
+    prop filterQuality: FilterQuality = FilterQuality.low
+
+// ─── Icon ────────────────────────────────────────────────────────────────────
+widget Icon
+    prop icon: IconData?
+    prop size: Float?
+    prop fill: Float?
+    prop weight: Float?
+    prop grade: Float?
+    prop opticalSize: Float?
+    prop color: Color?
+    prop shadows: List<Shadow>?
+    prop semanticLabel: String?
+    prop textDirection: TextDirection?
+    prop applyTextScaling: Bool?
+
+// ─── ImageIcon ────────────────────────────────────────────────────────────────
+widget ImageIcon
+    prop image: ImageProvider?
+    prop size: Float?
+    prop color: Color?
+    prop semanticLabel: String?
+
+// ─── FlutterLogo ─────────────────────────────────────────────────────────────
+widget FlutterLogo
+    prop size: Float?
+    prop textColor: Color = Color(0xFF757575)
+    prop style: FlutterLogoStyle = FlutterLogoStyle.markOnly
+    prop duration: Duration = Duration(milliseconds: 750)
+    prop curve: Curve = Curves.fastOutSlowIn
+
+// ─── NetworkImage (provider) ─────────────────────────────────────────────────
+widget NetworkImageWidget
+    required prop url: String
+    prop scale: Float = 1.0
+    prop headers: Map<String, String>?
+    prop width: Float?
+    prop height: Float?
+    prop fit: BoxFit?
+
+// ─── CachedImage (lumex extended) ────────────────────────────────────────────
+widget CachedImage
+    required prop url: String
+    prop placeholder: Widget?
+    prop errorWidget: Widget?
+    prop width: Float?
+    prop height: Float?
+    prop fit: BoxFit?
+    prop color: Color?
+    prop colorBlendMode: BlendMode?
+    prop filterQuality: FilterQuality = FilterQuality.low
+    prop fadeInDuration: Duration = Duration(milliseconds: 500)
+    prop fadeOutDuration: Duration = Duration(milliseconds: 1000)
+    prop maxWidthDiskCache: Int?
+    prop maxHeightDiskCache: Int?
+
+// ─── SvgPicture (lumex extended) ─────────────────────────────────────────────
+widget SvgPicture
+    prop asset: String?
+    prop network: String?
+    prop data: String?
+    prop width: Float?
+    prop height: Float?
+    prop fit: BoxFit = BoxFit.contain
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop colorFilter: ColorFilter?
+    prop semanticsLabel: String?
+    prop excludeFromSemantics: Bool = false
+    prop placeholderBuilder: Fn(BuildContext) -> Widget?
+    prop errorBuilder: Fn(BuildContext, Object, StackTrace) -> Widget?

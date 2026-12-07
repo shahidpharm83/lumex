@@ -1,0 +1,25 @@
+module lumex_ide.frontend.theme.typography
+
+pub fn base_font_size() -> Float
+    return 14.0
+
+pub fn code_font_size() -> Float
+    return 12.0
+
+pub fn title_size() -> Float
+    return 22.0
+
+pub fn section_size() -> Float
+    return 12.0
+
+pub fn caption_size() -> Float
+    return 10.0
+
+pub fn mono_family() -> String
+    return "Cascadia Code, Fira Code, monospace"
+
+pub fn sans_family() -> String
+    return "Inter, Segoe UI, system-ui, sans-serif"
+
+pub fn line_height() -> Float
+    return 1.6

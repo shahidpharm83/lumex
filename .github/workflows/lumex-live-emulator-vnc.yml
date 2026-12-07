@@ -1,0 +1,106 @@
+name: Lumex Live Emulator VNC
+
+on:
+  workflow_dispatch:
+    inputs:
+      width:
+        description: "Virtual display width"
+        required: false
+        default: "1280"
+      height:
+        description: "Virtual display height"
+        required: false
+        default: "720"
+
+jobs:
+  emulator-vnc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install virtual display tools
+        shell: bash
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y xvfb x11vnc imagemagick python3-pip
+          python3 -m pip install --quiet websocket-client
+
+      - name: Start virtual display and VNC server
+        shell: bash
+        env:
+          VNC_PASS: ${{ secrets.LUMEX_VNC_PASS }}
+          DISPLAY_WIDTH: ${{ inputs.width }}
+          DISPLAY_HEIGHT: ${{ inputs.height }}
+        run: |
+          set -euo pipefail
+          Xvfb :99 -screen 0 "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}x24" &
+          export DISPLAY=:99
+          sleep 2
+          mkdir -p "$HOME/.vnc"
+          if test -n "$VNC_PASS"; then
+            x11vnc -storepasswd "$VNC_PASS" "$HOME/.vnc/passwd"
+            x11vnc -display :99 -rfbport 5900 -rfbauth "$HOME/.vnc/passwd" -shared -forever -bg
+          else
+            x11vnc -display :99 -rfbport 5900 -shared -forever -nopw -bg
+          fi
+
+      - name: Stream frames to Lumex IDE relay
+        shell: bash
+        env:
+          LUMEX_WS_URL: ${{ secrets.LUMEX_WS_URL }}
+          LUMEX_WS_TOKEN: ${{ secrets.LUMEX_WS_TOKEN }}
+          LUMEX_FRAME_SESSION_ID: ${{ secrets.LUMEX_FRAME_SESSION_ID }}
+          DISPLAY_WIDTH: ${{ inputs.width }}
+          DISPLAY_HEIGHT: ${{ inputs.height }}
+        run: |
+          set -euo pipefail
+          if test -z "$LUMEX_WS_URL"; then
+            echo "LUMEX_WS_URL is not configured; virtual display is running on :99."
+            sleep 600
+            exit 0
+          fi
+          python3 - <<'PY'
+          import base64, json, os, subprocess, time
+          import websocket
+
+          url = os.environ["LUMEX_WS_URL"]
+          token = os.environ.get("LUMEX_WS_TOKEN", "")
+          session_id = os.environ.get("LUMEX_FRAME_SESSION_ID") or os.environ.get("GITHUB_RUN_ID", "lumex-live")
+          headers = []
+          if token:
+              headers.append("Authorization: Bearer " + token)
+          connection = websocket.create_connection(url, header=headers, timeout=20)
+          hello = {
+              "type": "stream_hello",
+              "session_id": session_id,
+              "role": "runner",
+              "mode": "frames",
+              "mime": "image/jpeg",
+          }
+          connection.send(json.dumps(hello))
+
+          width = int(os.environ.get("DISPLAY_WIDTH", "1280"))
+          height = int(os.environ.get("DISPLAY_HEIGHT", "720"))
+          for seq in range(120):
+              subprocess.run(
+                  ["import", "-window", "root", "-quality", "70", "/tmp/lumex-frame.jpg"],
+                  env={**os.environ, "DISPLAY": ":99"},
+                  check=True,
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
+              meta = {
+                  "type": "frame_meta",
+                  "session_id": session_id,
+                  "seq": seq,
+                  "width": width,
+                  "height": height,
+              }
+              connection.send(json.dumps(meta))
+              with open("/tmp/lumex-frame.jpg", "rb") as image:
+                  connection.send_binary(image.read())
+              time.sleep(0.5)
+          connection.close()
+          PY

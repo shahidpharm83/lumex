@@ -1,0 +1,85 @@
+module lumex_ide.frontend.widgets.ide.run_config_modal
+
+// Run target settings (GitHub Actions and wireless device). Opened by the
+// Cloud and Device run-target buttons; hidden until AppStore.run_config_hidden
+// is false.
+ui RunConfigModal
+    Column
+        widgetId: "run-config-overlay"
+        hidden: AppStore.run_config_hidden
+        expand: true
+        background: "rgba(0, 0, 0, 0.6)"
+        alignItems: "center"
+        justifyContent: "center"
+        padding: "16px"
+        Card
+            widgetId: "run-config-modal"
+            width: 300
+            background: $bg2
+            borderRadius: "6px"
+            padding: "10px"
+            Column
+                gap: "6px"
+                Row
+                    widgetId: "run-config-header"
+                    alignItems: "center"
+                    Text "RUN TARGET CONFIG"
+                        widgetId: "run-config-title"
+                        style: labelMedium
+                        color: $text-muted
+                    Spacer
+                    Button "✕"
+                        widgetId: "run-config-close"
+                        title: "Close"
+                        padding: "2px 8px"
+                        border: "none"
+                        color: $text
+                        onTap: closeRunConfig
+                TextField
+                    widgetId: "cloud-owner"
+                    semanticsLabel: "GitHub owner"
+                    hintText: "GitHub owner"
+                    bindValue: AppStore.cloud_owner
+                    onChanged: updateCloudOwner
+                TextField
+                    widgetId: "cloud-repo"
+                    semanticsLabel: "GitHub repo"
+                    hintText: "GitHub repo"
+                    bindValue: AppStore.cloud_repo
+                    onChanged: updateCloudRepo
+                TextField
+                    widgetId: "cloud-workflow"
+                    semanticsLabel: "Workflow file"
+                    hintText: "workflow.yml"
+                    bindValue: AppStore.cloud_workflow
+                    onChanged: updateCloudWorkflow
+                TextField
+                    widgetId: "cloud-ref"
+                    semanticsLabel: "Git ref"
+                    hintText: "main"
+                    bindValue: AppStore.cloud_ref
+                    onChanged: updateCloudRef
+                TextField
+                    widgetId: "cloud-token"
+                    semanticsLabel: "GitHub token"
+                    obscureText: true
+                    hintText: "token (optional)"
+                    bindValue: AppStore.cloud_token
+                    onChanged: updateCloudToken
+                Wrap
+                    gap: "4px"
+                    Button "Save Cloud Config"
+                        widgetId: "cloud-save-config"
+                        fontSize: "11px"
+                        padding: "3px 8px"
+                        onTap: saveRunCloudConfig
+                    Button "Connect Wireless"
+                        widgetId: "device-connect-wireless"
+                        fontSize: "11px"
+                        padding: "3px 8px"
+                        onTap: connectRunWirelessDevice
+                    Button "Detect Devices"
+                        widgetId: "detect-devices"
+                        fontSize: "11px"
+                        padding: "3px 8px"
+                        onTap: detectDevices

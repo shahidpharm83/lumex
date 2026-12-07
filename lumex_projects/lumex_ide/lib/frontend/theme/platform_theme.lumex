@@ -1,0 +1,43 @@
+module lumex_ide.frontend.theme.platform
+
+import "app_colors.lumex"
+
+pub fn active_theme_name() -> String
+    return "adaptive_240hz"
+
+pub fn surface_for(platform: String) -> String
+    if platform == "android"
+        return "#1B1B1F"
+    if platform == "ios"
+        return "#101014"
+    if platform == "windows"
+        return "#0F172A"
+    if platform == "macos"
+        return "#141419"
+    if platform == "linux"
+        return "#121318"
+    if platform == "harmonyos"
+        return "#0E1116"
+    if platform == "embedded"
+        return "#0B0F0E"
+    return background_hex()
+
+pub fn accent_for(platform: String) -> String
+    if platform == "android"
+        return "#6750A4"
+    if platform == "ios"
+        return "#0A84FF"
+    if platform == "windows"
+        return "#0078D4"
+    if platform == "harmonyos"
+        return "#0A59F7"
+    return accent_hex()
+
+pub fn radius_for(platform: String) -> Int
+    if platform == "android"
+        return 24
+    if platform == "ios"
+        return 14
+    if platform == "windows"
+        return 8
+    return 12

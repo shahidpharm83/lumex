@@ -1,0 +1,4 @@
+module lumex_tutorial.embedded.pins
+
+pub fn status_led_pin() -> Int
+    return 13

@@ -1,0 +1,488 @@
+module lumex_ide.frontend.widgets.ide.menu_drawer
+
+// Phone-only side navigation drawer. Shown when AppStore.menu_hidden is false
+// and the window is narrower than 700 logical px. Section rows are left-aligned
+// with an icon and expand in place to show their sub-items. The list scrolls
+// when it is taller than the screen.
+ui MenuDrawer
+    Column
+        widgetId: "menu-drawer"
+        hidden: AppStore.menu_hidden
+        showBelow: 700
+        width: 240
+        height: "100%"
+        background: $bg2
+        borderRight: "1px solid $border"
+        padding: "8px 0"
+        gap: "0"
+        overflowY: "auto"
+        Row
+            width: "100%"
+            height: "30px"
+            padding: "0 14px"
+            alignItems: "center"
+            justifyContent: "flex-start"
+            Text "MENU"
+                fontSize: "11px"
+                color: $text-muted
+        Divider
+        Row
+            widgetId: "drawer-file"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenFileMenu
+            Icon
+                icon: "description"
+                size: "16px"
+                color: $icon
+            Text "File"
+                fontSize: "13px"
+                color: $text
+        Column
+            hidden: AppStore.drawer_file_hidden
+            Row
+                widgetId: "drawer-file-new"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerNewFile
+                Text "New File"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-file-save"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerSaveFile
+                Text "Save"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-file-save-all"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerSaveAll
+                Text "Save All"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-file-close-tab"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerCloseTab
+                Text "Close Tab"
+                    fontSize: "12px"
+                    color: $text
+        Divider
+        Row
+            widgetId: "drawer-edit"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenEditMenu
+            Icon
+                icon: "edit"
+                size: "16px"
+                color: $icon
+            Text "Edit"
+                fontSize: "13px"
+                color: $text
+        Column
+            hidden: AppStore.drawer_edit_hidden
+            Row
+                widgetId: "drawer-edit-undo"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerUndo
+                Text "Undo"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-edit-redo"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerRedo
+                Text "Redo"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-edit-find"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerFind
+                Text "Find"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-edit-replace"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerReplace
+                Text "Replace"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-edit-format"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerFormat
+                Text "Format Document"
+                    fontSize: "12px"
+                    color: $text
+        Divider
+        Row
+            widgetId: "drawer-selection"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenSelectionMenu
+            Icon
+                icon: "select_all"
+                size: "16px"
+                color: $icon
+            Text "Selection"
+                fontSize: "13px"
+                color: $text
+        Column
+            hidden: AppStore.drawer_selection_hidden
+            Row
+                widgetId: "drawer-selection-indent"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerIndent
+                Text "Indent Selection"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-selection-outdent"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerOutdent
+                Text "Outdent Selection"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-selection-trim"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerTrimWhitespace
+                Text "Trim Trailing Whitespace"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-selection-goto"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerGoToLine
+                Text "Go to Line"
+                    fontSize: "12px"
+                    color: $text
+        Divider
+        Row
+            widgetId: "drawer-view"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenViewMenu
+            Icon
+                icon: "visibility"
+                size: "16px"
+                color: $icon
+            Text "View"
+                fontSize: "13px"
+                color: $text
+        Column
+            hidden: AppStore.drawer_view_hidden
+            Row
+                widgetId: "drawer-view-explorer"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerShowExplorer
+                Text "Explorer"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-view-search"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerShowSearch
+                Text "Search"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-view-problems"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerShowProblems
+                Text "Problems"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-view-word-wrap"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerToggleWordWrap
+                Text "Toggle Word Wrap"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-view-minimap"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerToggleMinimap
+                Text "Toggle Minimap"
+                    fontSize: "12px"
+                    color: $text
+        Divider
+        Row
+            widgetId: "drawer-go"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenGoMenu
+            Icon
+                icon: "arrow_forward"
+                size: "16px"
+                color: $icon
+            Text "Go"
+                fontSize: "13px"
+                color: $text
+        Column
+            hidden: AppStore.drawer_go_hidden
+            Row
+                widgetId: "drawer-go-main"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerGoMain
+                Text "Main File"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-go-fullui"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerGoFullUi
+                Text "ide_screen.lumex"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-go-backend"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerGoBackend
+                Text "Backend File"
+                    fontSize: "12px"
+                    color: $text
+        Divider
+        Row
+            widgetId: "drawer-run"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenRunMenu
+            Icon
+                icon: "play_arrow"
+                size: "16px"
+                color: $icon
+            Text "Run"
+                fontSize: "13px"
+                color: $text
+        Column
+            hidden: AppStore.drawer_run_hidden
+            Row
+                widgetId: "drawer-run-project"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerRunProject
+                Text "Run Project"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-run-build"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerBuildProject
+                Text "Build Project"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-run-tests"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerRunTests
+                Text "Run Tests"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-run-database"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerDatabaseManager
+                Text "Database Manager"
+                    fontSize: "12px"
+                    color: $text
+        Divider
+        Row
+            widgetId: "drawer-terminal"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenTerminalMenu
+            Icon
+                icon: "terminal"
+                size: "16px"
+                color: $icon
+            Text "Terminal"
+                fontSize: "13px"
+                color: $text
+        Column
+            hidden: AppStore.drawer_terminal_hidden
+            Row
+                widgetId: "drawer-terminal-show"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerShowTerminal
+                Text "Show Terminal"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-terminal-output"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerShowOutput
+                Text "Output"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-terminal-debug"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerDebugConsole
+                Text "Debug Console"
+                    fontSize: "12px"
+                    color: $text
+        Divider
+        Row
+            widgetId: "drawer-help"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenHelpMenu
+            Icon
+                icon: "help_outline"
+                size: "16px"
+                color: $icon
+            Text "Help"
+                fontSize: "13px"
+                color: $text
+        Column
+            hidden: AppStore.drawer_help_hidden
+            Row
+                widgetId: "drawer-help-sdk"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerSdkReference
+                Text "SDK Reference"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-help-tutorials"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerTutorials
+                Text "Tutorials"
+                    fontSize: "12px"
+                    color: $text
+            Row
+                widgetId: "drawer-help-diagnostics"
+                height: "28px"
+                padding: "0 14px 0 42px"
+                gap: "8px"
+                alignItems: "center"
+                onTap: drawerRunDiagnostics
+                Text "Run Diagnostics"
+                    fontSize: "12px"
+                    color: $text
+        Divider
+        Row
+            widgetId: "drawer-developer"
+            height: "30px"
+            padding: "0 14px"
+            gap: "10px"
+            alignItems: "center"
+            onTap: drawerOpenDeveloperMenu
+            Icon
+                icon: "person"
+                size: "16px"
+                color: $icon
+            Text "About Developer"
+                fontSize: "13px"
+                color: $text

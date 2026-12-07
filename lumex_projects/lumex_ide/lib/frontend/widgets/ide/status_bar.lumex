@@ -1,0 +1,31 @@
+﻿module lumex_ide.frontend.widgets.ide.status_bar
+
+// Single-line status bar: message, cursor position, target platform, problems.
+ui StatusBar
+    Row
+        widgetId: "ide-status-bar"
+        height: "22px"
+        background: $accent2
+        color: "#fff"
+        flexShrink: 0
+        padding: "0 8px"
+        gap: "12px"
+        alignItems: "center"
+        fontSize: "11px"
+        Text "Ready"
+            widgetId: "status-ready"
+            fontSize: "11px"
+            color: "#fff"
+            bindText: AppStore.status_message
+        Text "Ln 1, Col 1"
+            fontSize: "11px"
+            color: "#fff"
+        Spacer
+        Text "Windows"
+            widgetId: "status-targets"
+            fontSize: "11px"
+            color: "#fff"
+            bindText: AppStore.active_platform
+        Text "Problems: 0"
+            fontSize: "11px"
+            color: "#fff"

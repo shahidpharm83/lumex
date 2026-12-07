@@ -60,7 +60,7 @@ fn material_constant_value(expression: &Expression) -> Option<String> {
         if material_icon_catalog()
             .icons
             .iter()
-            .any(|icon| icon.flutter_constant == constant)
+            .any(|icon| icon.native_constant == constant)
         {
             return Some(constant);
         }
@@ -71,11 +71,11 @@ fn material_constant_value(expression: &Expression) -> Option<String> {
         if colors
             .colors
             .iter()
-            .any(|color| color.flutter_constant == constant)
+            .any(|color| color.native_constant == constant)
             || colors
                 .swatches
                 .iter()
-                .any(|swatch| swatch.flutter_constant == constant)
+                .any(|swatch| swatch.native_constant == constant)
         {
             return Some(constant);
         }
@@ -84,12 +84,12 @@ fn material_constant_value(expression: &Expression) -> Option<String> {
             for swatch in colors
                 .swatches
                 .iter()
-                .filter(|swatch| swatch.flutter_constant == swatch_constant)
+                .filter(|swatch| swatch.native_constant == swatch_constant)
             {
                 if swatch
                     .shades
                     .iter()
-                    .any(|shade| shade.flutter_constant == constant)
+                    .any(|shade| shade.native_constant == constant)
                 {
                     return Some(constant);
                 }
@@ -4214,6 +4214,27 @@ fn sim_string(value: Option<&Value>) -> Option<String> {
     }
 }
 
+/// Database params as the JSON array text the database layer expects: a list becomes
+/// an array of its items, a string passes through, nothing becomes `[]`.
+fn sim_db_params(value: Option<&Value>) -> String {
+    match value {
+        None => "[]".to_string(),
+        Some(Value::List(items, _)) => {
+            let items: Vec<serde_json::Value> = items
+                .iter()
+                .map(|item| match item {
+                    Value::Integer(v, _) => serde_json::json!(*v as i64),
+                    Value::Float(v, _) => serde_json::json!(*v),
+                    Value::Boolean(v) => serde_json::json!(*v),
+                    other => serde_json::json!(sim_text(other)),
+                })
+                .collect();
+            serde_json::Value::Array(items).to_string()
+        }
+        Some(other) => sim_string(Some(other)).unwrap_or_else(|| "[]".to_string()),
+    }
+}
+
 fn sim_list(value: Option<&Value>) -> Vec<Value> {
     match value {
         Some(Value::List(values, _)) => values.clone(),
@@ -4414,13 +4435,24 @@ fn sim_scalar_value(name: &str, arguments: &[Value], return_type: &Type, seed: u
     }
 }
 
+thread_local! {
+    static THREAD_PRODUCTION_MODE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Turns production mode on or off for the current thread only. The native app
+/// calls this on its main thread, where programs compile and run.
+pub fn set_thread_production_mode(enabled: bool) {
+    THREAD_PRODUCTION_MODE.with(|flag| flag.set(enabled));
+}
+
 fn production_mode_enabled() -> bool {
-    std::env::var("LUMEX_PRODUCTION_MODE")
-        .ok()
-        .map(|value| value.trim().to_ascii_lowercase())
-        .map_or(false, |value| {
-            matches!(value.as_str(), "1" | "true" | "yes" | "on" | "production")
-        })
+    THREAD_PRODUCTION_MODE.with(|flag| flag.get())
+        || std::env::var("LUMEX_PRODUCTION_MODE")
+            .ok()
+            .map(|value| value.trim().to_ascii_lowercase())
+            .map_or(false, |value| {
+                matches!(value.as_str(), "1" | "true" | "yes" | "on" | "production")
+            })
 }
 
 fn production_error_value(return_type: &Type, message: &str) -> Value {
@@ -4770,26 +4802,32 @@ async fn production_http_request(
     method: String,
     url: String,
     body: Option<String>,
+    headers: Vec<(String, String)>,
 ) -> Result<String, String> {
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return Err("http builtins require an http or https URL".to_string());
     }
+    // Agent answers (retrieval plus a model call, optionally agentic) can take minutes.
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(60))
+        .timeout(Duration::from_secs(180))
         .build()
         .map_err(|error| error.to_string())?;
-    let response = match method.as_str() {
-        "GET" => client.get(&url).send().await,
-        "POST" => {
-            client
-                .post(&url)
-                .body(body.unwrap_or_default())
-                .send()
-                .await
-        }
+    let request = match method.as_str() {
+        "GET" => client.get(&url),
+        // Lumex bodies are JSON; the backends reject a POST without this header (HTTP 415).
+        "POST" => client
+            .post(&url)
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body.unwrap_or_default()),
         _ => return Err(format!("unsupported production http method '{method}'")),
-    }
-    .map_err(|error| format!("http request failed: {error}"))?;
+    };
+    let request = headers
+        .iter()
+        .fold(request, |request, (name, value)| request.header(name.as_str(), value.as_str()));
+    let response = request
+        .send()
+        .await
+        .map_err(|error| format!("http request failed: {error}"))?;
     let status = response.status().as_u16();
     let content_type = response
         .headers()
@@ -4820,12 +4858,380 @@ fn production_embed(texts: Vec<String>) -> Result<Vec<Vec<f32>>, String> {
 }
 
 fn production_http(method: &str, url: String, body: Option<String>) -> Result<String, String> {
+    production_http_with_headers(method, url, body, Vec::new())
+}
+
+fn production_http_with_headers(
+    method: &str,
+    url: String,
+    body: Option<String>,
+    headers: Vec<(String, String)>,
+) -> Result<String, String> {
     let method = method.to_string();
-    runtime_block_on(production_http_request(method, url, body))?
+    runtime_block_on(production_http_request(method, url, body, headers))?
+}
+
+/// Parses JSON leniently: the whole text, else the outermost {...} or [...] inside it
+/// (models often wrap their JSON in prose or code fences).
+fn parse_json_lenient(text: &str) -> Option<serde_json::Value> {
+    let trimmed = text.trim();
+    if let Ok(value) = serde_json::from_str(trimmed) {
+        return Some(value);
+    }
+    for (open, close) in [('{', '}'), ('[', ']')] {
+        if let (Some(start), Some(end)) = (trimmed.find(open), trimmed.rfind(close)) {
+            if end > start {
+                if let Ok(value) = serde_json::from_str(&trimmed[start..=end]) {
+                    return Some(value);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn json_lookup<'a>(root: &'a serde_json::Value, path: &str) -> Option<&'a serde_json::Value> {
+    let mut current = root;
+    if path.is_empty() {
+        return Some(current);
+    }
+    for segment in path.split('.') {
+        current = match current {
+            serde_json::Value::Object(map) => map.get(segment)?,
+            serde_json::Value::Array(items) => items.get(segment.parse::<usize>().ok()?)?,
+            _ => return None,
+        };
+    }
+    Some(current)
+}
+
+/// The value at `path` as text: string values unquoted when `unwrap_string`, else JSON text.
+fn json_lookup_text(json: &str, path: &str, unwrap_string: bool) -> String {
+    let Some(root) = parse_json_lenient(json) else {
+        return String::new();
+    };
+    match json_lookup(&root, path) {
+        Some(serde_json::Value::String(text)) if unwrap_string => text.clone(),
+        Some(serde_json::Value::Null) | None => String::new(),
+        Some(other) => other.to_string(),
+    }
+}
+
+/// Escapes text for use inside a JSON string literal (without the surrounding quotes).
+fn json_escape_text(text: &str) -> String {
+    let quoted = serde_json::Value::String(text.to_string()).to_string();
+    quoted[1..quoted.len() - 1].to_string()
+}
+
+/// Finished background requests: (Lumex handler name, response text). Drained on the UI thread.
+static HTTP_COMPLETIONS: std::sync::Mutex<std::collections::VecDeque<(String, String)>> =
+    std::sync::Mutex::new(std::collections::VecDeque::new());
+/// The response that `http_last_result()` returns while its handler runs.
+static HTTP_LAST_RESULT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Wakes the UI event loop after a background request finishes (installed by the native renderer).
+static HTTP_WAKE: std::sync::Mutex<Option<Box<dyn Fn() + Send>>> = std::sync::Mutex::new(None);
+
+pub fn set_http_wake(wake: Box<dyn Fn() + Send>) {
+    if let Ok(mut slot) = HTTP_WAKE.lock() {
+        *slot = Some(wake);
+    }
+}
+
+/// Runs a POST on a worker thread so the UI thread never waits on the network.
+/// When it finishes, `handler` is queued to run on the UI thread with `http_last_result()` set.
+fn spawn_http_post_async(url: String, body: Option<String>, handler: String) -> Result<(), String> {
+    std::thread::Builder::new()
+        .name("lumex-http".to_string())
+        .spawn(move || {
+            let response = match production_http("POST", url, body) {
+                Ok(text) => text,
+                Err(error) => format!("production-error: {error}"),
+            };
+            if let Ok(mut queue) = HTTP_COMPLETIONS.lock() {
+                queue.push_back((handler, response));
+            }
+            if let Ok(slot) = HTTP_WAKE.lock() {
+                if let Some(wake) = slot.as_ref() {
+                    wake();
+                }
+            }
+        })
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+/// Next finished background request, as (handler name, response text).
+pub fn take_http_completion() -> Option<(String, String)> {
+    HTTP_COMPLETIONS.lock().ok()?.pop_front()
+}
+
+pub fn set_http_last_result(text: String) {
+    if let Ok(mut slot) = HTTP_LAST_RESULT.lock() {
+        *slot = text;
+    }
+}
+
+/// Runs a Lumex backend program. `main` declares its server with `http_serve(port, handler)`;
+/// the request loop starts here once `main` has returned.
+pub fn run_backend(source: &str, modules: &HashMap<String, String>) -> Result<(), String> {
+    set_thread_production_mode(true);
+    PENDING_SERVER.with(|slot| *slot.borrow_mut() = None);
+    let mut runtime = ProjectRuntime::from_project(source, modules)?;
+    let pending = PENDING_SERVER.with(|slot| slot.borrow_mut().take());
+    match pending {
+        Some((port, handler)) => runtime.serve(port, &handler),
+        None => Err("main did not call http_serve(port, handler)".to_string()),
+    }
+}
+
+thread_local! {
+    /// Set by `http_serve` while `main` runs; the backend driver serves it once `main` returns.
+    static PENDING_SERVER: std::cell::RefCell<Option<(u16, String)>> =
+        const { std::cell::RefCell::new(None) };
+    /// Status code of the reply being built by the Lumex request handler (reset to 200 per request).
+    static HTTP_STATUS: std::cell::Cell<u16> = const { std::cell::Cell::new(200) };
+}
+
+/// Runs a process through the platform shell and returns "exit:<code>\n<output>".
+fn run_process(command: &str, cwd: &str) -> String {
+    let mut process = if cfg!(windows) {
+        let mut process = std::process::Command::new("cmd");
+        process.args(["/C", command]);
+        process
+    } else {
+        let mut process = std::process::Command::new("sh");
+        process.args(["-c", command]);
+        process
+    };
+    if !cwd.is_empty() {
+        process.current_dir(cwd);
+    }
+    match process.output() {
+        Ok(output) => {
+            let code = output.status.code().unwrap_or(-1);
+            let mut text = String::from_utf8_lossy(&output.stdout).to_string();
+            text.push_str(&String::from_utf8_lossy(&output.stderr));
+            let text: String = text.chars().take(20_000).collect();
+            format!("exit:{code}\n{text}")
+        }
+        Err(error) => format!("exit:-1\nprocess failed: {error}"),
+    }
+}
+
+fn write_http_response(
+    stream: &mut std::net::TcpStream,
+    status: u16,
+    body: &str,
+) -> Result<(), String> {
+    use std::io::Write;
+    let reason = match status {
+        200 => "OK",
+        204 => "No Content",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        429 => "Too Many Requests",
+        500..=599 => "Server Error",
+        _ => "Response",
+    };
+    let head = format!(
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json; charset=utf-8\r\n\
+Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
+Access-Control-Allow-Headers: content-type\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream
+        .write_all(head.as_bytes())
+        .and_then(|_| stream.write_all(body.as_bytes()))
+        .and_then(|_| stream.flush())
+        .map_err(|error| error.to_string())
+}
+
+/// IDE bindings. The status line, open-file and state updates already live in
+/// `AppStore`, which the native window re-renders, so these need no host action yet.
+fn production_ide_builtin(name: &str) -> Result<Option<Value>, RuntimeError> {
+    match name {
+        "ide_status_msg" | "ide_open_file" | "ide_state" => Ok(Some(Value::Void)),
+        _ => Ok(None),
+    }
+}
+
+/// Real filesystem host calls (production mode). Failures stop the handler with a
+/// runtime error that names the call and the path.
+fn production_fs_builtin(
+    name: &str,
+    arguments: &[Value],
+    span: Span,
+) -> Result<Option<Value>, RuntimeError> {
+    let text = |index: usize| sim_string(arguments.get(index)).unwrap_or_default();
+    let fail = |message: String| RuntimeError {
+        span,
+        message: format!("{name} failed: {message}"),
+    };
+    let value = match name {
+        "fs_exists" => Value::Boolean(crate::lumex_host::fs_exists(&text(0))),
+        "fs_read_str" => Value::String(crate::lumex_host::fs_read_str(&text(0)).map_err(fail)?),
+        "fs_write_str" => {
+            crate::lumex_host::fs_write_str(&text(0), &text(1)).map_err(fail)?;
+            Value::Void
+        }
+        "fs_list_dir" => {
+            let entries = crate::lumex_host::fs_list_dir(&text(0)).map_err(fail)?;
+            Value::List(entries.into_iter().map(Value::String).collect(), ElementType::Str)
+        }
+        "fs_mkdir" => {
+            crate::lumex_host::fs_mkdir(&text(0)).map_err(fail)?;
+            Value::Void
+        }
+        "fs_remove" => {
+            crate::lumex_host::fs_remove(&text(0)).map_err(fail)?;
+            Value::Void
+        }
+        "fs_copy" => {
+            crate::lumex_host::fs_copy(&text(0), &text(1)).map_err(fail)?;
+            Value::Void
+        }
+        "fs_move" => {
+            crate::lumex_host::fs_move(&text(0), &text(1)).map_err(fail)?;
+            Value::Void
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(value))
 }
 
 fn production_host_builtin(name: &str, arguments: &[Value]) -> Option<Value> {
     match name {
+        "database_connect" | "database_open" => {
+            let kind = sim_string(arguments.first()).unwrap_or_default();
+            let config = sim_string(arguments.get(1)).unwrap_or_default();
+            let result = crate::database::connect(&kind, &config);
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&result) {
+                if let Some(handle) = value.get("handle").and_then(|v| v.as_i64()) {
+                    return Some(Value::Integer(handle as i128, Type::I64));
+                }
+            }
+            Some(Value::String(result))
+        }
+        "database_query" | "db_query" => {
+            let handle = sim_i128(arguments.first()).unwrap_or(-1) as i64;
+            let sql = sim_string(arguments.get(1)).unwrap_or_default();
+            let params = sim_db_params(arguments.get(2));
+            Some(Value::String(crate::database::query(handle, &sql, &params)))
+        }
+        "database_execute" | "db_execute" => {
+            let handle = sim_i128(arguments.first()).unwrap_or(-1) as i64;
+            let sql = sim_string(arguments.get(1)).unwrap_or_default();
+            let params = sim_db_params(arguments.get(2));
+            Some(Value::String(crate::database::execute(handle, &sql, &params)))
+        }
+        "database_close" | "db_close" => {
+            let handle = sim_i128(arguments.first()).unwrap_or(-1) as i64;
+            Some(Value::String(crate::database::close(handle)))
+        }
+        "database_drivers" | "db_drivers" => Some(Value::String(crate::database::supported_drivers())),
+        "http_post_async" => {
+            let url = sim_string(arguments.first()).unwrap_or_default();
+            let body = match arguments.get(1) {
+                Some(Value::String(text)) => Some(text.clone()),
+                Some(value) => Some(sim_json(value).to_string()),
+                None => None,
+            };
+            let handler = sim_string(arguments.get(2)).unwrap_or_default();
+            if let Err(error) = spawn_http_post_async(url, body, handler) {
+                eprintln!("[lumex] could not start http request: {error}");
+            }
+            Some(Value::Void)
+        }
+        "http_last_result" => {
+            let text = HTTP_LAST_RESULT.lock().map(|slot| slot.clone()).unwrap_or_default();
+            Some(Value::String(text))
+        }
+        "http_post_headers" => {
+            let url = sim_string(arguments.first()).unwrap_or_default();
+            let body = sim_string(arguments.get(1)).unwrap_or_default();
+            let headers_text = sim_string(arguments.get(2)).unwrap_or_default();
+            let headers: Vec<(String, String)> = headers_text
+                .lines()
+                .filter_map(|line| line.split_once(':'))
+                .map(|(name, value)| (name.trim().to_string(), value.trim().to_string()))
+                .filter(|(name, _)| !name.is_empty())
+                .collect();
+            let result = match production_http_with_headers("POST", url, Some(body), headers) {
+                Ok(text) => text,
+                Err(error) => format!("production-error: {error}"),
+            };
+            Some(Value::String(result))
+        }
+        "json_raw" | "json_text" => {
+            let json = sim_string(arguments.first()).unwrap_or_default();
+            let path = sim_string(arguments.get(1)).unwrap_or_default();
+            let unwrap_string = name == "json_text";
+            Some(Value::String(json_lookup_text(&json, &path, unwrap_string)))
+        }
+        "json_items" => {
+            let json = sim_string(arguments.first()).unwrap_or_default();
+            let items = match parse_json_lenient(&json) {
+                Some(serde_json::Value::Array(items)) => items
+                    .iter()
+                    .map(|item| match item {
+                        serde_json::Value::String(text) => Value::String(text.clone()),
+                        other => Value::String(other.to_string()),
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            Some(Value::List(items, ElementType::Str))
+        }
+        "json_escape" => {
+            let text = sim_string(arguments.first()).unwrap_or_default();
+            Some(Value::String(json_escape_text(&text)))
+        }
+        "fs_is_dir" => {
+            let path = sim_string(arguments.first()).unwrap_or_default();
+            Some(Value::Boolean(std::path::Path::new(&path).is_dir()))
+        }
+        "env_get" => {
+            let key = sim_string(arguments.first()).unwrap_or_default();
+            Some(Value::String(std::env::var(&key).unwrap_or_default()))
+        }
+        "now_unix_secs" => {
+            let secs = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_secs() as i128)
+                .unwrap_or(0);
+            Some(Value::Integer(secs, Type::I32))
+        }
+        "now_unix_ms" => {
+            let millis = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_millis() as i128)
+                .unwrap_or(0);
+            Some(Value::Integer(millis, Type::I64))
+        }
+        "http_serve" => {
+            let port = match arguments.first() {
+                Some(Value::Integer(value, _)) => *value as u16,
+                _ => 0,
+            };
+            let handler = sim_string(arguments.get(1)).unwrap_or_default();
+            PENDING_SERVER.with(|slot| *slot.borrow_mut() = Some((port, handler)));
+            Some(Value::Void)
+        }
+        "http_status" => {
+            let code = match arguments.first() {
+                Some(Value::Integer(value, _)) => *value as u16,
+                _ => 200,
+            };
+            HTTP_STATUS.with(|status| status.set(code));
+            Some(Value::Void)
+        }
+        "process_run" => {
+            let command = sim_string(arguments.first()).unwrap_or_default();
+            let cwd = sim_string(arguments.get(1)).unwrap_or_default();
+            Some(Value::String(run_process(&command, &cwd)))
+        }
         "lumex_device_scan" => {
             let adb_path = std::env::var("LUMEX_ADB").unwrap_or_else(|_| "adb".to_string());
             let result = crate::device_detector::detect_connected_devices(&adb_path)
@@ -4951,6 +5357,19 @@ fn production_external_symbol(
     }
 }
 
+/// Builtins whose result depends only on their arguments (string, math, list, map and
+/// set operations). Excludes randomness, time, hashing/encoding of secrets, and I/O.
+fn is_pure_catalog_builtin(name: &str) -> bool {
+    let bare = name.strip_prefix("lx_").unwrap_or(name);
+    bare.starts_with("str_")
+        || bare.starts_with("char_")
+        || bare.starts_with("math_")
+        || bare.starts_with("list_")
+        || bare.starts_with("map_")
+        || bare.starts_with("set_")
+        || matches!(bare, "int_to_str" | "float_to_str" | "path_join" | "path_ext")
+}
+
 fn production_catalog_builtin(
     name: &str,
     arguments: &[Value],
@@ -5052,11 +5471,12 @@ fn production_catalog_builtin(
         }
         "http_post" => {
             let url = sim_string(arguments.first()).unwrap_or_default();
-            let body = arguments
-                .get(1)
-                .map(sim_json)
-                .map(|value| value.to_string())
-                .or_else(|| sim_string(arguments.get(1)));
+            // A string argument is the body as written (JSON text); other values are encoded as JSON.
+            let body = match arguments.get(1) {
+                Some(Value::String(text)) => Some(text.clone()),
+                Some(value) => Some(sim_json(value).to_string()),
+                None => None,
+            };
             let result = match production_http("POST", url, body) {
                 Ok(text) => Value::String(text),
                 Err(error) => production_error_value(return_type, &error),
@@ -5681,8 +6101,11 @@ fn simulate_catalog_builtin(name: &str, arguments: &[Value], return_type: &Type)
                 return_type,
             );
         }
+        "http_post_async" | "http_serve" | "http_status" => {
+            return Value::Void;
+        }
         "http_json" | "http_text" | "http_html" | "http_bytes" | "http_get" | "http_post"
-        | "http_put" | "http_delete" | "http_fetch" | "body_text" | "body_bytes" => {
+        | "http_last_result" | "http_put" | "http_delete" | "http_fetch" | "body_text" | "body_bytes" => {
             return Value::String(format!("sim:{bare}({})", sim_args_text(arguments)));
         }
         "param_get" | "query_get" | "hdr_get" | "cookie_get" | "cookie_set" => {
@@ -5887,6 +6310,32 @@ fn simulate_catalog_builtin(name: &str, arguments: &[Value], return_type: &Type)
 
 fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
     match name {
+        "database_connect" | "database_open" => Some((vec![Some(Type::Str), Some(Type::Str)], Type::I64)),
+        // Handle may be an integer or the string a connect call returned; params may be a
+        // JSON string or a list of values.
+        "database_query" | "db_query" | "database_execute" | "db_execute" => Some((
+            vec![None, Some(Type::Str), None],
+            Type::Str,
+        )),
+        "database_close" | "db_close" => Some((vec![Some(Type::I64)], Type::Str)),
+        "database_drivers" | "db_drivers" => Some((Vec::new(), Type::Str)),
+        "http_post_async" => Some((vec![Some(Type::Str), None, Some(Type::Str)], Type::Void)),
+        "http_last_result" => Some((vec![], Type::Str)),
+        "http_serve" => Some((vec![Some(Type::I32), Some(Type::Str)], Type::Void)),
+        "http_post_headers" => Some((
+            vec![Some(Type::Str), Some(Type::Str), Some(Type::Str)],
+            Type::Str,
+        )),
+        "json_raw" | "json_text" => Some((vec![Some(Type::Str), Some(Type::Str)], Type::Str)),
+        "json_items" => Some((vec![Some(Type::Str)], Type::List(ElementType::Str))),
+        "json_escape" => Some((vec![Some(Type::Str)], Type::Str)),
+        "fs_is_dir" => Some((vec![Some(Type::Str)], Type::Bool)),
+        "now_unix_ms" => Some((vec![], Type::I64)),
+        "now_unix_secs" => Some((vec![], Type::I32)),
+        "str_to_int" => Some((vec![Some(Type::Str)], Type::I32)),
+        "list_get" => Some((vec![None, Some(Type::I32)], Type::Error)),
+        "http_status" => Some((vec![Some(Type::I32)], Type::Void)),
+        "process_run" => Some((vec![Some(Type::Str), Some(Type::Str)], Type::Str)),
         "lx_cast_i32" => Some((vec![None], Type::I32)),
         "lx_cast_i64" => Some((vec![None], Type::I64)),
         "lx_cast_u32" => Some((vec![None], Type::U32)),
@@ -5999,7 +6448,7 @@ fn builtin_signature(name: &str) -> Option<(Vec<Option<Type>>, Type)> {
         "agi_auto_reflow" => Some((vec![None, None], Type::I32)),
         "agi_voice_bind" => Some((Vec::new(), Type::Bool)),
         "agi_focus_orchestrate" => Some((vec![None, None, None], Type::I32)),
-        // Bare Flutter widget names and ui_* prefix — all return Str (a widget descriptor)
+        // Bare Lumex widget names and ui_* prefix — all return Str (a widget descriptor)
         "scaffold" | "app_bar" | "nav_bar" | "nav_rail" | "drawer" | "bottom_nav" | "fab"
         | "elevated_button" | "text_button" | "icon_button" | "outlined_button" | "chip"
         | "badge" | "avatar" | "divider" | "spacer" | "placeholder" | "progress_linear"
@@ -6409,6 +6858,13 @@ impl Interpreter {
         arguments: &[Value],
         span: Span,
     ) -> Result<Option<Value>, RuntimeError> {
+        // Host builtins run once here. Catalog builtins (str, int_to_str, ...) must still
+        // reach their normal handling in production mode, so this is not a match arm.
+        if production_mode_enabled() {
+            if let Some(value) = production_host_builtin(name, arguments) {
+                return Ok(Some(value));
+            }
+        }
         match name {
             "lx_cast_i32" | "lx_cast_i64" | "lx_cast_u32" | "lx_cast_u64" | "lx_cast_f32"
             | "lx_cast_f64" => {
@@ -6428,6 +6884,11 @@ impl Interpreter {
                     message: format!("'{name}' expects one argument"),
                 })?;
                 let text = format_value(value);
+                // Production programs (backends, apps) have no console to read the output buffer,
+                // so print also goes to stderr.
+                if production_mode_enabled() {
+                    eprintln!("[lumex] {text}");
+                }
                 if self.output.len().saturating_add(text.len() + 1) > MAX_OUTPUT_BYTES {
                     return Err(RuntimeError {
                         span,
@@ -6953,7 +7414,7 @@ impl Interpreter {
                 Ok(Some(Value::Integer(0, Type::I32)))
             }
             "agi_rtl_mirror" | "agi_voice_bind" => Ok(Some(Value::Boolean(false))),
-            // Bare Flutter widget names and ui_* prefix — return widget XML descriptor
+            // Bare Lumex widget names and ui_* prefix — return widget XML descriptor
             "scaffold" | "app_bar" | "nav_bar" | "nav_rail" | "drawer" | "bottom_nav" | "fab"
             | "elevated_button" | "text_button" | "icon_button" | "outlined_button" | "chip"
             | "badge" | "avatar" | "divider" | "spacer" | "placeholder" | "progress_linear"
@@ -6997,12 +7458,9 @@ impl Interpreter {
             name if crate::lumex_ui_library::is_widget_call_name(name) => {
                 Ok(Some(Value::String(format!("<{name} />"))))
             }
-            name if production_mode_enabled() => {
-                if let Some(value) = production_host_builtin(name, &arguments) {
-                    Ok(Some(value))
-                } else {
-                    Ok(None)
-                }
+            name if name.starts_with("ide_") => production_ide_builtin(name),
+            name if production_mode_enabled() && name.starts_with("fs_") => {
+                production_fs_builtin(name, arguments, span)
             }
             name if catalog_builtin_signature(name).is_some() => {
                 let (_, return_type) = catalog_builtin_signature(name).expect("catalog builtin");
@@ -7014,6 +7472,11 @@ impl Interpreter {
                     if let Some(value) = production_external_symbol(name, &arguments, &return_type)
                     {
                         return Ok(Some(value));
+                    }
+                    // Pure computations on their inputs are the same in production; only
+                    // builtins that touch the outside world must fail without a real implementation.
+                    if is_pure_catalog_builtin(name) {
+                        return Ok(Some(simulate_catalog_builtin(name, &arguments, &return_type)));
                     }
                     let message = format!("no production implementation for '{name}'");
                     Ok(Some(production_error_value(&return_type, &message)))
@@ -7508,6 +7971,29 @@ impl Interpreter {
         self.evaluate_with_expected(expression, None)
     }
 
+    /// Writes a new value into the nearest variable called `name` (used by builtins that mutate a collection).
+    fn assign_variable(&mut self, name: &str, value: Value, span: Span) -> Result<(), RuntimeError> {
+        let Some(variable) = self
+            .scopes
+            .iter_mut()
+            .rev()
+            .find_map(|scope| scope.get_mut(name))
+        else {
+            return Err(RuntimeError {
+                span,
+                message: format!("unknown variable '{name}'"),
+            });
+        };
+        if !variable.mutable {
+            return Err(RuntimeError {
+                span,
+                message: format!("cannot assign to immutable binding '{name}'"),
+            });
+        }
+        variable.value = value;
+        Ok(())
+    }
+
     fn evaluate_with_expected(
         &mut self,
         expression: &Expression,
@@ -7889,6 +8375,57 @@ impl Interpreter {
                 arguments,
                 span,
             } => {
+                // list_push(list, value) and map_put(map, key, value) change the variable that
+                // holds the collection. The updated collection is written back to that variable.
+                if (name == "list_push" || name == "map_put")
+                    && matches!(arguments.first(), Some(Expression::Variable(_, _)))
+                {
+                    let Some(Expression::Variable(target, _)) = arguments.first() else {
+                        unreachable!("checked above");
+                    };
+                    let current = self.evaluate(&arguments[0])?;
+                    let updated = match current.clone() {
+                        Value::List(_, element) if name == "list_push" => {
+                            let value_expression = arguments.get(1).ok_or_else(|| RuntimeError {
+                                span: *span,
+                                message: "'list_push' expects a value".to_string(),
+                            })?;
+                            let value =
+                                self.evaluate_with_expected(value_expression, Some(element.ty()))?;
+                            self.call("list_append", vec![current, value], *span)?
+                        }
+                        Value::Map(mut entries, element) if name == "map_put" => {
+                            let key_value = self.evaluate(arguments.get(1).ok_or_else(|| {
+                                RuntimeError {
+                                    span: *span,
+                                    message: "'map_put' expects a key".to_string(),
+                                }
+                            })?)?;
+                            let Value::String(key) = key_value else {
+                                return Err(RuntimeError {
+                                    span: *span,
+                                    message: "'map_put' keys must be strings".to_string(),
+                                });
+                            };
+                            let value_expression = arguments.get(2).ok_or_else(|| RuntimeError {
+                                span: *span,
+                                message: "'map_put' expects a value".to_string(),
+                            })?;
+                            let value =
+                                self.evaluate_with_expected(value_expression, Some(element.ty()))?;
+                            entries.insert(key, value);
+                            Value::Map(entries, element)
+                        }
+                        _ => {
+                            return Err(RuntimeError {
+                                span: *span,
+                                message: format!("'{name}' requires a matching collection variable"),
+                            })
+                        }
+                    };
+                    self.assign_variable(target, updated, *span)?;
+                    return Ok(Value::Void);
+                }
                 if name == "lx_list_append" || name == "list_append"
                     || name == "lx_list_concat" || name == "list_concat"
                 {
@@ -8046,6 +8583,84 @@ impl ProjectRuntime {
                 .map_err(|error| format!("runtime error: {}", error.message))?;
         }
         Ok(Self { interpreter })
+    }
+
+    /// Serves HTTP on 127.0.0.1:`port`. Each request calls the Lumex handler
+    /// `handler(method: String, target: String, body: String) -> String`; the returned text is
+    /// the JSON reply and `http_status` sets its status code. Requests are handled one at a time,
+    /// and the interpreter keeps its state between requests.
+    pub fn serve(&mut self, port: u16, handler: &str) -> Result<(), String> {
+        let listener = std::net::TcpListener::bind(("127.0.0.1", port))
+            .map_err(|error| format!("could not listen on port {port}: {error}"))?;
+        eprintln!("[lumex-backend] listening on 127.0.0.1:{port}");
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            if let Err(error) = self.handle_http(&mut stream, handler) {
+                eprintln!("[lumex-backend] request failed: {error}");
+            }
+        }
+        Ok(())
+    }
+
+    fn handle_http(&mut self, stream: &mut std::net::TcpStream, handler: &str) -> Result<(), String> {
+        use std::io::{BufRead, BufReader, Read};
+        const MAX_REQUEST_BYTES: usize = 4 * 1024 * 1024;
+        let mut reader = BufReader::new(stream.try_clone().map_err(|error| error.to_string())?);
+        let mut request_line = String::new();
+        reader
+            .read_line(&mut request_line)
+            .map_err(|error| error.to_string())?;
+        let mut parts = request_line.split_whitespace();
+        let method = parts.next().unwrap_or("").to_string();
+        let target = parts.next().unwrap_or("/").to_string();
+        let mut content_length = 0usize;
+        loop {
+            let mut line = String::new();
+            let read = reader
+                .read_line(&mut line)
+                .map_err(|error| error.to_string())?;
+            if read == 0 || line.trim().is_empty() {
+                break;
+            }
+            if let Some((name, value)) = line.split_once(':') {
+                if name.trim().eq_ignore_ascii_case("content-length") {
+                    content_length = value.trim().parse().unwrap_or(0);
+                }
+            }
+        }
+        if content_length > MAX_REQUEST_BYTES {
+            return write_http_response(stream, 400, "{\"error\":\"request body too large\"}");
+        }
+        let mut body_bytes = vec![0u8; content_length];
+        reader
+            .read_exact(&mut body_bytes)
+            .map_err(|error| error.to_string())?;
+        if method == "OPTIONS" {
+            return write_http_response(stream, 204, "");
+        }
+        let body = String::from_utf8_lossy(&body_bytes).to_string();
+        let arguments = vec![
+            Value::String(method),
+            Value::String(target),
+            Value::String(body),
+        ];
+        HTTP_STATUS.with(|status| status.set(200));
+        let (status, payload) = match self.interpreter.call(
+            handler,
+            arguments,
+            Span { line: 1, column: 1 },
+        ) {
+            Ok(Value::String(text)) => (HTTP_STATUS.with(|status| status.replace(200)), text),
+            Ok(_) => (
+                500,
+                "{\"error\":\"the Lumex request handler must return a String\"}".to_string(),
+            ),
+            Err(error) => (
+                500,
+                serde_json::json!({ "error": error.message }).to_string(),
+            ),
+        };
+        write_http_response(stream, status, &payload)
     }
 
     pub fn dispatch_ui_event(
@@ -8966,36 +9581,26 @@ fn load_project_program(
     Ok((program, source_files))
 }
 
-pub fn compile_project(
+fn load_project_tokens(
     source: &str,
     modules: &HashMap<String, String>,
-    target: &str,
-) -> CompileResult {
+) -> Result<(Vec<Token>, HashMap<usize, String>), Vec<Diagnostic>> {
     let mut normalized_modules = HashMap::new();
     for (path, module_source) in modules {
-        let normalized_path = match normalize_module_path("", path) {
-            Ok(path) => path,
-            Err(message) => {
-                return compile_failure(
-                    vec![Diagnostic {
-                        span: Span { line: 1, column: 1 },
-                        message: format!("invalid module path '{path}': {message}"),
-                    }],
-                    0,
-                );
-            }
-        };
+        let normalized_path = normalize_module_path("", path).map_err(|message| {
+            vec![Diagnostic {
+                span: Span { line: 1, column: 1 },
+                message: format!("invalid module path '{path}': {message}"),
+            }]
+        })?;
         if normalized_modules
             .insert(normalized_path.clone(), module_source.as_str())
             .is_some()
         {
-            return compile_failure(
-                vec![Diagnostic {
-                    span: Span { line: 1, column: 1 },
-                    message: format!("duplicate module path '{normalized_path}'"),
-                }],
-                0,
-            );
+            return Err(vec![Diagnostic {
+                span: Span { line: 1, column: 1 },
+                message: format!("duplicate module path '{normalized_path}'"),
+            }]);
         }
     }
 
@@ -9009,9 +9614,7 @@ pub fn compile_project(
         total_bytes: 0,
         lumex_imports: Vec::new(),
     };
-    if let Err(diagnostics) = load_module("main.lumex", source, &mut state) {
-        return compile_failure(diagnostics, 0);
-    }
+    load_module("main.lumex", source, &mut state)?;
     let eof_span = state
         .tokens
         .last()
@@ -9025,8 +9628,20 @@ pub fn compile_project(
             column: 1,
         },
     });
-    compile_tokens(state.tokens, target, &state.source_files)
+    Ok((state.tokens, state.source_files))
 }
+
+pub fn compile_project(
+    source: &str,
+    modules: &HashMap<String, String>,
+    target: &str,
+) -> CompileResult {
+    match load_project_tokens(source, modules) {
+        Ok((tokens, source_files)) => compile_tokens(tokens, target, &source_files),
+        Err(diagnostics) => compile_failure(diagnostics, 0),
+    }
+}
+
 
 pub fn link_native_executable(
     _object: &[u8],

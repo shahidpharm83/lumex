@@ -1,0 +1,6 @@
+module lumex_ide.target.android
+
+import "../main.lumex"
+
+pub fn target_boot() -> String
+    return "Target booted: android"

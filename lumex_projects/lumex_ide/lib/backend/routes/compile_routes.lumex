@@ -1,0 +1,15 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_compile_request_json(target: String, mode: String, source: String) -> String
+    return "{" + b_json_pair("target", target) + "," + b_json_pair("mode", mode) + "," + b_json_pair("source", source) + "}"
+
+pub fn b_compile_response_json(ok: Bool, artifact: String) -> String
+    return "{" + b_json_pair("ok", b_json_bool(ok)) + "," + b_json_pair("artifact", artifact) + "}"
+
+pub fn b_compile_error_json(message: String) -> String
+    return "{" + b_json_pair("ok", "false") + "," + b_json_pair("error", message) + "}"
+
+pub fn b_compile_route() -> String
+    return "POST /api/compile"

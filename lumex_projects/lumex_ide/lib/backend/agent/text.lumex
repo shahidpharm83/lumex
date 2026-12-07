@@ -1,0 +1,66 @@
+module lumex_ide.backend.agent.text
+
+// JSON building and small string helpers for the agent backend.
+
+pub fn jstr(value: String) -> String
+    return "\"" + json_escape(value) + "\""
+
+pub fn jbool(value: Bool) -> String
+    if value
+        return "true"
+    return "false"
+
+pub fn jpair(key: String, value_json: String) -> String
+    return "\"" + key + "\":" + value_json
+
+pub fn jobject(pairs: List<String>) -> String
+    return "{" + str_join(pairs, ",") + "}"
+
+pub fn jlist(items: List<String>) -> String
+    return "[" + str_join(items, ",") + "]"
+
+// A list of plain strings as a JSON array of strings.
+pub fn jstrings(items: List<String>) -> String
+    var quoted: List<String> = []
+    for item in items
+        quoted = list_append(quoted, jstr(item))
+    return jlist(quoted)
+
+pub fn list_has(items: List<String>, value: String) -> Bool
+    var seen: Bool = false
+    for item in items
+        if item == value
+            seen = true
+    return seen
+
+// Comma-separated values, trimmed, without empties or duplicates.
+pub fn csv_items(text: String) -> List<String>
+    var out: List<String> = []
+    for part in str_split(text, ",")
+        let trimmed: String = str_trim(part)
+        if trimmed != ""
+            if !list_has(out, trimmed)
+                out = list_append(out, trimmed)
+    return out
+
+// The parts of a list from index `start` on, joined with newlines.
+pub fn lines_from(items: List<String>, start: Int) -> String
+    var picked: List<String> = []
+    var index: Int = 0
+    for item in items
+        if index >= start
+            picked = list_append(picked, item)
+        index = index + 1
+    return str_join(picked, "\n")
+
+// Everything after the first "=" of a KEY=VALUE line.
+pub fn value_after_equals(line: String) -> String
+    let parts: List<String> = str_split(line, "=")
+    return lines_from(parts, 1)
+
+pub fn unquote(value: String) -> String
+    let without_double: String = str_replace(value, "\"", "")
+    return str_trim(str_replace(without_double, "'", ""))
+
+pub fn upper_id(id: String) -> String
+    return str_to_upper(str_replace(id, "-", "_"))

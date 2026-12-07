@@ -1,0 +1,21 @@
+module lumex_ide.backend.services
+
+import "../config/json_util.lumex"
+
+pub fn normalize_title(raw: String) -> String
+    return str_trim(raw)
+
+pub fn b_validate_item_title(title: String) -> Bool
+    return str_len(normalize_title(title)) > 0
+
+pub fn b_item_json(id: Int, title: String) -> String
+    return "{" + b_json_pair("id", str(id)) + "," + b_json_pair("title", normalize_title(title)) + "}"
+
+pub fn b_item_list_json(count: Int) -> String
+    return "{" + b_json_pair("count", str(count)) + "}"
+
+pub fn b_item_error(message: String) -> String
+    return "{" + b_json_pair("error", message) + "}"
+
+pub fn b_item_summary(saved: Bool) -> String
+    return "{" + b_json_pair("saved", b_json_bool(saved)) + "}"

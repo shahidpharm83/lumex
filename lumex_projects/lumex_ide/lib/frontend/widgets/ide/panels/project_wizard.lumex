@@ -1,0 +1,136 @@
+module lumex_ide.frontend.widgets.ide.panels.project_wizard
+
+ui ProjectWizardPanel
+    Card
+        widgetId: "project-wizard"
+        Column
+            widgetId: "project-wizard-content"
+            Text "CREATE A LUMEX PROJECT"
+                widgetId: "wizard-title"
+                style: bodyMedium
+            Text "Step 1 of 4 · identity, targets, features, review"
+                widgetId: "wizard-step-label"
+                style: caption
+            TextField
+                widgetId: "wizard-name"
+                semanticsLabel: "Project name"
+                hintText: "Project name"
+                onChanged: updateProjectName
+            TextField
+                widgetId: "wizard-author"
+                semanticsLabel: "Author"
+                hintText: "Author"
+                onChanged: updateProjectAuthor
+            TextField
+                widgetId: "wizard-description"
+                semanticsLabel: "Description"
+                hintText: "What are you building?"
+                onChanged: updateProjectDescription
+            TextField
+                widgetId: "wizard-package"
+                semanticsLabel: "Package id"
+                hintText: "com.lumex.app"
+                onChanged: updateProjectPackage
+            Wrap
+                widgetId: "wizard-templates"
+                Button "Empty"
+                    widgetId: "template-empty"
+                    onTap: selectTemplateEmpty
+                Button "CLI"
+                    widgetId: "template-cli"
+                    onTap: selectTemplateCli
+                Button "Frontend"
+                    widgetId: "template-frontend"
+                    onTap: selectTemplateFrontend
+                Button "Backend"
+                    widgetId: "template-backend"
+                    onTap: selectTemplateBackend
+                Button "Full Stack"
+                    widgetId: "template-fullstack"
+                    onTap: selectTemplateFullstack
+                Button "Game"
+                    widgetId: "template-game"
+                    onTap: selectTemplateGame
+            Wrap
+                widgetId: "wizard-platforms"
+                Checkbox
+                    widgetId: "wizard-plat-windows"
+                    value: true
+                    title: "Windows"
+                    onChanged: toggleWizardPlatformWindows
+                Checkbox
+                    widgetId: "wizard-plat-linux"
+                    value: false
+                    title: "Linux"
+                    onChanged: toggleWizardPlatformLinux
+                Checkbox
+                    widgetId: "wizard-plat-macos"
+                    value: false
+                    title: "macOS"
+                    onChanged: toggleWizardPlatformMacos
+                Checkbox
+                    widgetId: "wizard-plat-ios"
+                    value: false
+                    title: "iOS"
+                    onChanged: toggleWizardPlatformIos
+                Checkbox
+                    widgetId: "wizard-plat-android"
+                    value: true
+                    title: "Android"
+                    onChanged: toggleWizardPlatformAndroid
+                Checkbox
+                    widgetId: "wizard-plat-web"
+                    value: true
+                    title: "Web"
+                    onChanged: toggleWizardPlatformWeb
+                Checkbox
+                    widgetId: "wizard-plat-embedded"
+                    value: false
+                    title: "Embedded"
+                    onChanged: toggleWizardPlatformEmbedded
+                Checkbox
+                    widgetId: "wizard-plat-harmony"
+                    value: false
+                    title: "HarmonyOS"
+                    onChanged: toggleWizardPlatformHarmonyos
+            Wrap
+                widgetId: "wizard-features"
+                Checkbox
+                    widgetId: "wizard-feat-ui"
+                    value: true
+                    title: "Reactive UI"
+                    onChanged: toggleWizardFeatureUi
+                Checkbox
+                    widgetId: "wizard-feat-db"
+                    value: true
+                    title: "Database + ORM"
+                    onChanged: toggleWizardFeatureDb
+                Checkbox
+                    widgetId: "wizard-feat-ai"
+                    value: false
+                    title: "AI / RAG"
+                    onChanged: toggleWizardFeatureAi
+                Checkbox
+                    widgetId: "wizard-feat-security"
+                    value: true
+                    title: "Security hardening"
+                    onChanged: toggleWizardFeatureSecurity
+                Checkbox
+                    widgetId: "wizard-feat-tests"
+                    value: true
+                    title: "Tests + tracing"
+                    onChanged: toggleWizardFeatureTests
+            Wrap
+                widgetId: "wizard-nav"
+                Button "Back"
+                    widgetId: "wizard-back"
+                    onTap: wizardBack
+                Button "Next"
+                    widgetId: "wizard-next"
+                    onTap: wizardNext
+                Button "Create Project"
+                    widgetId: "wizard-create"
+                    onTap: createProject
+                Button "Cancel"
+                    widgetId: "wizard-cancel"
+                    onTap: closeProjectWizard

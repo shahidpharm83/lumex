@@ -1,0 +1,174 @@
+module lumex.widgets.platform.web
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — WEB PLATFORM ADAPTER
+// Material Web / HTML5 / PWA / Responsive
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum WebRendererBackend
+    CanvasKit   // Skia-based, pixel-perfect
+    Html        // DOM-based, lighter weight
+    Auto        // choose based on browser
+
+enum WebScrollBehavior
+    Material
+    Cupertino
+    Desktop
+    Custom
+
+store WebTheme
+    var rendererBackend: WebRendererBackend = WebRendererBackend.CanvasKit
+    var fontFamilySansSerif: String = "Roboto, system-ui, sans-serif"
+    var fontFamilyMono: String = "Roboto Mono, monospace"
+    var useMaterial3: Bool = true
+    // Responsive breakpoints
+    var compactBreakpoint: Float = 600.0
+    var mediumBreakpoint: Float = 840.0
+    var expandedBreakpoint: Float = 1200.0
+    var largeBreakpoint: Float = 1600.0
+    var extraLargeBreakpoint: Float = 1920.0
+
+widget WebApp
+    required prop child: Widget
+    prop theme: ThemeData?
+    prop darkTheme: ThemeData?
+    prop themeMode: ThemeMode = ThemeMode.system
+    prop title: String = ""
+    prop routes: Map<String, Fn(BuildContext) -> Widget> = {}
+    prop locale: Locale?
+    prop scrollBehavior: ScrollBehavior?
+    prop usePathUrlStrategy: Bool = false
+    prop restorationScopeId: String?
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+// Responsive layout helper
+widget WebAdaptiveLayout
+    required prop body: Widget
+    prop smallBody: Widget?        // < 600dp
+    prop mediumBody: Widget?       // 600–840dp
+    prop expandedBody: Widget?     // 840–1200dp
+    prop largeBody: Widget?        // 1200–1600dp
+    prop extraLargeBody: Widget?   // > 1600dp
+    prop secondaryBody: Widget?    // right panel (medium+)
+    prop useDrawer: Bool = true    // convert NavigationRail to Drawer on small
+
+// HTML embed
+widget HtmlView
+    required prop html: String
+    prop width: Float?
+    prop height: Float?
+    prop backgroundColor: Color = Colors.transparent
+    prop javascriptMode: JavascriptMode = JavascriptMode.disabled
+    prop navigationDelegate: Fn(NavigationRequest) -> NavigationDecision?
+    event onPageStarted: Fn(String) -> Void?
+    event onPageFinished: Fn(String) -> Void?
+    event onWebResourceError: Fn(WebResourceError) -> Void?
+
+enum JavascriptMode
+    Disabled
+    Unrestricted
+
+// IFrame embed
+widget WebIFrame
+    required prop src: String
+    prop width: Float?
+    prop height: Float?
+    prop title: String?
+    prop sandbox: String?
+    prop allow: String?
+    prop allowFullscreen: Bool = false
+
+// PWA install prompt
+widget WebPWAInstallPrompt
+    prop child: Widget?
+    prop autoPrompt: Bool = false
+    event onInstall: Fn() -> Void?
+    event onDismiss: Fn() -> Void?
+
+// Web clipboard
+widget WebClipboard
+    required prop child: Widget
+
+// Web file upload
+widget WebFileUpload
+    prop accept: String = "*/*"
+    prop multiple: Bool = false
+    prop child: Widget?
+    event onFilesSelected: Fn(List<WebFile>) -> Void?
+
+store WebFile
+    var name: String
+    var size: Int
+    var type: String
+    var lastModified: DateTime
+
+// Web download link
+widget WebDownloadLink
+    required prop child: Widget
+    required prop url: String
+    prop filename: String?
+
+// Scroll snap
+widget WebScrollSnap
+    required prop child: Widget
+    prop snapType: WebScrollSnapType = WebScrollSnapType.mandatory
+    prop snapAlign: WebScrollSnapAlign = WebScrollSnapAlign.start
+    prop axis: Axis = Axis.vertical
+
+enum WebScrollSnapType
+    None
+    Mandatory
+    Proximity
+
+enum WebScrollSnapAlign
+    None
+    Start
+    End
+    Center
+
+// CSS transition bridge
+widget WebCSSTransition
+    required prop child: Widget
+    prop properties: List<String> = ["all"]
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop timingFunction: String = "ease"
+    prop delay: Duration = Duration.zero
+
+// SEO meta tags
+widget WebMetaTags
+    prop title: String?
+    prop description: String?
+    prop keywords: String?
+    prop author: String?
+    prop ogTitle: String?
+    prop ogDescription: String?
+    prop ogImage: String?
+    prop canonical: String?
+    prop robots: String?
+    prop child: Widget?
+
+// Web router (URL-based)
+widget WebRouter
+    required prop routes: Map<String, Fn(BuildContext, Map<String, String>) -> Widget>
+    prop fallback: Widget?
+    prop use404Page: Bool = true
+    prop useHashStrategy: Bool = false
+
+// Web storage
+store WebLocalStorage
+    var key: String
+    var value: String?
+
+// Media query breakpoint builder
+widget WebBreakpointBuilder
+    required event builder: Fn(BuildContext, WebBreakpoint) -> Widget
+
+enum WebBreakpoint
+    Compact    // phone, < 600px
+    Medium     // tablet, 600–840px
+    Expanded   // desktop, 840–1200px
+    Large      // wide desktop, 1200–1600px
+    ExtraLarge // 4K+, > 1600px
+
+pub fn webLightTheme() -> ThemeData
+pub fn webDarkTheme() -> ThemeData

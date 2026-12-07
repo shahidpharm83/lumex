@@ -1,0 +1,15 @@
+
+    <!-- 677-Unicode Symbol Picker Panel -->
+    <div id="symbolPickerPanel" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[520px] max-w-[95vw] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-3 flex flex-col max-h-[380px]">
+        <div class="flex items-center justify-between mb-2 gap-2">
+            <span class="font-bold text-slate-200 text-sm">677 Symbol Palette</span>
+            <input type="text" id="symbolSearch" placeholder="Search…" class="bg-slate-800 text-slate-200 text-xs px-2 py-1 rounded border border-slate-700 w-36" oninput="window.lumexFilterSymbols(this.value)">
+            <button type="button" onclick="document.getElementById('symbolPickerPanel').classList.add('hidden')" class="text-slate-400 hover:text-slate-200 px-1"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="flex gap-1 flex-wrap mb-2" id="symbolCategoryTabs"></div>
+        <div id="symbolGrid" class="flex flex-wrap gap-1 overflow-y-auto flex-1 py-1"></div>
+        <div class="mt-2 text-[10px] text-slate-500 flex justify-between">
+            <span id="symbolCount">677 symbols</span>
+            <span>Click to insert at cursor · Ctrl+Shift+S to open</span>
+        </div>
+    </div>

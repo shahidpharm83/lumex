@@ -1,0 +1,5 @@
+dist/
+*.lumex.ir
+*.lx.js
+*.lx.c
+lumex.lock

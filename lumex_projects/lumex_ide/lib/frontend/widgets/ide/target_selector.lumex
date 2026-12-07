@@ -1,0 +1,92 @@
+﻿module lumex_ide.frontend.widgets.ide.target_selector
+
+ui TargetSelector
+    Wrap
+        widgetId: "target-selector"
+        background: $bg3
+        borderBottom: "1px solid $border"
+        flexShrink: 0
+        padding: "3px 10px"
+        gap: "4px"
+        alignItems: "center"
+        Text "TARGET"
+            widgetId: "target-selector-label"
+            fontSize: "10px"
+            fontWeight: "700"
+            textTransform: "uppercase"
+            letterSpacing: ".08em"
+            color: $text-muted
+            margin: "0 4px 0 0"
+        Button "Windows"
+            widgetId: "target-windows"
+            background: $accent2
+            color: "#fff"
+            border: "1px solid $accent2"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            onTap: selectTargetWindows
+        Button "Linux"
+            widgetId: "target-linux"
+            border: "1px solid $border"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            color: $text-muted
+            onTap: selectTargetLinux
+        Button "macOS"
+            widgetId: "target-macos"
+            border: "1px solid $border"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            color: $text-muted
+            onTap: selectTargetMacos
+        Button "iOS"
+            widgetId: "target-ios"
+            border: "1px solid $border"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            color: $text-muted
+            onTap: selectTargetIos
+        Button "Android"
+            widgetId: "target-android"
+            border: "1px solid $border"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            color: $text-muted
+            onTap: selectTargetAndroid
+        Button "Web WASM"
+            widgetId: "target-web"
+            border: "1px solid $border"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            color: $text-muted
+            onTap: selectTargetWeb
+        Button "Embedded"
+            widgetId: "target-embedded"
+            border: "1px solid $border"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            color: $text-muted
+            onTap: selectTargetEmbedded
+        Button "HarmonyOS"
+            widgetId: "target-harmonyos"
+            border: "1px solid $border"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            color: $text-muted
+            onTap: selectTargetHarmonyos
+        Button "Custom"
+            widgetId: "target-custom"
+            border: "1px solid $border"
+            borderRadius: "3px"
+            fontSize: "11px"
+            padding: "1px 10px"
+            color: $text-muted
+            onTap: selectTargetCustom

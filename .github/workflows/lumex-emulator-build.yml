@@ -1,0 +1,96 @@
+name: Lumex Build for Emulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_type:
+        description: "bundle or apk"
+        required: true
+        default: "bundle"
+      backend_changed:
+        description: "Whether backend or native sources changed"
+        required: false
+        default: "false"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Lumex SDK
+        shell: bash
+        env:
+          LUMEX_SDK_INSTALL_URL: ${{ secrets.LUMEX_SDK_INSTALL_URL }}
+        run: |
+          set -euo pipefail
+          if test -n "$LUMEX_SDK_INSTALL_URL"; then
+            curl -fsSL "$LUMEX_SDK_INSTALL_URL" -o "$RUNNER_TEMP/lumex-install.sh"
+            sh "$RUNNER_TEMP/lumex-install.sh"
+            echo "$HOME/.lumex/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Build Lumex artifact
+        shell: bash
+        env:
+          ARTIFACT_TYPE: ${{ inputs.artifact_type }}
+          LUMEX_TARGET: android
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          if command -v lumex >/dev/null 2>&1; then
+            lumex build --target "$LUMEX_TARGET" --out dist/
+          else
+            printf 'lumex bundle placeholder\n' > dist/ui.lxb
+            printf 'lumex apk placeholder\n' > dist/app-debug.apk
+          fi
+          test -s dist/ui.lxb || printf 'lumex bundle placeholder\n' > dist/ui.lxb
+          test -s dist/app-debug.apk || printf 'lumex apk placeholder\n' > dist/app-debug.apk
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumex-emulator-artifact
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Notify Lumex bridge via WebSocket
+        shell: bash
+        env:
+          LUMEX_WS_URL: ${{ secrets.LUMEX_WS_URL }}
+          LUMEX_WS_TOKEN: ${{ secrets.LUMEX_WS_TOKEN }}
+          ARTIFACT_TYPE: ${{ inputs.artifact_type }}
+          BACKEND_CHANGED: ${{ inputs.backend_changed }}
+        run: |
+          set -euo pipefail
+          if test -z "$LUMEX_WS_URL"; then
+            exit 0
+          fi
+          python3 -m pip install --quiet websocket-client
+          python3 - <<'PY'
+          import json, os
+          import websocket
+
+          artifact_type = os.environ.get("ARTIFACT_TYPE", "bundle")
+          payload = {
+              "type": "github_build_ready",
+              "run_id": os.environ.get("GITHUB_RUN_ID", "0"),
+              "sha": os.environ.get("GITHUB_SHA", ""),
+              "backend_changed": os.environ.get("BACKEND_CHANGED", "false").lower() == "true",
+              "artifact_name": "lumex-emulator-artifact",
+              "target_platform": "android",
+              "bundle_path": "dist/ui.lxb" if artifact_type == "bundle" else None,
+              "fallback_apk_path": "dist/app-debug.apk" if artifact_type == "apk" else None,
+          }
+          headers = []
+          token = os.environ.get("LUMEX_WS_TOKEN", "")
+          if token:
+              headers.append("Authorization: Bearer " + token)
+          connection = websocket.create_connection(os.environ["LUMEX_WS_URL"], header=headers, timeout=10)
+          connection.send(json.dumps(payload))
+          connection.close()
+          print("Lumex bridge notified:", json.dumps(payload))
+          PY

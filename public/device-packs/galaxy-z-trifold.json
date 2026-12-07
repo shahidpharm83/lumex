@@ -1,0 +1,29 @@
+{
+  "schema": "lumex-device-pack/1",
+  "id": "galaxy-z-trifold",
+  "name": "Samsung Galaxy Z TriFold",
+  "vendor": "Samsung",
+  "group": "Foldable",
+  "category": "phone",
+  "os": "android",
+  "engine": "One UI 8 / Android 16 TriFold",
+  "display": { "width": 2626, "height": 1929, "dpr": 2.6, "refreshHz": 120, "colorDepth": 10 },
+  "viewport": { "width": 1010, "height": 742 },
+  "chrome": {
+    "bezel": 6,
+    "radius": 20,
+    "statusBar": 24,
+    "navBar": 18,
+    "cutout": { "type": "hole", "shape": "circle", "x": 0.5, "y": 11, "size": 9 },
+    "safeArea": { "top": 34, "right": 12, "bottom": 22, "left": 12 }
+  },
+  "fold": 3,
+  "hinge": {
+    "panels": 3,
+    "seamWidth": 6,
+    "angles": [180, 110, 0],
+    "postures": ["flat", "dual", "cover"],
+    "coverViewport": { "width": 402, "height": 870 },
+    "coverDisplay": { "width": 1044, "height": 2262, "dpr": 2.6 }
+  }
+}

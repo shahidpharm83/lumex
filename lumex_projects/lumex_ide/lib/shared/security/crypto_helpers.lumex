@@ -1,0 +1,24 @@
+module lumex_ide.shared.security
+
+pub fn safe_token_preview(raw: String) -> String
+    if str_len(raw) < 8
+        return "••••"
+    let prefix: String = str_slice(raw, 0, 4)
+    return prefix + "••••••••"
+
+pub fn hash_project_id(name: String) -> String
+    let safe: String = str_replace(name, " ", "_")
+    return "id_" + safe
+
+pub fn mask_api_key(key: String) -> String
+    if str_len(key) < 12
+        return "••••••••"
+    let preview: String = str_slice(key, 0, 4)
+    return preview + "••••••••"
+
+pub fn is_safe_path(path: String) -> Bool
+    if str_contains(path, "..")
+        return false
+    if str_starts_with(path, "/etc")
+        return false
+    return true

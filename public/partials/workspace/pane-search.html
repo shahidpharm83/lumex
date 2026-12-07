@@ -1,0 +1,22 @@
+
+            <!-- Tab Content: Search / Replace -->
+            <div id="paneSearch" class="text-xs hidden">
+                <div class="ide-search-tools">
+                    <input id="projectSearchInput" type="text" placeholder="Search in project files" spellcheck="false" oninput="runProjectSearch()" onkeydown="projectSearchKey(event)">
+                    <div id="projectReplaceTools" class="hidden flex flex-col gap-1">
+                        <input id="projectReplaceInput" type="text" placeholder="Replace with" spellcheck="false" onkeydown="projectReplaceKey(event)">
+                        <div class="flex gap-1">
+                            <button type="button" class="ide-find-btn text" onclick="replaceProjectMatches(false)"><i class="fa-solid fa-arrows-rotate mr-1"></i>Replace</button>
+                            <button type="button" class="ide-find-btn text" onclick="replaceProjectMatches(true)"><i class="fa-solid fa-layer-group mr-1"></i>Replace All</button>
+                        </div>
+                    </div>
+                    <div class="ide-search-options">
+                        <label><input id="projectSearchCase" type="checkbox" onchange="runProjectSearch()">Match Case</label>
+                        <label><input id="projectSearchWord" type="checkbox" onchange="runProjectSearch()">Whole Word</label>
+                        <label><input id="projectSearchRegex" type="checkbox" onchange="runProjectSearch()">Regex</label>
+                        <label><input id="projectSearchReplaceToggle" type="checkbox" onchange="toggleProjectReplace(this.checked)">Replace</label>
+                    </div>
+                </div>
+                <div class="ide-search-summary"><span id="projectSearchSummary">No search</span><button type="button" onclick="toggleProjectReplace(true)" title="Show replace fields"><i class="fa-solid fa-arrows-rotate"></i></button></div>
+                <div id="projectSearchResults" class="ide-search-results"><div class="ide-search-empty">Search across all project files.</div></div>
+            </div>

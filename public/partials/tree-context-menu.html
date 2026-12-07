@@ -1,0 +1,22 @@
+
+    <div id="treeContextMenu" role="menu">
+        <button type="button" data-tree-action="newFile" onclick="treeContextAction('newFile')"><span><i class="fa-solid fa-file-plus mr-2"></i>New File</span><span>Alt+N</span></button>
+        <button type="button" data-tree-action="newFolder" onclick="treeContextAction('newFolder')"><span><i class="fa-solid fa-folder-plus mr-2"></i>New Folder</span><span>Alt+Shift+N</span></button>
+        <div class="h-px my-1 bg-slate-800"></div>
+        <button type="button" data-tree-action="open" onclick="treeContextAction('open')"><span><i class="fa-solid fa-file-code mr-2"></i>Open</span><span>Enter</span></button>
+        <button type="button" data-tree-action="reveal" onclick="treeContextAction('reveal')"><span><i class="fa-solid fa-crosshairs mr-2"></i>Reveal Active File</span><span></span></button>
+        <div class="h-px my-1 bg-slate-800"></div>
+        <button type="button" data-tree-action="copyAbsolutePath" onclick="treeContextAction('copyAbsolutePath')"><span><i class="fa-solid fa-up-right-from-square mr-2"></i>Copy Absolute Path</span><span></span></button>
+        <button type="button" data-tree-action="copyRelativePath" onclick="treeContextAction('copyRelativePath')"><span><i class="fa-solid fa-link mr-2"></i>Copy Relative Path</span><span></span></button>
+        <button type="button" data-tree-action="copy" onclick="treeContextAction('copy')"><span><i class="fa-regular fa-copy mr-2"></i>Copy</span><span>Ctrl+C</span></button>
+        <button type="button" data-tree-action="paste" onclick="treeContextAction('paste')"><span><i class="fa-solid fa-paste mr-2"></i>Paste</span><span>Ctrl+V</span></button>
+        <button type="button" data-tree-action="duplicate" onclick="treeContextAction('duplicate')"><span><i class="fa-solid fa-clone mr-2"></i>Duplicate</span><span></span></button>
+        <div class="h-px my-1 bg-slate-800"></div>
+        <button type="button" data-tree-action="rename" onclick="treeContextAction('rename')"><span><i class="fa-solid fa-pen mr-2"></i>Rename</span><span>F2</span></button>
+        <button type="button" data-tree-action="move" onclick="treeContextAction('move')"><span><i class="fa-solid fa-arrows-move mr-2"></i>Move…</span><span></span></button>
+        <button type="button" data-tree-action="delete" class="danger" onclick="treeContextAction('delete')"><span><i class="fa-solid fa-trash mr-2"></i>Delete</span><span>Del</span></button>
+        <div class="h-px my-1 bg-slate-800"></div>
+        <button type="button" data-tree-action="collapseAll" onclick="treeContextAction('collapseAll')"><span><i class="fa-solid fa-compress mr-2"></i>Collapse All</span><span></span></button>
+        <button type="button" data-tree-action="expandAll" onclick="treeContextAction('expandAll')"><span><i class="fa-solid fa-expand mr-2"></i>Expand All</span><span></span></button>
+        <button type="button" data-tree-action="refresh" onclick="treeContextAction('refresh')"><span><i class="fa-solid fa-rotate-right mr-2"></i>Refresh Explorer</span><span></span></button>
+    </div>

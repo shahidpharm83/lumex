@@ -1,0 +1,9 @@
+module lumex_ide.backend_main
+
+import "lib/backend/agent/handlers.lumex"
+
+// Lumex backend for the IDE. Runs under the Rust driver (lumex_backend), which serves the
+// requests and calls handle_request for each one. Routes not ported yet go to the Rust backend.
+pub fn main() -> Void
+    http_serve(8081, "handle_request")
+    return

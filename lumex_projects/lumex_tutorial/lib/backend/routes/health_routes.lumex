@@ -1,0 +1,4 @@
+module lumex_tutorial.backend.routes
+
+pub fn health_json() -> String
+    return "{\"status\":\"healthy\"}"

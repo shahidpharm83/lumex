@@ -1,0 +1,8 @@
+module lumex_tutorial.test
+
+import "../lib/shared/validation/input_guards.lumex"
+
+pub fn main() -> Void
+    if is_non_empty("lumex")
+        print("PASS app_test")
+    return

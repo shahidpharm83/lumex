@@ -1,0 +1,156 @@
+﻿module lumex_ide.frontend.widgets.ide.activity_bar
+
+// Left icon strip. Each item highlights while its panel tab is open: a lighter
+// background and an accent bar on its left edge. Icons are white. A divider
+// separates each icon from the next.
+ui ActivityBar
+    Column
+        widgetId: "activity-bar"
+        width: 48
+        flexShrink: 0
+        background: $bg3
+        borderRight: "1px solid $border"
+        alignItems: "center"
+        padding: "4px 0"
+        gap: "1"
+        Stack
+            widgetId: "activity-explorer"
+            title: "Explorer"
+            width: "48px"
+            height: "44px"
+            onTap: switchSidebarFiles
+            Container
+                background: $bg4
+                hidden: AppStore.sidebar_files_hidden
+            Container
+                width: 2
+                background: $accent2
+                hidden: AppStore.sidebar_files_hidden
+            Container
+                alignItems: "center"
+                justifyContent: "center"
+                Icon
+                    icon: "folder_open"
+                    size: "20px"
+                    color: "white"
+        Container
+            width: "32px"
+            height: "1px"
+            background: $border
+        Stack
+            widgetId: "activity-search"
+            title: "Search"
+            width: "48px"
+            height: "44px"
+            onTap: switchSidebarSearch
+            Container
+                background: $bg4
+                hidden: AppStore.sidebar_search_hidden
+            Container
+                width: 2
+                background: $accent2
+                hidden: AppStore.sidebar_search_hidden
+            Container
+                alignItems: "center"
+                justifyContent: "center"
+                Icon
+                    icon: "search"
+                    size: "20px"
+                    color: "white"
+        Container
+            width: "32px"
+            height: "1px"
+            background: $border
+        Stack
+            widgetId: "activity-source-control"
+            title: "Source Control"
+            width: "48px"
+            height: "44px"
+            onTap: switchSidebarSourceControl
+            Container
+                background: $bg4
+                hidden: AppStore.sidebar_source_control_hidden
+            Container
+                width: 2
+                background: $accent2
+                hidden: AppStore.sidebar_source_control_hidden
+            Container
+                alignItems: "center"
+                justifyContent: "center"
+                Icon
+                    icon: "call_split"
+                    size: "20px"
+                    color: "white"
+        Container
+            width: "32px"
+            height: "1px"
+            background: $border
+        Stack
+            widgetId: "activity-run"
+            title: "Run & Debug"
+            width: "48px"
+            height: "44px"
+            onTap: switchSidebarRun
+            Container
+                background: $bg4
+                hidden: AppStore.sidebar_run_hidden
+            Container
+                width: 2
+                background: $accent2
+                hidden: AppStore.sidebar_run_hidden
+            Container
+                alignItems: "center"
+                justifyContent: "center"
+                Icon
+                    icon: "play_arrow"
+                    size: "20px"
+                    color: "white"
+        Container
+            width: "32px"
+            height: "1px"
+            background: $border
+        Stack
+            widgetId: "activity-tutorials"
+            title: "Tutorials"
+            width: "48px"
+            height: "44px"
+            onTap: switchSidebarTutorials
+            Container
+                background: $bg4
+                hidden: AppStore.sidebar_tutorials_hidden
+            Container
+                width: 2
+                background: $accent2
+                hidden: AppStore.sidebar_tutorials_hidden
+            Container
+                alignItems: "center"
+                justifyContent: "center"
+                Icon
+                    icon: "school"
+                    size: "20px"
+                    color: "white"
+        Spacer
+        Container
+            width: "32px"
+            height: "1px"
+            background: $border
+        Stack
+            widgetId: "activity-settings"
+            title: "Settings"
+            width: "48px"
+            height: "44px"
+            onTap: switchSidebarSettings
+            Container
+                background: $bg4
+                hidden: AppStore.sidebar_settings_hidden
+            Container
+                width: 2
+                background: $accent2
+                hidden: AppStore.sidebar_settings_hidden
+            Container
+                alignItems: "center"
+                justifyContent: "center"
+                Icon
+                    icon: "settings"
+                    size: "20px"
+                    color: "white"

@@ -1,0 +1,6 @@
+module lumex_tutorial.target.windows
+
+import "../lib/main.lumex"
+
+pub fn target_boot() -> String
+    return "Target booted: windows"

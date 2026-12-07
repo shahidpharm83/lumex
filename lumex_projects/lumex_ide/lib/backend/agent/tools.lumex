@@ -1,0 +1,211 @@
+module lumex_ide.backend.agent.tools
+
+import "text.lumex"
+
+// Workspace tools the agent can call. Paths are relative to the workspace root (the process
+// working directory). Results are JSON objects with "tool" and "success".
+
+pub fn denied_segments() -> List<String>
+    return [".git", "node_modules", "target", "dist-web", "dist-electron", "data", ".lumex-agent-index.json", ".lumex-agent-usage.json"]
+
+// The normalized path, or "" when it is outside the workspace or in a protected place.
+pub fn safe_path(raw: String) -> String
+    let normalized: String = str_replace(str_trim(raw), "\\", "/")
+    if normalized == "" || str_starts_with(normalized, "/") || str_contains(normalized, ":")
+        return ""
+    for segment in str_split(normalized, "/")
+        if segment == ".." || str_starts_with(segment, ".env") || list_has(denied_segments(), segment)
+            return ""
+    return normalized
+
+pub fn result(tool: String, success: Bool, fields: List<String>) -> String
+    var pairs: List<String> = [jpair("tool", jstr(tool)), jpair("success", jbool(success))]
+    for field in fields
+        pairs = list_append(pairs, field)
+    return jobject(pairs)
+
+pub fn failure(tool: String, message: String) -> String
+    return result(tool, false, [jpair("error", jstr(message))])
+
+// The directory part of a path ("a/b/c.txt" -> "a/b"), "" when there is none.
+pub fn parent_of(path: String) -> String
+    let parts: List<String> = str_split(path, "/")
+    if list_len(parts) < 2
+        return ""
+    var kept: List<String> = []
+    var index: Int = 0
+    for part in parts
+        if index < list_len(parts) - 1
+            kept = list_append(kept, part)
+        index = index + 1
+    return str_join(kept, "/")
+
+pub fn ensure_parent(path: String) -> Void
+    let parent: String = parent_of(path)
+    if parent == ""
+        return
+    var built: String = ""
+    for part in str_split(parent, "/")
+        var next: String = part
+        if built != ""
+            next = built + "/" + part
+        built = next
+        if !fs_exists(built)
+            fs_mkdir(built)
+    return
+
+pub fn write_file(path: String, content: String) -> String
+    ensure_parent(path)
+    fs_write_str(path, content)
+    return result("write_file", true, [jpair("path", jstr(path)), jpair("editor_path", jstr(path)), jpair("message", jstr("Wrote " + path + "."))])
+
+pub fn read_file(path: String) -> String
+    if !fs_exists(path)
+        return failure("read_file", "No such file: " + path)
+    let text: String = fs_read_str(path)
+    var content: String = text
+    var truncated: Bool = false
+    if str_len(text) > 24000
+        content = str_slice(text, 0, 24000)
+        truncated = true
+    return result("read_file", true, [jpair("path", jstr(path)), jpair("content", jstr(content)), jpair("truncated", jbool(truncated))])
+
+pub fn list_files(path: String) -> String
+    if !fs_exists(path)
+        return failure("list_files", "No such directory: " + path)
+    var entries: List<String> = []
+    for name in fs_list_dir(path)
+        if fs_is_dir(path + "/" + name)
+            entries = list_append(entries, name + "/")
+        if !fs_is_dir(path + "/" + name)
+            entries = list_append(entries, name)
+    return result("list_files", true, [jpair("path", jstr(path)), jpair("entries", jstrings(entries)), jpair("message", jstr(str(list_len(entries)) + " entries."))])
+
+pub fn replace_in_file(path: String, find: String, replacement: String) -> String
+    if !fs_exists(path)
+        return failure("replace_in_file", "No such file: " + path)
+    let text: String = fs_read_str(path)
+    if find == "" || !str_contains(text, find)
+        return failure("replace_in_file", "The text to replace was not found in " + path + ".")
+    fs_write_str(path, str_replace(text, find, replacement))
+    return result("replace_in_file", true, [jpair("path", jstr(path)), jpair("editor_path", jstr(path)), jpair("message", jstr("Updated " + path + "."))])
+
+// Files under `dir` whose text contains `query` (case-insensitive), up to 40 matches and 800 files.
+// Lists are immutable parameters, so the updated matches are returned.
+pub fn search_dir(dir: String, query: String, found: List<String>) -> List<String>
+    var matches: List<String> = found
+    for name in fs_list_dir(dir)
+        if list_len(matches) < 40
+            let child: String = dir + "/" + name
+            if fs_is_dir(child)
+                if !list_has(denied_segments(), name) && !str_starts_with(name, ".")
+                    matches = search_dir(child, query, matches)
+            if !fs_is_dir(child) && is_text_file(name) && !str_starts_with(name, ".env")
+                if str_contains(str_to_lower(fs_read_str(child)), str_to_lower(query))
+                    matches = list_append(matches, child)
+    return matches
+
+// Source and documentation files only, so binary files are never read as text.
+pub fn is_text_file(name: String) -> Bool
+    var known: Bool = false
+    for extension in [".lumex", ".rs", ".md", ".txt", ".json", ".toml", ".js", ".mjs", ".ts", ".css", ".html", ".yml", ".yaml"]
+        if str_ends_with(str_to_lower(name), extension)
+            known = true
+    return known
+
+pub fn search_files(query: String) -> String
+    var matches: List<String> = []
+    if query != ""
+        matches = search_dir(".", query, matches)
+    return result("search_files", true, [jpair("query", jstr(query)), jpair("matches", jstrings(matches)), jpair("message", jstr(str(list_len(matches)) + " match(es)."))])
+
+pub fn move_file(source_path: String, target_path: String) -> String
+    if !fs_exists(source_path)
+        return failure("move_file", "No such file: " + source_path)
+    ensure_parent(target_path)
+    fs_move(source_path, target_path)
+    return result("move_file", true, [jpair("from", jstr(source_path)), jpair("to", jstr(target_path)), jpair("message", jstr("Moved " + source_path + " to " + target_path + "."))])
+
+pub fn delete_file(path: String) -> String
+    if !fs_exists(path)
+        return failure("delete_file", "No such file: " + path)
+    fs_remove(path)
+    return result("delete_file", true, [jpair("path", jstr(path)), jpair("message", jstr("Deleted " + path + "."))])
+
+// Only verification commands: cargo, npm, node and git, with no shell control characters.
+pub fn run_command(command: String) -> String
+    let trimmed: String = str_trim(command)
+    let program: String = list_get(str_split(trimmed, " "), 0)
+    let allowed: List<String> = ["cargo", "npm", "node", "git"]
+    let blocked: List<String> = [";", "|", "&", ">", "<", "$", "`", "%", "^", "\"", "'"]
+    if !list_has(allowed, program)
+        return failure("run_command", "Only safe verification commands are allowed: cargo, npm, node, git.")
+    for character in blocked
+        if str_contains(trimmed, character)
+            return failure("run_command", "Shell control characters are not allowed in commands.")
+    let output: String = process_run(trimmed, "")
+    let first: String = list_get(str_split(output, "\n"), 0)
+    let code: String = str_trim(str_replace(first, "exit:", ""))
+    let success: Bool = code == "0"
+    return result("run_command", success, [jpair("command", jstr(trimmed)), jpair("exit_code", code), jpair("stdout", jstr(lines_from(str_split(output, "\n"), 1)))])
+
+// Runs one tool call. `args` is the JSON object of its arguments.
+pub fn execute(tool: String, args: String) -> String
+    let tool_name: String = str_to_lower(str_trim(tool))
+    if tool_name == "list_files"
+        let listed: String = safe_path(json_text(args, "path"))
+        if json_text(args, "path") == ""
+            return list_files(".")
+        if listed == ""
+            return failure(tool_name, "Unsafe workspace path.")
+        return list_files(listed)
+    if tool_name == "read_file"
+        let path: String = safe_path(json_text(args, "path"))
+        if path == ""
+            return failure(tool_name, "Unsafe workspace path.")
+        return read_file(path)
+    if tool_name == "write_file" || tool_name == "live_code"
+        let path: String = safe_path(json_text(args, "path"))
+        if path == ""
+            return failure(tool_name, "Unsafe workspace path.")
+        return write_file(path, json_text(args, "content"))
+    if tool_name == "replace_in_file"
+        let path: String = safe_path(json_text(args, "path"))
+        if path == ""
+            return failure(tool_name, "Unsafe workspace path.")
+        return replace_in_file(path, json_text(args, "find"), json_text(args, "replace"))
+    if tool_name == "search_files"
+        return search_files(json_text(args, "query"))
+    if tool_name == "move_file" || tool_name == "rename_file"
+        let source_path: String = safe_path(json_text(args, "from"))
+        let target_path: String = safe_path(json_text(args, "to"))
+        if source_path == "" || target_path == ""
+            return failure(tool_name, "Unsafe workspace path.")
+        return move_file(source_path, target_path)
+    if tool_name == "delete_file"
+        let path: String = safe_path(json_text(args, "path"))
+        if path == ""
+            return failure(tool_name, "Unsafe workspace path.")
+        return delete_file(path)
+    if tool_name == "run_command"
+        return run_command(json_text(args, "command"))
+    return failure(tool_name, "Unknown tool '" + tool_name + "'.")
+
+// The target a tool call acts on, for the chat's tool activity line.
+pub fn target_of(args: String) -> String
+    let path: String = json_text(args, "path")
+    if path != ""
+        return path
+    let moved_from: String = json_text(args, "from")
+    if moved_from != ""
+        return moved_from + " -> " + json_text(args, "to")
+    let query: String = json_text(args, "query")
+    if query != ""
+        return query
+    return json_text(args, "command")
+
+pub fn log_line(tool: String, args: String, result_json: String) -> String
+    var run_state: String = "failed"
+    if json_raw(result_json, "success") == "true"
+        run_state = "ok"
+    return str_trim(str_replace(tool, "\n", " ") + " " + str_replace(target_of(args), "\n", " ") + " (" + run_state + ")")

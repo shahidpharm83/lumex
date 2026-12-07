@@ -1,0 +1,4 @@
+module lumex_tutorial.backend.config
+
+pub fn default_pool_size() -> Int
+    return 8

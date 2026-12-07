@@ -1,0 +1,289 @@
+module lumex.widgets.platform.linux
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — LINUX PLATFORM ADAPTER
+// GTK4 / Libadwaita / GNOME HIG
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum AdwaitaColorScheme
+    Default
+    ForceLight
+    ForceDark
+    PreferLight
+    PreferDark
+
+enum AdwaitaAccentColor
+    Blue        // #3584e4
+    Teal        // #2190a4
+    Green       // #3a944a
+    Yellow      // #c88800
+    Orange      // #ed5b00
+    Red         // #e62d42
+    Pink        // #d56199
+    Purple      // #9141ac
+    Slate       // #6f8396
+    Custom
+
+store AdwaitaTheme
+    var colorScheme: AdwaitaColorScheme = AdwaitaColorScheme.Default
+    var accentColor: AdwaitaAccentColor = AdwaitaAccentColor.Blue
+    var customAccentColor: Color?
+    // Adwaita color palette
+    var blue1: Color = Color(0xFF99C1F1)
+    var blue2: Color = Color(0xFF62A0EA)
+    var blue3: Color = Color(0xFF3584E4)
+    var blue4: Color = Color(0xFF1C71D8)
+    var blue5: Color = Color(0xFF1A5FB4)
+    var green1: Color = Color(0xFF8FF0A4)
+    var green2: Color = Color(0xFF57E389)
+    var green3: Color = Color(0xFF33D17A)
+    var green4: Color = Color(0xFF2EC27E)
+    var green5: Color = Color(0xFF26A269)
+    var yellow1: Color = Color(0xFFF9F06B)
+    var yellow2: Color = Color(0xFFF8E45C)
+    var yellow3: Color = Color(0xFFF6D32D)
+    var yellow4: Color = Color(0xFFF5C211)
+    var yellow5: Color = Color(0xFFE5A50A)
+    var orange1: Color = Color(0xFFFFCE6E)
+    var orange2: Color = Color(0xFFFFB84B)
+    var orange3: Color = Color(0xFFFFA348)
+    var orange4: Color = Color(0xFFFF7800)
+    var orange5: Color = Color(0xFFE66100)
+    var red1: Color = Color(0xFFF66151)
+    var red2: Color = Color(0xFFED333B)
+    var red3: Color = Color(0xFFE01B24)
+    var red4: Color = Color(0xFFC01C28)
+    var red5: Color = Color(0xFFA51D2D)
+    var purple1: Color = Color(0xFFDC8ADD)
+    var purple2: Color = Color(0xFFC061CB)
+    var purple3: Color = Color(0xFF9141AC)
+    var purple4: Color = Color(0xFF813D9C)
+    var purple5: Color = Color(0xFF613583)
+    var brown1: Color = Color(0xFFCDAB8F)
+    var brown2: Color = Color(0xFFB5835A)
+    var brown3: Color = Color(0xFF986A44)
+    var brown4: Color = Color(0xFF865E3C)
+    var brown5: Color = Color(0xFF63452C)
+    var light1: Color = Color(0xFFFFFFFF)
+    var light2: Color = Color(0xFFF6F5F4)
+    var light3: Color = Color(0xFFDEDEDE)
+    var light4: Color = Color(0xFFC0BFBC)
+    var light5: Color = Color(0xFF9A9996)
+    var dark1: Color = Color(0xFF77767B)
+    var dark2: Color = Color(0xFF5E5C64)
+    var dark3: Color = Color(0xFF3D3846)
+    var dark4: Color = Color(0xFF241F31)
+    var dark5: Color = Color(0xFF000000)
+
+widget LinuxApp
+    required prop child: Widget
+    prop theme: ThemeData?
+    prop darkTheme: ThemeData?
+    prop colorScheme: AdwaitaColorScheme = AdwaitaColorScheme.Default
+    prop title: String = ""
+    prop routes: Map<String, Fn(BuildContext) -> Widget> = {}
+    prop locale: Locale?
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+// AdwApplicationWindow wrapper
+widget AdwApplicationWindow
+    prop title: String?
+    prop body: Widget?
+    prop sidebar: Widget?
+    prop content: Widget?
+    prop breakpoint: Float = 450.0
+    prop defaultWidth: Int = 800
+    prop defaultHeight: Int = 600
+    prop resizable: Bool = true
+    prop modal: Bool = false
+
+// AdwHeaderBar (GTK4 / Libadwaita)
+widget AdwHeaderBar
+    prop title: Widget?
+    prop startChildren: List<Widget> = []
+    prop endChildren: List<Widget> = []
+    prop showStartTitleButtons: Bool = true
+    prop showEndTitleButtons: Bool = true
+    prop centeringPolicy: AdwCenteringPolicy = AdwCenteringPolicy.loose
+    prop decoration: BoxDecoration?
+
+enum AdwCenteringPolicy
+    Loose
+    Strict
+
+// AdwNavigationPage
+widget AdwNavigationPage
+    required prop title: String
+    required prop child: Widget
+    prop tag: String?
+    prop canPop: Bool = true
+
+// AdwNavigationView (swipe/push navigation)
+widget AdwNavigationView
+    required prop root: Widget
+    prop hhomogeneous: Bool = false
+    prop animate: Bool = true
+    prop animatePop: Bool = true
+    event pop: Fn() -> Void?
+
+// AdwViewStack (content switcher)
+widget AdwViewStack
+    required prop children: List<AdwViewStackPage>
+    prop visibleChildName: String?
+
+widget AdwViewStackPage
+    required prop name: String
+    required prop child: Widget
+    prop title: String?
+    prop iconName: String?
+    prop badge: Int?
+
+// AdwViewSwitcher (tabs in headerbar)
+widget AdwViewSwitcher
+    required prop stack: GlobalKey<AdwViewStackState>
+    prop policy: AdwViewSwitcherPolicy = AdwViewSwitcherPolicy.auto
+
+enum AdwViewSwitcherPolicy
+    Auto
+    Narrow
+    Wide
+
+// AdwFlap (sidebar)
+widget AdwFlap
+    required prop content: Widget
+    required prop flap: Widget
+    prop separator: Widget?
+    prop flapPosition: AdwPackType = AdwPackType.start
+    prop foldPolicy: AdwFlapFoldPolicy = AdwFlapFoldPolicy.auto
+    prop transitionType: AdwFlapTransitionType = AdwFlapTransitionType.over
+    prop foldThresholdPolicy: AdwFoldThresholdPolicy = AdwFoldThresholdPolicy.natural
+    prop revealFlap: Bool = true
+    prop modal: Bool = true
+    prop swipeToOpen: Bool = true
+    prop swipeToClose: Bool = true
+    event revealFlapChanged: Fn(Bool) -> Void?
+
+enum AdwPackType
+    Start
+    End
+
+enum AdwFlapFoldPolicy
+    Never
+    Always
+    Auto
+
+enum AdwFlapTransitionType
+    Over
+    Under
+    Slide
+
+enum AdwFoldThresholdPolicy
+    Minimum
+    Natural
+
+// AdwPreferencesGroup
+widget AdwPreferencesGroup
+    prop title: Widget?
+    prop description: Widget?
+    prop headerSuffix: Widget?
+    prop children: List<Widget> = []
+
+// AdwPreferencesRow
+widget AdwPreferencesRow
+    required prop title: Widget
+    prop child: Widget?
+
+// AdwActionRow
+widget AdwActionRow
+    required prop title: Widget
+    prop subtitle: Widget?
+    prop icon: Widget?
+    prop activatableWidget: GlobalKey?
+    prop prefixChildren: List<Widget> = []
+    prop suffixChildren: List<Widget> = []
+    event onActivated: Fn() -> Void?
+
+// AdwSwitchRow
+widget AdwSwitchRow
+    required prop title: Widget
+    prop subtitle: Widget?
+    prop icon: Widget?
+    required prop value: Bool
+    event onToggled: Fn(Bool) -> Void?
+
+// AdwComboRow
+widget AdwComboRow<T>
+    required prop title: Widget
+    required prop items: List<T>
+    prop selectedIndex: Int = 0
+    prop subtitle: Widget?
+    prop icon: Widget?
+    event onSelected: Fn(Int) -> Void?
+
+// AdwExpanderRow
+widget AdwExpanderRow
+    required prop title: Widget
+    prop subtitle: Widget?
+    prop icon: Widget?
+    prop showEnableSwitch: Bool = false
+    prop expanded: Bool = false
+    prop children: List<Widget> = []
+    event onExpandedChanged: Fn(Bool) -> Void?
+
+// AdwBanner
+widget AdwBanner
+    required prop title: Widget
+    prop buttonLabel: String?
+    prop revealed: Bool = true
+    event onButtonClicked: Fn() -> Void?
+
+// AdwToast
+store AdwToast
+    required var title: String
+    var buttonLabel: String?
+    var timeout: Float = 2.0
+    var priority: AdwToastPriority = AdwToastPriority.normal
+    var customTitle: Widget?
+    var actionTargetValue: Dynamic?
+
+enum AdwToastPriority
+    Normal
+    High
+
+widget AdwToastOverlay
+    required prop child: Widget
+
+// AdwStatusPage (empty state)
+widget AdwStatusPage
+    prop icon: Widget?
+    prop title: String?
+    prop description: String?
+    prop child: Widget?
+
+// AdwSpinner
+widget AdwSpinner
+    prop spinning: Bool = true
+
+// GTK4 file chooser portal
+widget GtkFileChooser
+    prop title: String?
+    prop action: GtkFileChooserAction = GtkFileChooserAction.open
+    prop initialDirectory: String?
+    prop filters: List<GtkFileFilter> = []
+    prop allowMultiple: Bool = false
+    event onResponse: Fn(List<String>) -> Void?
+
+enum GtkFileChooserAction
+    Open
+    Save
+    SelectFolder
+    CreateFolder
+
+store GtkFileFilter
+    var name: String
+    var patterns: List<String> = []
+    var mimeTypes: List<String> = []
+
+pub fn linuxLightTheme() -> ThemeData
+pub fn linuxDarkTheme() -> ThemeData
+pub fn linuxSystemAccentColor() -> Future<Color>

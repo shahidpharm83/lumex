@@ -1,0 +1,30 @@
+module lumex_ide.frontend.widgets.ide.panels.settings
+
+ui SettingsPanel
+    Card
+        widgetId: "settings-panel"
+        Column
+            widgetId: "settings-content"
+            Text "EDITOR SETTINGS & THEME"
+                widgetId: "settings-title"
+                style: bodyMedium
+            Wrap
+                widgetId: "settings-actions"
+                Button "Editor Settings"
+                    widgetId: "editor-settings"
+                    onTap: openEditorSettings
+                Button "Cycle Theme"
+                    widgetId: "theme-settings"
+                    onTap: cycleTheme
+                Button "Increase Line Spacing"
+                    widgetId: "line-spacing-increase"
+                    onTap: increaseLineSpacing
+                Button "Decrease Line Spacing"
+                    widgetId: "line-spacing-decrease"
+                    onTap: decreaseLineSpacing
+                Button "Toggle Minimap"
+                    widgetId: "settings-minimap"
+                    onTap: toggleMinimap
+            Text "Theme: dark · Font: 12px · Spaces: 4 · Auto-save + hot reload"
+                widgetId: "settings-summary"
+                style: caption

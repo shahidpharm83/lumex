@@ -1,0 +1,172 @@
+module lumex.widgets.core.text
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — TEXT & TYPOGRAPHY WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Text ────────────────────────────────────────────────────────────────────
+widget Text
+    required prop data: String
+    prop style: TextStyle?
+    prop strutStyle: StrutStyle?
+    prop textAlign: TextAlign?
+    prop textDirection: TextDirection?
+    prop locale: Locale?
+    prop softWrap: Bool?
+    prop overflow: TextOverflow?
+    prop textScaler: TextScaler?
+    prop maxLines: Int?
+    prop semanticsLabel: String?
+    prop textWidthBasis: TextWidthBasis?
+    prop textHeightBehavior: TextHeightBehavior?
+    prop selectionColor: Color?
+
+// ─── RichText ────────────────────────────────────────────────────────────────
+widget RichText
+    required prop text: InlineSpan
+    prop textAlign: TextAlign = TextAlign.start
+    prop textDirection: TextDirection?
+    prop softWrap: Bool = true
+    prop overflow: TextOverflow = TextOverflow.clip
+    prop textScaler: TextScaler = TextScaler.noScaling
+    prop maxLines: Int?
+    prop locale: Locale?
+    prop strutStyle: StrutStyle?
+    prop textWidthBasis: TextWidthBasis = TextWidthBasis.parent
+    prop textHeightBehavior: TextHeightBehavior?
+    prop selectionRegistrar: SelectionRegistrar?
+    prop selectionColor: Color?
+
+// ─── DefaultTextStyle ────────────────────────────────────────────────────────
+widget DefaultTextStyle
+    required prop style: TextStyle
+    required prop child: Widget
+    prop textAlign: TextAlign?
+    prop softWrap: Bool = true
+    prop overflow: TextOverflow = TextOverflow.clip
+    prop maxLines: Int?
+    prop textWidthBasis: TextWidthBasis = TextWidthBasis.parent
+    prop textHeightBehavior: TextHeightBehavior?
+
+// ─── EditableText ────────────────────────────────────────────────────────────
+widget EditableText
+    required prop controller: TextEditingController
+    required prop focusNode: FocusNode
+    required prop style: TextStyle
+    required prop cursorColor: Color
+    required prop backgroundCursorColor: Color
+    prop obscureText: Bool = false
+    prop obscuringCharacter: String = "•"
+    prop keyboardType: TextInputType = TextInputType.text
+    prop maxLines: Int? = 1
+    prop minLines: Int?
+    prop expands: Bool = false
+    prop readOnly: Bool = false
+    prop showCursor: Bool?
+    prop autofocus: Bool = false
+    prop autocorrect: Bool = true
+    prop smartDashesType: SmartDashesType?
+    prop smartQuotesType: SmartQuotesType?
+    prop enableSuggestions: Bool = true
+    prop textAlign: TextAlign = TextAlign.start
+    prop textDirection: TextDirection?
+    prop textCapitalization: TextCapitalization = TextCapitalization.none
+    prop strutStyle: StrutStyle?
+    prop textScaler: TextScaler?
+    prop selectionControls: TextSelectionControls?
+    prop enableInteractiveSelection: Bool = true
+    prop cursorWidth: Float = 2.0
+    prop cursorHeight: Float?
+    prop cursorRadius: Radius?
+    prop cursorOpacityAnimates: Bool?
+    prop paintCursorAboveText: Bool = false
+    prop selectionColor: Color?
+    prop autofillHints: List<String>?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop restorationId: String?
+    prop scrollPhysics: ScrollPhysics?
+    prop scrollBehavior: ScrollBehavior?
+    prop spellCheckConfiguration: SpellCheckConfiguration?
+    prop magnifierConfiguration: TextMagnifierConfiguration?
+    event onChanged: Fn(String) -> Void?
+    event onEditingComplete: Fn() -> Void?
+    event onSubmitted: Fn(String) -> Void?
+    event onSelectionChanged: Fn(TextSelection, SelectionChangedCause) -> Void?
+    event onAppPrivateCommand: Fn(String, Map<String, Object>) -> Void?
+    event onTapOutside: Fn(PointerDownEvent) -> Void?
+
+// ─── SelectableText ──────────────────────────────────────────────────────────
+widget SelectableText
+    required prop data: String
+    prop focusNode: FocusNode?
+    prop style: TextStyle?
+    prop strutStyle: StrutStyle?
+    prop textAlign: TextAlign?
+    prop textDirection: TextDirection?
+    prop showCursor: Bool = false
+    prop autofocus: Bool = false
+    prop minLines: Int?
+    prop maxLines: Int?
+    prop cursorWidth: Float = 2.0
+    prop cursorHeight: Float?
+    prop cursorRadius: Radius?
+    prop cursorColor: Color?
+    prop selectionHeightStyle: BoxHeightStyle = BoxHeightStyle.tight
+    prop selectionWidthStyle: BoxWidthStyle = BoxWidthStyle.tight
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop enableInteractiveSelection: Bool = true
+    prop selectionControls: TextSelectionControls?
+    prop semanticsLabel: String?
+    prop textHeightBehavior: TextHeightBehavior?
+    prop textWidthBasis: TextWidthBasis?
+    prop magnifierConfiguration: TextMagnifierConfiguration?
+    event onSelectionChanged: Fn(TextSelection, SelectionChangedCause) -> Void?
+    event onTap: Fn() -> Void?
+
+// ─── SelectableRegion ────────────────────────────────────────────────────────
+widget SelectableRegion
+    required prop focusNode: FocusNode
+    required prop selectionControls: TextSelectionControls
+    required prop child: Widget
+    prop contextMenuBuilder: Fn(BuildContext, SelectableRegionState) -> Widget?
+    prop magnifierConfiguration: TextMagnifierConfiguration?
+    event onSelectionChanged: Fn(SelectedContent) -> Void?
+
+// ─── SelectionArea ───────────────────────────────────────────────────────────
+widget SelectionArea
+    required prop child: Widget
+    prop focusNode: FocusNode?
+    prop contextMenuBuilder: Fn(BuildContext, SelectableRegionState) -> Widget?
+    prop magnifierConfiguration: TextMagnifierConfiguration?
+    event onSelectionChanged: Fn(SelectedContent) -> Void?
+
+// ─── SelectionContainer ──────────────────────────────────────────────────────
+widget SelectionContainer
+    required prop child: Widget
+    prop delegate: SelectionContainerDelegate?
+
+// ─── DefaultTextHeightBehavior ───────────────────────────────────────────────
+widget DefaultTextHeightBehavior
+    required prop textHeightBehavior: TextHeightBehavior
+    required prop child: Widget
+
+// ─── DefaultTextStyleTransition ──────────────────────────────────────────────
+widget DefaultTextStyleTransition
+    required prop style: Animation<TextStyle>
+    required prop child: Widget
+    prop textAlign: TextAlign?
+    prop softWrap: Bool = true
+    prop overflow: TextOverflow = TextOverflow.clip
+    prop maxLines: Int?
+
+// ─── Directionality ──────────────────────────────────────────────────────────
+widget Directionality
+    required prop textDirection: TextDirection
+    required prop child: Widget
+
+// ─── DefaultSelectionStyle ───────────────────────────────────────────────────
+widget DefaultSelectionStyle
+    required prop child: Widget
+    prop cursorColor: Color?
+    prop selectionColor: Color?
+    prop mouseCursor: MaterialStateProperty<MouseCursor>?

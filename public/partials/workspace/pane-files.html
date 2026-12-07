@@ -1,0 +1,44 @@
+            <div id="paneFiles" class="text-xs">
+                <div class="tree-project-heading">
+                    <i class="fa-solid fa-cube tree-project-icon"></i>
+                    <div class="min-w-0 flex-1">
+                        <div class="tree-project-name truncate">my_app</div>
+                        <div class="tree-project-meta">Lumex workspace · 5 files</div>
+                    </div>
+                    <span class="tree-count">APP</span>
+                </div>
+                <div class="tree-root-row">
+                    <span>Explorer</span>
+                    <span class="tree-root-actions">
+                        <button title="Open local folder" onclick="openLocalProject()"><i class="fa-solid fa-folder-open"></i></button>
+                        <button title="Reconnect local folder" onclick="reconnectLocalFolder()"><i class="fa-solid fa-plug-circle-check"></i></button>
+                        <button title="Delete project from workspace" onclick="deleteCurrentProject()"><i class="fa-solid fa-trash"></i></button>
+                        <button title="Collapse all folders" onclick="setAllTreeNodesExpanded(false)"><i class="fa-solid fa-chevron-up"></i></button>
+                        <button title="Expand all folders" onclick="setAllTreeNodesExpanded(true)"><i class="fa-solid fa-chevron-down"></i></button>
+                        <button onclick="loadSnippet('main')" title="Open main file"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+                    </span>
+                </div>
+                <div class="tree-row tree-folder-row rounded-md px-2 text-slate-300 cursor-pointer" role="button" aria-expanded="true" onclick="toggleDefaultSrcFolder()">
+                    <i id="defaultSrcChevron" class="fa-solid fa-chevron-down tree-chevron text-[8px] text-slate-500"></i>
+                    <i id="defaultSrcFolderIcon" class="fa-solid fa-folder-open text-indigo-400"></i>
+                    <span class="ml-1">src</span>
+                    <span class="tree-count ml-auto">5</span>
+                </div>
+                <div id="defaultSrcFiles" class="default-tree-files">
+                    <div data-default-file="main" onclick="loadSnippet('main')" class="tree-row active rounded-md px-2 text-slate-300 cursor-pointer" title="src/main.lumex">
+                        <i class="fa-solid fa-file-code text-indigo-400"></i><span class="ml-1 truncate">main.lumex</span><span class="tree-file-kind ml-auto">LUMEX</span>
+                    </div>
+                    <div data-default-file="fullui" onclick="loadSnippet('fullui')" class="tree-row rounded-md px-2 text-slate-300 cursor-pointer" title="src/all_ui_components.lumex">
+                        <i class="fa-solid fa-layer-group text-violet-400"></i><span class="ml-1 truncate">all_ui_components.lumex</span><span class="tree-file-kind ml-auto">LUMEX</span>
+                    </div>
+                    <div data-default-file="backend" onclick="loadSnippet('backend')" class="tree-row rounded-md px-2 text-slate-300 cursor-pointer" title="src/backend_orm.lumex">
+                        <i class="fa-solid fa-database text-emerald-400"></i><span class="ml-1 truncate">backend_orm.lumex</span><span class="tree-file-kind ml-auto">LUMEX</span>
+                    </div>
+                    <div data-default-file="ai" onclick="loadSnippet('ai')" class="tree-row rounded-md px-2 text-slate-300 cursor-pointer" title="src/ai_rag_tensor.lumex">
+                        <i class="fa-solid fa-brain text-amber-400"></i><span class="ml-1 truncate">ai_rag_tensor.lumex</span><span class="tree-file-kind ml-auto">LUMEX</span>
+                    </div>
+                    <div data-default-file="crypto" onclick="loadSnippet('crypto')" class="tree-row rounded-md px-2 text-slate-300 cursor-pointer" title="src/security_crypto.lumex">
+                        <i class="fa-solid fa-shield-halved text-rose-400"></i><span class="ml-1 truncate">security_crypto.lumex</span><span class="tree-file-kind ml-auto">LUMEX</span>
+                    </div>
+                </div>
+            </div>

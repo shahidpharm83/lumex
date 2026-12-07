@@ -1,0 +1,24 @@
+module lumex_ide.shared.contracts
+
+class HealthContract
+    status: String
+    platform: String
+    fps_cap: Int
+    version: String
+
+class CompileContract
+    source: String
+    target: String
+    mode: String
+
+class AgentContract
+    provider: String
+    model: String
+    prompt: String
+    workspace_path: String
+
+class RunContract
+    platform: String
+    target: String
+    mode: String
+    file: String

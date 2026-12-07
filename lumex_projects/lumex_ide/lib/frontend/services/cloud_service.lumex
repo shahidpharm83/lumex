@@ -1,0 +1,38 @@
+module lumex_ide.frontend.cloud_service
+
+import "api_client.lumex"
+
+pub fn push(path: String) -> String
+    return cloud_sync_push(path)
+
+pub fn deploy(platform: String, mode: String) -> String
+    return cloud_deploy_app(platform, mode)
+
+pub fn logs(path: String, lines: Int) -> String
+    return cloud_logs_tail(path, lines)
+
+pub fn github_sign_in() -> String
+    return http_get(endpoint("/api/cloud/github/status"))
+
+pub fn github_commit(message: String) -> String
+    return http_post(endpoint("/api/cloud/github/commit"), json_pair("message", json_escape(message)))
+
+pub fn github_push() -> String
+    return http_post(endpoint("/api/cloud/github/push"), "{}")
+
+pub fn github_pull() -> String
+    return http_post(endpoint("/api/cloud/github/pull"), "{}")
+
+pub fn run_workflow(owner: String, repo: String, workflow: String, ref: String) -> String
+    return http_post(
+        endpoint("/api/cloud/github/workflow"),
+        "{\"owner\":\"" + json_escape(owner) + "\",\"repo\":\"" + json_escape(repo) + "\",\"workflow\":\"" + json_escape(workflow) + "\",\"ref\":\"" + json_escape(ref) + "\"}"
+    )
+
+pub fn target_modes() -> List<String>
+    return ["emulator", "cloud", "device"]
+
+pub fn connection_label(owner: String, repo: String) -> String
+    if owner == "" || repo == ""
+        return "GitHub not connected"
+    return owner + "/" + repo

@@ -1,0 +1,4 @@
+module lumex_tutorial.frontend.theme.typography
+
+pub fn base_font_size() -> Float
+    return 14.0

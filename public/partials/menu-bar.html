@@ -1,0 +1,114 @@
+
+    <nav id="ideMenuBar" class="vs-menu-bar" aria-label="IDE menu">
+        <div class="vs-menu" data-ide-menu="file">
+            <button type="button" onclick="toggleIdeMenu('file', event)">File</button>
+            <div class="vs-menu-items">
+                <button type="button" onclick="ideMenuAction('newFile')"><span><i class="fa-solid fa-file-plus mr-2"></i>New Text File</span><span class="vs-menu-shortcut">Ctrl+N</span></button>
+                <button type="button" onclick="ideMenuAction('openFile')"><span><i class="fa-solid fa-folder-open mr-2"></i>Open Folder…</span><span class="vs-menu-shortcut">Ctrl+O</span></button>
+                <hr>
+                <button type="button" onclick="ideMenuAction('save')"><span><i class="fa-solid fa-floppy-disk mr-2"></i>Save</span><span class="vs-menu-shortcut">Ctrl+S</span></button>
+                <button type="button" onclick="ideMenuAction('saveAll')"><span><i class="fa-solid fa-floppy-disks mr-2"></i>Save All</span><span class="vs-menu-shortcut">Ctrl+K S</span></button>
+                <button type="button" onclick="ideMenuAction('closeProject')"><span><i class="fa-solid fa-folder-circle-xmark mr-2"></i>Close Project</span><span></span></button>
+                <hr>
+                <button type="button" class="danger" onclick="ideMenuAction('closeEditor')"><span><i class="fa-solid fa-xmark mr-2"></i>Close Editor</span><span class="vs-menu-shortcut">Ctrl+W</span></button>
+            </div>
+        </div>
+        <div class="vs-menu" data-ide-menu="edit">
+            <button type="button" onclick="toggleIdeMenu('edit', event)">Edit</button>
+            <div class="vs-menu-items">
+                <button type="button" onclick="ideMenuAction('undo')"><span><i class="fa-solid fa-arrow-rotate-left mr-2"></i>Undo</span><span class="vs-menu-shortcut">Ctrl+Z</span></button>
+                <button type="button" onclick="ideMenuAction('redo')"><span><i class="fa-solid fa-arrow-rotate-right mr-2"></i>Redo</span><span class="vs-menu-shortcut">Ctrl+Y</span></button>
+                <hr>
+                <button type="button" onclick="ideMenuAction('cut')"><span><i class="fa-solid fa-scissors mr-2"></i>Cut</span><span class="vs-menu-shortcut">Ctrl+X</span></button>
+                <button type="button" onclick="ideMenuAction('copy')"><span><i class="fa-solid fa-copy mr-2"></i>Copy</span><span class="vs-menu-shortcut">Ctrl+C</span></button>
+                <button type="button" onclick="ideMenuAction('paste')"><span><i class="fa-solid fa-paste mr-2"></i>Paste</span><span class="vs-menu-shortcut">Ctrl+V</span></button>
+                <button type="button" onclick="ideMenuAction('selectAll')"><span><i class="fa-solid fa-text-width mr-2"></i>Select All</span><span class="vs-menu-shortcut">Ctrl+A</span></button>
+                <hr>
+                <button type="button" onclick="ideMenuAction('find')"><span><i class="fa-solid fa-magnifying-glass mr-2"></i>Find</span><span class="vs-menu-shortcut">Ctrl+F</span></button>
+                <button type="button" onclick="ideMenuAction('replace')"><span><i class="fa-solid fa-arrows-rotate mr-2"></i>Replace</span><span class="vs-menu-shortcut">Ctrl+H</span></button>
+                <button type="button" onclick="ideMenuAction('findInFiles')"><span><i class="fa-solid fa-magnifying-glass-arrow-right mr-2"></i>Find in Files</span><span class="vs-menu-shortcut">Ctrl+Shift+F</span></button>
+                <button type="button" onclick="ideMenuAction('replaceInFiles')"><span><i class="fa-solid fa-layer-group mr-2"></i>Replace in Files</span><span class="vs-menu-shortcut">Ctrl+Shift+H</span></button>
+            </div>
+        </div>
+        <div class="vs-menu" data-ide-menu="selection">
+            <button type="button" onclick="toggleIdeMenu('selection', event)">Selection</button>
+            <div class="vs-menu-items">
+                <button type="button" onclick="ideMenuAction('selectAll')"><span><i class="fa-solid fa-object-group mr-2"></i>Select All</span><span class="vs-menu-shortcut">Ctrl+A</span></button>
+                <button type="button" onclick="ideMenuAction('indent')"><span><i class="fa-solid fa-indent mr-2"></i>Indent Line</span><span class="vs-menu-shortcut">Tab</span></button>
+                <button type="button" onclick="ideMenuAction('outdent')"><span><i class="fa-solid fa-outdent mr-2"></i>Outdent Line</span><span class="vs-menu-shortcut">Shift+Tab</span></button>
+                <hr>
+                <button type="button" onclick="ideMenuAction('lineSpacingDecrease')"><span><i class="fa-solid fa-arrows-up-down mr-2"></i>Decrease Line Spacing</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('lineSpacingIncrease')"><span><i class="fa-solid fa-arrows-up-down mr-2"></i>Increase Line Spacing</span><span></span></button>
+            </div>
+        </div>
+        <div class="vs-menu" data-ide-menu="view">
+            <button type="button" onclick="toggleIdeMenu('view', event)">View</button>
+            <div class="vs-menu-items">
+                <button type="button" onclick="ideMenuAction('toggleExplorer')"><span><i class="fa-solid fa-folder-tree mr-2"></i>Explorer / Files</span><span class="vs-menu-shortcut">Ctrl+B</span></button>
+                <button type="button" onclick="ideMenuAction('showSearch')"><span><i class="fa-solid fa-magnifying-glass mr-2"></i>Search</span><span class="vs-menu-shortcut">Ctrl+Shift+F</span></button>
+                <button type="button" onclick="ideMenuAction('showSdkReference')"><span><i class="fa-solid fa-book-open mr-2"></i>SDK Reference Catalogue</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('showProblems')"><span><i class="fa-solid fa-triangle-exclamation mr-2"></i>Problems</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('toggleTerminal')"><span><i class="fa-solid fa-terminal mr-2"></i>Terminal</span><span class="vs-menu-shortcut">Ctrl+J</span></button>
+                <button type="button" id="ideHotReloadToggle" onclick="ideMenuAction('hotReload')"><span><i class="fa-solid fa-arrows-rotate mr-2"></i>Hot Reload</span><span id="ideHotReloadState" class="vs-menu-shortcut">Off</span></button>
+                <button type="button" onclick="ideMenuAction('devTools')"><span><i class="fa-solid fa-code mr-2"></i>Toggle Developer Tools</span><span class="vs-menu-shortcut">Ctrl+Shift+I</span></button>
+                <hr>
+                <button type="button" onclick="ideMenuAction('toggleEmulator')"><span><i class="fa-solid fa-mobile-screen mr-2"></i>240Hz Emulator</span><span></span></button>
+            </div>
+        </div>
+        <div class="vs-menu" data-ide-menu="go">
+            <button type="button" onclick="toggleIdeMenu('go', event)">Go</button>
+            <div class="vs-menu-items">
+                <button type="button" onclick="ideMenuAction('goFile')"><span><i class="fa-solid fa-file-code mr-2"></i>Go to File</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('showSdkReference')"><span><i class="fa-solid fa-book-open mr-2"></i>SDK Symbol Reference</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('goLine')"><span><i class="fa-solid fa-arrows-alt-v mr-2"></i>Go to Line/Column</span><span class="vs-menu-shortcut">Ctrl+G</span></button>
+            </div>
+        </div>
+        <div class="vs-menu" data-ide-menu="run">
+            <button type="button" onclick="toggleIdeMenu('run', event)">Run</button>
+            <div class="vs-menu-items">
+                <button type="button" onclick="ideMenuAction('build')"><span><i class="fa-solid fa-play mr-2"></i>Build &amp; Run</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('tests')"><span><i class="fa-solid fa-check mr-2"></i>Run Tests</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('lsp')"><span><i class="fa-solid fa-wave-square mr-2"></i>Run LSP Diagnostics</span><span></span></button>
+            </div>
+        </div>
+        <div class="vs-menu" data-ide-menu="terminal">
+            <button type="button" onclick="toggleIdeMenu('terminal', event)">Terminal</button>
+            <div class="vs-menu-items">
+                <button type="button" onclick="ideMenuAction('newTerminal')"><span><i class="fa-solid fa-plus mr-2"></i>New Terminal</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('splitTerminal')"><span><i class="fa-solid fa-table-columns mr-2"></i>Split Terminal</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('clearTerminal')"><span><i class="fa-solid fa-broom mr-2"></i>Clear Terminal</span><span></span></button>
+                <hr>
+                <button type="button" onclick="ideMenuAction('routes')"><span><i class="fa-solid fa-route mr-2"></i>Show Backend Routes</span><span></span></button>
+                <button type="button" onclick="ideMenuAction('health')"><span><i class="fa-solid fa-heart-pulse mr-2"></i>Health Check</span><span></span></button>
+            </div>
+        </div>
+        <div class="vs-menu" data-ide-menu="help">
+            <button type="button" onclick="toggleIdeMenu('help', event)">Help</button>
+            <div class="vs-menu-items">
+                <button type="button" onclick="ideMenuAction('tutorials')"><span><i class="fa-solid fa-graduation-cap mr-2"></i>Tutorial Path</span><span></span></button>
+                <hr>
+                <button type="button" onclick="ideMenuAction('about')"><span><i class="fa-solid fa-circle-info mr-2"></i>About Lumex IDE Studio</span><span></span></button>
+            </div>
+        </div>
+        <div class="vs-editor-menu-tools">
+            <div class="editor-action-group">
+                <button id="editorUndoBtn" data-editor-action="undo" type="button" onclick="window.lumexUndoEditor()" class="editor-history-button w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><i class="fa-solid fa-arrow-rotate-left"></i></button>
+                <button id="editorRedoBtn" data-editor-action="redo" type="button" onclick="window.lumexRedoEditor()" class="editor-history-button w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><i class="fa-solid fa-arrow-rotate-right"></i></button>
+                <button type="button" onclick="changeEditorFont(-1)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" title="Decrease code font size"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+                <span id="editorFontLabel" class="w-10 text-center text-[10px] text-slate-400">12px</span>
+                <button type="button" onclick="changeEditorFont(1)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" title="Increase code font size"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+            </div>
+                    <select id="targetSelect" onchange="syncEmulatorToTarget(this.value)" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-300 text-[11px]">
+
+                <option value="Windows">Windows (x86_64)</option>
+                <option value="Linux">Linux (x86_64)</option>
+                <option value="macOS">macOS (Apple Silicon/Intel)</option>
+                <option value="iOS">iOS (Native ARM)</option>
+                <option value="Android">Android (Native ARM)</option>
+                <option value="Web (WASM)">Web (WASM 240Hz)</option>
+                <option value="Embedded/IoT">Embedded / IoT (Zero-GC)</option>
+                <option value="HarmonyOS">HarmonyOS (Others Target)</option>
+                <option value="others">Custom 'others' Target</option>
+            </select>
+        </div>
+    </nav>

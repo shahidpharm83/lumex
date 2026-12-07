@@ -1,0 +1,410 @@
+module lumex.widgets.core.scroll
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — SCROLL WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── ListView ────────────────────────────────────────────────────────────────
+widget ListView
+    prop children: List<Widget> = []
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop itemExtent: Float?
+    prop prototypeItem: Widget?
+    prop itemExtentBuilder: Fn(Int, SliverLayoutDimensions) -> Float?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+    prop cacheExtent: Float?
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.opaque
+
+// ─── ListView.builder ────────────────────────────────────────────────────────
+widget ListViewBuilder
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget?
+    prop itemCount: Int?
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop itemExtent: Float?
+    prop prototypeItem: Widget?
+    prop itemExtentBuilder: Fn(Int, SliverLayoutDimensions) -> Float?
+    prop findChildIndexCallback: Fn(Key) -> Int?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+    prop cacheExtent: Float?
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── ListView.separated ──────────────────────────────────────────────────────
+widget ListViewSeparated
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget
+    required prop separatorBuilder: Fn(BuildContext, Int) -> Widget
+    required prop itemCount: Int
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop findChildIndexCallback: Fn(Key) -> Int?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+    prop cacheExtent: Float?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── ListView.custom ─────────────────────────────────────────────────────────
+widget ListViewCustom
+    required prop childrenDelegate: SliverChildDelegate
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop itemExtent: Float?
+    prop prototypeItem: Widget?
+    prop cacheExtent: Float?
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── GridView ────────────────────────────────────────────────────────────────
+widget GridView
+    required prop gridDelegate: SliverGridDelegate
+    prop children: List<Widget> = []
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+    prop cacheExtent: Float?
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── GridView.builder ────────────────────────────────────────────────────────
+widget GridViewBuilder
+    required prop gridDelegate: SliverGridDelegate
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget?
+    prop itemCount: Int?
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop findChildIndexCallback: Fn(Key) -> Int?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+    prop cacheExtent: Float?
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── GridView.count ──────────────────────────────────────────────────────────
+widget GridViewCount
+    required prop crossAxisCount: Int
+    prop children: List<Widget> = []
+    prop mainAxisSpacing: Float = 0.0
+    prop crossAxisSpacing: Float = 0.0
+    prop childAspectRatio: Float = 1.0
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+    prop cacheExtent: Float?
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── GridView.extent ─────────────────────────────────────────────────────────
+widget GridViewExtent
+    required prop maxCrossAxisExtent: Float
+    prop children: List<Widget> = []
+    prop mainAxisSpacing: Float = 0.0
+    prop crossAxisSpacing: Float = 0.0
+    prop childAspectRatio: Float = 1.0
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop addAutomaticKeepAlives: Bool = true
+    prop addRepaintBoundaries: Bool = true
+    prop addSemanticIndexes: Bool = true
+    prop cacheExtent: Float?
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── PageView ────────────────────────────────────────────────────────────────
+widget PageView
+    prop children: List<Widget> = []
+    prop scrollDirection: Axis = Axis.horizontal
+    prop reverse: Bool = false
+    prop controller: PageController?
+    prop physics: ScrollPhysics?
+    prop pageSnapping: Bool = true
+    prop padEnds: Bool = true
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop allowImplicitScrolling: Bool = false
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop scrollBehavior: ScrollBehavior?
+    event onPageChanged: Fn(Int) -> Void?
+
+// ─── PageView.builder ────────────────────────────────────────────────────────
+widget PageViewBuilder
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget?
+    prop itemCount: Int?
+    prop scrollDirection: Axis = Axis.horizontal
+    prop reverse: Bool = false
+    prop controller: PageController?
+    prop physics: ScrollPhysics?
+    prop pageSnapping: Bool = true
+    prop padEnds: Bool = true
+    prop findChildIndexCallback: Fn(Key) -> Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop allowImplicitScrolling: Bool = false
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop scrollBehavior: ScrollBehavior?
+    event onPageChanged: Fn(Int) -> Void?
+
+// ─── CustomScrollView ────────────────────────────────────────────────────────
+widget CustomScrollView
+    prop slivers: List<Widget> = []
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop scrollBehavior: ScrollBehavior?
+    prop shrinkWrap: Bool = false
+    prop center: Key?
+    prop anchor: Float = 0.0
+    prop cacheExtent: Float?
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.opaque
+
+// ─── SingleChildScrollView ───────────────────────────────────────────────────
+widget SingleChildScrollView
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop controller: ScrollController?
+    prop child: Widget?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop restorationId: String?
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.opaque
+
+// ─── NestedScrollView ────────────────────────────────────────────────────────
+widget NestedScrollView
+    required prop body: Widget
+    required prop headerSliverBuilder: Fn(BuildContext, Bool) -> List<Widget>
+    prop controller: ScrollController?
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop physics: ScrollPhysics?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop floatHeaderSlivers: Bool = false
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop restorationId: String?
+    prop scrollBehavior: ScrollBehavior?
+
+// ─── Scrollbar ───────────────────────────────────────────────────────────────
+widget Scrollbar
+    required prop child: Widget
+    prop controller: ScrollController?
+    prop thumbVisibility: Bool?
+    prop trackVisibility: Bool?
+    prop thickness: Float?
+    prop radius: Radius?
+    prop interactive: Bool?
+    prop notificationPredicate: Fn(ScrollNotification) -> Bool?
+    prop scrollbarOrientation: ScrollbarOrientation?
+
+// ─── RefreshIndicator ────────────────────────────────────────────────────────
+widget RefreshIndicator
+    required prop child: Widget
+    prop displacement: Float = 40.0
+    prop edgeOffset: Float = 0.0
+    prop color: Color?
+    prop backgroundColor: Color?
+    prop notificationPredicate: Fn(ScrollNotification) -> Bool = defaultScrollNotificationPredicate
+    prop semanticsLabel: String?
+    prop semanticsValue: String?
+    prop strokeWidth: Float = RefreshProgressIndicator.defaultStrokeWidth
+    prop triggerMode: RefreshIndicatorTriggerMode = RefreshIndicatorTriggerMode.onEdge
+    required event onRefresh: Fn() -> Future<Void>
+
+// ─── InteractiveViewer ───────────────────────────────────────────────────────
+widget InteractiveViewer
+    required prop child: Widget
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop panAxis: PanAxis = PanAxis.free
+    prop alignPanAxis: Bool = false
+    prop boundaryMargin: EdgeInsets = EdgeInsets.zero
+    prop constrained: Bool = true
+    prop maxScale: Float = 2.5
+    prop minScale: Float = 0.8
+    prop interactionEndFrictionCoefficient: Float = 0.0000135
+    prop panEnabled: Bool = true
+    prop scaleEnabled: Bool = true
+    prop scaleFactor: Float = kDefaultMouseScrollToScaleFactor
+    prop transformationController: TransformationController?
+    prop alignment: Alignment?
+    prop trackpadScrollCausesScale: Bool = false
+    event onInteractionStart: Fn(ScaleStartDetails) -> Void?
+    event onInteractionUpdate: Fn(ScaleUpdateDetails) -> Void?
+    event onInteractionEnd: Fn(ScaleEndDetails) -> Void?
+
+// ─── ListWheelScrollView ─────────────────────────────────────────────────────
+widget ListWheelScrollView
+    required prop children: List<Widget>
+    required prop itemExtent: Float
+    prop controller: ScrollController?
+    prop physics: ScrollPhysics?
+    prop diameterRatio: Float = RenderListWheelViewport.defaultDiameterRatio
+    prop perspective: Float = RenderListWheelViewport.defaultPerspective
+    prop offAxisFraction: Float = 0.0
+    prop useMagnifier: Bool = false
+    prop magnification: Float = 1.0
+    prop overAndUnderCenterOpacity: Float = 1.0
+    prop squeeze: Float = 1.0
+    prop renderChildrenOutsideViewport: Bool = false
+    prop restorationId: String?
+    prop scrollBehavior: ScrollBehavior?
+    prop clipBehavior: Clip = Clip.hardEdge
+    event onSelectedItemChanged: Fn(Int) -> Void?
+
+// ─── ReorderableListView ─────────────────────────────────────────────────────
+widget ReorderableListView
+    required prop children: List<Widget>
+    prop buildDefaultDragHandles: Bool = true
+    prop padding: EdgeInsets?
+    prop header: Widget?
+    prop footer: Widget?
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop scrollController: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop anchor: Float = 0.0
+    prop cacheExtent: Float?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop autoScrollerVelocityScalar: Float?
+    prop itemExtent: Float?
+    prop prototypeItem: Widget?
+    required event onReorder: Fn(Int, Int) -> Void
+    event onReorderStart: Fn(Int) -> Void?
+    event onReorderEnd: Fn(Int) -> Void?
+
+// ─── AnimatedList ────────────────────────────────────────────────────────────
+widget AnimatedList
+    required prop itemBuilder: Fn(BuildContext, Int, Animation<Float>) -> Widget
+    prop initialItemCount: Int = 0
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop restorationId: String?
+
+// ─── AnimatedGrid ────────────────────────────────────────────────────────────
+widget AnimatedGrid
+    required prop gridDelegate: SliverGridDelegate
+    required prop itemBuilder: Fn(BuildContext, Int, Animation<Float>) -> Widget
+    prop initialItemCount: Int = 0
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop padding: EdgeInsetsGeometry?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop restorationId: String?
+
+// ─── ScrollConfiguration ─────────────────────────────────────────────────────
+widget ScrollConfiguration
+    required prop behavior: ScrollBehavior
+    required prop child: Widget
+
+// ─── Scrollable ──────────────────────────────────────────────────────────────
+widget Scrollable
+    prop axisDirection: AxisDirection = AxisDirection.down
+    prop controller: ScrollController?
+    prop physics: ScrollPhysics?
+    prop restorationId: String?
+    prop scrollBehavior: ScrollBehavior?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop excludeFromSemantics: Bool = false
+    prop semanticChildCount: Int?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.opaque
+    required event viewportBuilder: Fn(BuildContext, ViewportOffset) -> Widget
+    event incrementCalculator: Fn(ScrollIncrementDetails) -> Float?

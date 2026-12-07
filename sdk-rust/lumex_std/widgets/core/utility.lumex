@@ -1,0 +1,411 @@
+module lumex.widgets.core.utility
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — UTILITY, TRANSFORM & PAINT WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Transform ───────────────────────────────────────────────────────────────
+widget Transform
+    required prop transform: Matrix4
+    prop origin: Offset?
+    prop alignment: AlignmentGeometry?
+    prop transformHitTests: Bool = true
+    prop filterQuality: FilterQuality?
+    prop child: Widget?
+
+widget TransformRotate
+    required prop angle: Float
+    prop origin: Offset?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop transformHitTests: Bool = true
+    prop filterQuality: FilterQuality?
+    prop child: Widget?
+
+widget TransformScale
+    prop scale: Float?
+    prop scaleX: Float?
+    prop scaleY: Float?
+    prop origin: Offset?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop transformHitTests: Bool = true
+    prop filterQuality: FilterQuality?
+    prop child: Widget?
+
+widget TransformTranslate
+    required prop offset: Offset
+    prop transformHitTests: Bool = true
+    prop filterQuality: FilterQuality?
+    prop child: Widget?
+
+widget TransformFlip
+    prop flipX: Bool = false
+    prop flipY: Bool = false
+    prop origin: Offset?
+    prop transformHitTests: Bool = true
+    prop filterQuality: FilterQuality?
+    prop child: Widget?
+
+// ─── Clip ─────────────────────────────────────────────────────────────────────
+widget ClipRect
+    prop clipper: CustomClipper<Rect>?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop child: Widget?
+
+widget ClipRRect
+    prop borderRadius: BorderRadiusGeometry = BorderRadius.zero
+    prop clipper: CustomClipper<RRect>?
+    prop clipBehavior: Clip = Clip.antiAlias
+    prop child: Widget?
+
+widget ClipOval
+    prop clipper: CustomClipper<Rect>?
+    prop clipBehavior: Clip = Clip.antiAlias
+    prop child: Widget?
+
+widget ClipPath
+    prop clipper: CustomClipper<Path>?
+    prop clipBehavior: Clip = Clip.antiAlias
+    prop child: Widget?
+
+// ─── Filters ──────────────────────────────────────────────────────────────────
+widget BackdropFilter
+    required prop filter: ui.ImageFilter
+    prop blendMode: BlendMode = BlendMode.srcOver
+    prop child: Widget?
+
+widget ColorFiltered
+    required prop colorFilter: ColorFilter
+    prop child: Widget?
+
+widget ImageFiltered
+    required prop imageFilter: ui.ImageFilter
+    prop enabled: Bool = true
+    prop child: Widget?
+
+widget ShaderMask
+    required prop shaderCallback: Fn(Rect) -> Shader
+    prop blendMode: BlendMode = BlendMode.modulate
+    prop child: Widget?
+
+// ─── Paint & Custom ──────────────────────────────────────────────────────────
+widget CustomPaint
+    prop painter: CustomPainter?
+    prop foregroundPainter: CustomPainter?
+    prop size: Size = Size.zero
+    prop isComplex: Bool = false
+    prop willChange: Bool = false
+    prop child: Widget?
+
+widget RepaintBoundary
+    prop child: Widget?
+
+widget Placeholder
+    prop color: Color = Color(0xFF455A64)
+    prop strokeWidth: Float = 2.0
+    prop fallbackWidth: Float = 400.0
+    prop fallbackHeight: Float = 400.0
+    prop child: Widget?
+
+widget Banner
+    required prop message: String
+    required prop location: BannerLocation
+    prop color: Color = Color(0xA0B71C1C)
+    prop textStyle: TextStyle = TextStyle(color: Color(0xFFFFFFFF), fontSize: 12.0)
+    prop textDirection: TextDirection = TextDirection.ltr
+    prop child: Widget?
+    prop layoutDirection: TextDirection?
+
+// ─── Pointer & Interaction ───────────────────────────────────────────────────
+widget AbsorbPointer
+    prop absorbing: Bool = true
+    prop ignoringSemantics: Bool?
+    prop child: Widget?
+
+widget IgnorePointer
+    prop ignoring: Bool = true
+    prop ignoringSemantics: Bool?
+    prop child: Widget?
+
+widget MouseRegion
+    prop cursor: MouseCursor = MouseCursor.defer
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.opaque
+    prop opaque: Bool = true
+    prop child: Widget?
+    event onEnter: Fn(PointerEnterEvent) -> Void?
+    event onExit: Fn(PointerExitEvent) -> Void?
+    event onHover: Fn(PointerHoverEvent) -> Void?
+
+widget Listener
+    prop behavior: HitTestBehavior = HitTestBehavior.deferToChild
+    prop child: Widget?
+    event onPointerDown: Fn(PointerDownEvent) -> Void?
+    event onPointerMove: Fn(PointerMoveEvent) -> Void?
+    event onPointerUp: Fn(PointerUpEvent) -> Void?
+    event onPointerHover: Fn(PointerHoverEvent) -> Void?
+    event onPointerCancel: Fn(PointerCancelEvent) -> Void?
+    event onPointerPanZoomStart: Fn(PointerPanZoomStartEvent) -> Void?
+    event onPointerPanZoomUpdate: Fn(PointerPanZoomUpdateEvent) -> Void?
+    event onPointerPanZoomEnd: Fn(PointerPanZoomEndEvent) -> Void?
+    event onPointerSignal: Fn(PointerSignalEvent) -> Void?
+
+widget TapRegion
+    prop child: Widget?
+    prop enabled: Bool = true
+    prop groupId: Object?
+    prop behavior: HitTestBehavior = HitTestBehavior.deferToChild
+    prop consumeOutsideTaps: Bool = false
+    event onTapOutside: Fn(PointerDownEvent) -> Void?
+    event onTapInside: Fn(PointerDownEvent) -> Void?
+
+widget TapRegionSurface
+    required prop child: Widget
+
+// ─── Focus ────────────────────────────────────────────────────────────────────
+widget Focus
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop canRequestFocus: Bool?
+    prop skipTraversal: Bool?
+    prop descendantsAreFocusable: Bool?
+    prop descendantsAreTraversable: Bool?
+    prop includeSemantics: Bool = true
+    prop debugLabel: String?
+    prop child: Widget?
+    event onFocusChange: Fn(Bool) -> Void?
+    event onKey: Fn(FocusNode, RawKeyEvent) -> KeyEventResult?
+    event onKeyEvent: Fn(FocusNode, KeyEvent) -> KeyEventResult?
+
+widget FocusScope
+    prop node: FocusScopeNode?
+    prop autofocus: Bool = false
+    prop canRequestFocus: Bool?
+    prop skipTraversal: Bool?
+    prop child: Widget?
+    event onFocusChange: Fn(Bool) -> Void?
+    event onKey: Fn(FocusNode, RawKeyEvent) -> KeyEventResult?
+    event onKeyEvent: Fn(FocusNode, KeyEvent) -> KeyEventResult?
+
+widget FocusTraversalGroup
+    prop policy: FocusTraversalPolicy?
+    prop descendantsAreFocusable: Bool = true
+    prop descendantsAreTraversable: Bool = true
+    required prop child: Widget
+
+widget FocusTraversalOrder
+    required prop order: FocusOrder
+    required prop child: Widget
+
+widget ExcludeFocus
+    prop excluding: Bool = true
+    required prop child: Widget
+
+// ─── Keyboard & Input ────────────────────────────────────────────────────────
+widget KeyboardListener
+    required prop focusNode: FocusNode
+    prop autofocus: Bool = false
+    prop child: Widget?
+    event onKeyEvent: Fn(KeyEvent) -> Void?
+
+widget Shortcuts
+    required prop shortcuts: Map<ShortcutActivator, Intent>
+    required prop child: Widget
+    prop debugLabel: String?
+    prop manager: ShortcutsManager?
+
+widget Actions
+    required prop actions: Map<Type, Action<Intent>>
+    required prop child: Widget
+
+widget Intent
+    prop noop: Bool = false
+
+// ─── Semantics ────────────────────────────────────────────────────────────────
+widget Semantics
+    prop container: Bool = false
+    prop explicitChildNodes: Bool = false
+    prop excludeSemantics: Bool = false
+    prop blockUserActions: Bool = false
+    prop enabled: Bool?
+    prop checked: Bool?
+    prop mixed: Bool?
+    prop selected: Bool?
+    prop toggled: Bool?
+    prop button: Bool?
+    prop slider: Bool?
+    prop keyboardKey: Bool?
+    prop link: Bool?
+    prop header: Bool?
+    prop textField: Bool?
+    prop readOnly: Bool?
+    prop focusable: Bool?
+    prop focused: Bool?
+    prop inMutuallyExclusiveGroup: Bool?
+    prop obscured: Bool?
+    prop multiline: Bool?
+    prop scopesRoute: Bool?
+    prop namesRoute: Bool?
+    prop hidden: Bool?
+    prop image: Bool?
+    prop liveRegion: Bool?
+    prop maxValueLength: Int?
+    prop currentValueLength: Int?
+    prop label: String?
+    prop attributedLabel: AttributedString?
+    prop value: String?
+    prop attributedValue: AttributedString?
+    prop increasedValue: String?
+    prop attributedIncreasedValue: AttributedString?
+    prop decreasedValue: String?
+    prop attributedDecreasedValue: AttributedString?
+    prop hint: String?
+    prop attributedHint: AttributedString?
+    prop tooltip: String?
+    prop textDirection: TextDirection?
+    prop sortKey: SemanticsSortKey?
+    prop tagForChildren: SemanticsTag?
+    prop identifier: String?
+    prop child: Widget?
+    event onTap: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+    event onScrollLeft: Fn() -> Void?
+    event onScrollRight: Fn() -> Void?
+    event onScrollUp: Fn() -> Void?
+    event onScrollDown: Fn() -> Void?
+    event onIncrease: Fn() -> Void?
+    event onDecrease: Fn() -> Void?
+    event onCopy: Fn() -> Void?
+    event onCut: Fn() -> Void?
+    event onPaste: Fn() -> Void?
+    event onMoveCursorForwardByCharacter: Fn(Bool) -> Void?
+    event onMoveCursorBackwardByCharacter: Fn(Bool) -> Void?
+    event onSetSelection: Fn(TextSelection) -> Void?
+    event onSetText: Fn(String) -> Void?
+    event onDismiss: Fn() -> Void?
+    event onFocus: Fn() -> Void?
+
+widget ExcludeSemantics
+    prop excluding: Bool = true
+    prop child: Widget?
+
+widget MergeSemantics
+    prop child: Widget?
+
+widget BlockSemantics
+    prop blocking: Bool = true
+    prop child: Widget?
+
+widget IndexedSemantics
+    required prop index: Int
+    prop child: Widget?
+
+widget SemanticsDebugger
+    prop labelStyle: TextStyle = TextStyle(color: Color(0xFF000000), fontSize: 10.0)
+    required prop child: Widget
+
+// ─── Debug & Dev ─────────────────────────────────────────────────────────────
+widget PerformanceOverlay
+    prop optionsMask: Int = 0
+    prop rasterizerThreshold: Int = 0
+    prop checkerboardRasterCacheImages: Bool = false
+    prop checkerboardOffscreenLayers: Bool = false
+
+widget Texture
+    required prop textureId: Int
+    prop freeze: Bool = false
+    prop filterQuality: FilterQuality = FilterQuality.low
+
+widget SemanticsDebuggerWrapper
+    required prop child: Widget
+    prop labelStyle: TextStyle?
+
+widget CheckedModeBanner
+    required prop child: Widget
+
+// ─── Restoration ─────────────────────────────────────────────────────────────
+widget RestorationScope
+    required prop child: Widget
+    prop restorationId: String?
+
+widget UnmanagedRestorationScope
+    required prop child: Widget
+    prop bucket: RestorationBucket?
+
+// ─── Locale & Text Direction ─────────────────────────────────────────────────
+widget Localizations
+    required prop locale: Locale
+    required prop delegates: List<LocalizationsDelegate>
+    prop child: Widget?
+
+widget LocalizationsScope
+    required prop locale: Locale
+    required prop localizationsState: LocalizationsState
+    required prop child: Widget
+
+widget DefaultAssetBundle
+    required prop bundle: AssetBundle
+    required prop child: Widget
+
+// ─── Scrollable Utilities ─────────────────────────────────────────────────────
+widget ScrollNotificationObserver
+    required prop child: Widget
+
+widget NotificationListener<T>
+    required prop child: Widget
+    event onNotification: Fn(T) -> Bool?
+
+widget KeepAlive
+    required prop keepAlive: Bool
+    required prop child: Widget
+
+widget AutomaticKeepAlive
+    required prop child: Widget
+
+// ─── DragTarget & Draggable ───────────────────────────────────────────────────
+widget Draggable<T>
+    required prop child: Widget
+    required prop feedback: Widget
+    prop data: T?
+    prop axis: Axis?
+    prop childWhenDragging: Widget?
+    prop affinity: Axis?
+    prop maxSimultaneousDrags: Int?
+    prop ignoringFeedbackSemantics: Bool = true
+    prop ignoringFeedbackPointer: Bool = true
+    prop dragAnchorStrategy: DragAnchorStrategy = childDragAnchorStrategy
+    prop feedbackOffset: Offset = Offset.zero
+    prop rootOverlay: Bool = false
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.deferToChild
+    event onDragStarted: Fn() -> Void?
+    event onDragUpdate: Fn(DragUpdateDetails) -> Void?
+    event onDraggableCanceled: Fn(Velocity, Offset) -> Void?
+    event onDragEnd: Fn(DraggableDetails) -> Void?
+    event onDragCompleted: Fn() -> Void?
+
+widget LongPressDraggable<T>
+    required prop child: Widget
+    required prop feedback: Widget
+    prop data: T?
+    prop axis: Axis?
+    prop childWhenDragging: Widget?
+    prop ignoringFeedbackSemantics: Bool = true
+    prop ignoringFeedbackPointer: Bool = true
+    prop feedbackOffset: Offset = Offset.zero
+    prop dragAnchorStrategy: DragAnchorStrategy = childDragAnchorStrategy
+    prop maxSimultaneousDrags: Int?
+    prop rootOverlay: Bool = false
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.deferToChild
+    prop delay: Duration = kLongPressTimeout
+    prop hapticFeedbackOnStart: Bool = true
+    event onDragStarted: Fn() -> Void?
+    event onDragUpdate: Fn(DragUpdateDetails) -> Void?
+    event onDraggableCanceled: Fn(Velocity, Offset) -> Void?
+    event onDragEnd: Fn(DraggableDetails) -> Void?
+    event onDragCompleted: Fn() -> Void?
+
+widget DragTarget<T>
+    required prop builder: Fn(BuildContext, List<T>, List<Object?>) -> Widget
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.translucent
+    event onWillAcceptWithDetails: Fn(DragTargetDetails<T>) -> Bool?
+    event onAcceptWithDetails: Fn(DragTargetDetails<T>) -> Void?
+    event onLeave: Fn(T) -> Void?
+    event onMove: Fn(DragTargetDetails<T>) -> Void?

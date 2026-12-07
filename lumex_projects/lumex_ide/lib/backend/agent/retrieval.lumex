@@ -1,0 +1,90 @@
+module lumex_ide.backend.agent.retrieval
+
+import "text.lumex"
+import "state.lumex"
+
+// The SDK documents the agent answers from (paths relative to the workspace root).
+pub fn doc_paths() -> List<String>
+    return [
+        "Lumex_Programming_Guide/DECISIONS.md",
+        "Lumex_Programming_Guide/13_section-10-normative-lumex-syntax-profile.md",
+        "Lumex_sdk_version_2.txt",
+        "sdk-rust/README.md"
+    ]
+
+pub fn chunk_text(path: String, first_line: Int, lines: List<String>) -> String
+    return "@@CHUNK@@" + path + ":" + str(first_line) + "\n" + str_join(lines, "\n")
+
+// Splits every document into 30-line chunks and stores them in AgentState.
+pub fn build_index() -> Void
+    var out: String = ""
+    var count: Int = 0
+    for path in doc_paths()
+        if fs_exists(path)
+            let lines: List<String> = str_split(fs_read_str(path), "\n")
+            var buffer: List<String> = []
+            var line_number: Int = 1
+            var start: Int = 1
+            for line in lines
+                buffer = list_append(buffer, line)
+                if list_len(buffer) >= 30
+                    out = out + chunk_text(path, start, buffer)
+                    count = count + 1
+                    buffer = []
+                    start = line_number + 1
+                line_number = line_number + 1
+            if list_len(buffer) > 0
+                out = out + chunk_text(path, start, buffer)
+                count = count + 1
+    AgentState.index_text = out
+    AgentState.index_count = count
+    AgentState.indexed = true
+    return
+
+// Words of the query that are long enough to matter, lowercased and without punctuation.
+pub fn query_terms(query: String) -> List<String>
+    var terms: List<String> = []
+    for word in str_split(str_to_lower(query), " ")
+        let cleaned: String = str_replace(str_replace(str_replace(str_replace(word, "?", ""), ",", ""), ".", ""), ":", "")
+        if str_len(cleaned) >= 4 && !list_has(terms, cleaned)
+            terms = list_append(terms, cleaned)
+    return terms
+
+pub fn score_chunk(chunk_lower: String, terms: List<String>) -> Int
+    var score: Int = 0
+    for term in terms
+        if str_contains(chunk_lower, term)
+            score = score + 1
+    return score
+
+// The best matching chunks for a query, as a context block. Also sets AgentState.last_sources.
+pub fn retrieve(query: String) -> String
+    var terms: List<String> = query_terms(query)
+    let chunks: List<String> = str_split(AgentState.index_text, "@@CHUNK@@")
+    var chosen: String = ""
+    var context: String = ""
+    var sources: List<String> = []
+    var round: Int = 0
+    while round < 6
+        var best: Int = 0
+        var best_text: String = ""
+        var best_key: String = ""
+        var index: Int = 0
+        for chunk in chunks
+            if index > 0 && !str_contains(chosen, "," + str(index) + ",")
+                let score: Int = score_chunk(str_to_lower(chunk), terms)
+                if score > best
+                    best = score
+                    best_text = chunk
+                    best_key = str(index)
+            index = index + 1
+        if best == 0
+            break
+        chosen = chosen + "," + best_key + ","
+        let parts: List<String> = str_split(best_text, "\n")
+        let label: String = list_get(parts, 0)
+        sources = list_append(sources, label)
+        context = context + "[" + label + "]\n" + lines_from(parts, 1) + "\n---\n"
+        round = round + 1
+    AgentState.last_sources = str_join(sources, ",")
+    return context

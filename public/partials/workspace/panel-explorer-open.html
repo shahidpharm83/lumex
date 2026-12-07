@@ -1,0 +1,18 @@
+        <section id="panelExplorer" class="panel" data-panel="explorer">
+            <div class="panel-header" draggable="true" data-drag-panel="panelExplorer">
+                <span class="flex items-center space-x-2"><i class="fa-solid fa-grip-vertical text-slate-600"></i><i class="fa-solid fa-folder-tree text-indigo-400"></i><span id="sidebarTitle">Workspace & Docs</span></span>
+                <span class="flex items-center space-x-2">
+                    <span class="text-[9px] bg-indigo-950 text-indigo-300 border border-indigo-800 px-1.5 py-0.5 rounded">1,200 Symbols</span>
+                    <span class="dock-menu">
+                        <button onclick="toggleDockMenu(event, 'explorerMenu')" class="text-slate-500 hover:text-indigo-300" title="Dock panel"><i class="fa-solid fa-table-cells"></i></button>
+                        <span id="explorerMenu" class="dock-options">
+                            <button onclick="dockPanel('panelExplorer','dockLeft')">Dock Left</button>
+                            <button onclick="dockPanel('panelExplorer','dockRight')">Dock Right</button>
+                            <button onclick="dockPanel('panelExplorer','dockBottom')">Dock Bottom</button>
+                        </span>
+                    </span>
+                </span>
+            </div>
+            <div class="flex-1 overflow-y-auto">
+
+            <!-- Tab Content: Files -->

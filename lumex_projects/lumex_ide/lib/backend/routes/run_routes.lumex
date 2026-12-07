@@ -1,0 +1,18 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_run_request_json(target: String, mode: String, device: String) -> String
+    return "{" + b_json_pair("target", target) + "," + b_json_pair("mode", mode) + "," + b_json_pair("device", device) + "}"
+
+pub fn b_run_response_json(status: String, bundle: String) -> String
+    return "{" + b_json_pair("status", status) + "," + b_json_pair("bundle", bundle) + "}"
+
+pub fn b_test_response_json(passed: Int, failed: Int) -> String
+    return "{" + b_json_pair("passed", str(passed)) + "," + b_json_pair("failed", str(failed)) + "}"
+
+pub fn b_run_route() -> String
+    return "POST /api/run"
+
+pub fn b_test_route() -> String
+    return "POST /api/test"

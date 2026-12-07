@@ -1,0 +1,154 @@
+﻿module lumex_ide.frontend.widgets.ide.menu_bar
+
+ui MenuBar
+    Row
+        widgetId: "ide-menu-bar"
+        wrap: true
+        showAbove: 700
+        minHeight: 30
+        background: $bg2
+        borderBottom: "1px solid $border"
+        flexShrink: 0
+        padding: "0 4px"
+        gap: "2px"
+        alignItems: "center"
+
+        // ── Left: file/edit menus ────────────────────────────────────────
+        Button "File"
+            widgetId: "menu-file"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openFileMenu
+        Button "Edit"
+            widgetId: "menu-edit"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openEditMenu
+        Button "Selection"
+            widgetId: "menu-selection"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openSelectionMenu
+        Button "View"
+            widgetId: "menu-view"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openViewMenu
+        Button "Go"
+            widgetId: "menu-go"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openGoMenu
+        Button "Run"
+            widgetId: "menu-run"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openRunMenu
+        Button "Terminal"
+            widgetId: "menu-terminal"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openTerminalMenu
+        Button "Help"
+            widgetId: "menu-help"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openHelpMenu
+        
+        Button "About Developer"
+            widgetId: "menu-help"
+            fontSize: "12px"
+            padding: "2px 8px"
+            border: "none"
+            borderRadius: "3px"
+            color: $text
+            onTap: openDeveloperMenu
+        Spacer
+    
+
+        // ── Right: editor controls ───────────────────────────────────────
+        Button ""
+            widgetId: "menu-undo"
+            title: "Undo"
+            padding: "2px 5px"
+            border: "none"
+            color: $text-muted
+            onTap: undoEditor
+            Icon
+                icon: "undo"
+                size: "14px"
+                color: $icon
+        Button ""
+            widgetId: "menu-redo"
+            title: "Redo"
+            padding: "2px 5px"
+            border: "none"
+            color: $text-muted
+            onTap: redoEditor
+            Icon
+                icon: "redo"
+                size: "14px"
+                color: $icon
+        Button ""
+            widgetId: "menu-zoom-out"
+            title: "Decrease font size"
+            padding: "2px 5px"
+            border: "none"
+            color: $text-muted
+            onTap: decreaseFontSize
+            Icon
+                icon: "zoom_out"
+                size: "14px"
+                color: $icon
+        Text "12px"
+            widgetId: "menu-font-size"
+            fontSize: "11px"
+            color: $text-muted
+            padding: "0 2px"
+            bindText: AppStore.editor_font_size
+        Button ""
+            widgetId: "menu-zoom-in"
+            title: "Increase font size"
+            padding: "2px 5px"
+            border: "none"
+            color: $text-muted
+            onTap: increaseFontSize
+            Icon
+                icon: "zoom_in"
+                size: "14px"
+                color: $icon
+        Button ""
+            widgetId: "menu-find"
+            title: "Find in file"
+            padding: "2px 5px"
+            border: "none"
+            color: $text-muted
+            onTap: findInEditor
+            Icon
+                icon: "search"
+                size: "14px"
+                color: $icon

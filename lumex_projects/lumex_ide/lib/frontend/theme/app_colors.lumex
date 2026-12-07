@@ -1,0 +1,77 @@
+module lumex_ide.frontend.theme.colors
+
+pub fn background_hex() -> String
+    return "#0B1120"
+
+pub fn surface_hex() -> String
+    return "#0F172A"
+
+pub fn panel_hex() -> String
+    return "#111C33"
+
+pub fn border_hex() -> String
+    return "#1E293B"
+
+pub fn accent_hex() -> String
+    return "#6366F1"
+
+pub fn accent_alt_hex() -> String
+    return "#8B5CF6"
+
+pub fn success_hex() -> String
+    return "#10B981"
+
+pub fn warning_hex() -> String
+    return "#F59E0B"
+
+pub fn danger_hex() -> String
+    return "#F43F5E"
+
+pub fn text_hex() -> String
+    return "#E2E8F0"
+
+pub fn muted_hex() -> String
+    return "#94A3B8"
+
+pub fn primary_hex() -> String
+    return accent_hex()
+
+pub fn sidebar_gradient() -> String
+    return "#4F46E5|#7C3AED"
+
+pub fn status_color(state: String) -> String
+    if state == "error"
+        return danger_hex()
+    if state == "warning"
+        return warning_hex()
+    if state == "success"
+        return success_hex()
+    return muted_hex()
+
+// Material color tokens — resolved cross-platform by lumex_color_tokens
+pub fn accent_token() -> String
+    return "indigo.500"
+
+pub fn accent_alt_token() -> String
+    return "purple.500"
+
+pub fn success_token() -> String
+    return "green.500"
+
+pub fn warning_token() -> String
+    return "amber.500"
+
+pub fn danger_token() -> String
+    return "rose.500"
+
+pub fn text_token() -> String
+    return "blueGrey.200"
+
+pub fn muted_token() -> String
+    return "blueGrey.400"
+
+pub fn icon_active_token() -> String
+    return "blueGrey.100"
+
+pub fn icon_inactive_token() -> String
+    return "blueGrey.400"

@@ -1,0 +1,8 @@
+module lumex_ide.frontend.app
+
+import "state/app_store.lumex"
+
+pub fn frontend_boot(app_name: String) -> String
+    AppStore.status_message = app_name + " IDE Ready"
+    ide_status_msg(AppStore.status_message)
+    return app_name + " UI Ready (240Hz)"

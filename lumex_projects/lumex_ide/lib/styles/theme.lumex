@@ -1,0 +1,29 @@
+// Lumex IDE Studio — design tokens.
+// Use these as $name in .lumex widget props, e.g. background: "$bg".
+// The native renderer reads this theme directly. The web target still reads
+// lib/styles/theme.css until its renderer is switched to this file.
+
+theme ide_dark
+    bg: #1e1e1e
+    bg2: #252526
+    bg3: #2d2d30
+    bg4: #3c3c3c
+    bg5: #2a2d2e
+    border: #454545
+    text: #cccccc
+    text-muted: #858585
+    text-dim: #6a6a6a
+    accent: #0078d4
+    accent2: #007acc
+    icon: #b0bec5
+    green: #4ec9b0
+    green-bg: #4ec9b018
+    yellow: #dcdcaa
+    orange: #ce9178
+    purple: #c586c0
+    blue: #9cdcfe
+    blue-bg: #9cdcfe18
+    red: #f87171
+    keyword: #569cd6
+    comment: #6a9955
+    string: #ce9178

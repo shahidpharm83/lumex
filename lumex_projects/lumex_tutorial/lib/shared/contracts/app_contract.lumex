@@ -1,0 +1,5 @@
+module lumex_tutorial.shared.contracts
+
+class HealthContract
+    status: String
+    platform: String

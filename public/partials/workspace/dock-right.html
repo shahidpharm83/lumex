@@ -1,0 +1,267 @@
+
+        <aside id="dockRight" class="dock side right shrink-0" style="width: 340px;" data-dock="right">
+            <div class="dock-bar">
+                <button class="dock-toggle" onclick="toggleDock('dockRight')" title="Collapse panel"><i class="fa-solid fa-chevron-right"></i></button>
+                <span class="dock-title flex-1 truncate">AI Agent / Emulator</span>
+                <span class="dock-actions flex items-center gap-1">
+                    <button id="agentFloatBtn" onclick="toggleAgentFloating()" class="text-slate-500 hover:text-indigo-300" title="Float agent panel" aria-label="Float agent panel"><i class="fa-solid fa-window-maximize"></i></button>
+                    <button id="agentMaximizeBtn" onclick="toggleAgentMaximize()" class="text-slate-500 hover:text-emerald-300" title="Maximize agent panel" aria-label="Maximize agent panel"><i class="fa-solid fa-expand"></i></button>
+                    <span class="dock-menu">
+                        <button onclick="toggleDockMenu(event, 'agentMenu')" class="text-slate-500 hover:text-indigo-300" title="Dock panel"><i class="fa-solid fa-table-cells"></i></button>
+                        <span id="agentMenu" class="dock-options">
+                            <button onclick="dockPanel('panelAgent','dockLeft')">Dock Left</button>
+                            <button onclick="dockPanel('panelAgent','dockRight')">Dock Right</button>
+                            <button onclick="dockPanel('panelAgent','dockBottom')">Dock Bottom</button>
+                            <button onclick="toggleAgentMaximize()">Maximize</button>
+                        </span>
+                    </span>
+                </span>
+                <span class="dock-title text-[9px] text-slate-600">DROP ZONE</span>
+            </div>
+            <div class="dock-body">
+        <section id="panelAgent" class="panel" data-panel="agent">
+            <div class="panel-header" draggable="true" data-drag-panel="panelAgent">
+                <span class="flex items-center space-x-2"><i class="fa-solid fa-grip-vertical text-slate-600"></i><i class="fa-solid fa-robot text-indigo-400"></i><span id="rightPanelTitle">AI Coding Agent</span></span>
+            </div>
+            <div class="flex-1 flex flex-col min-h-0">
+            <!-- Right Tab 1: AI Coding Agent & Voice Programming -->
+            <div id="paneAgent" class="flex-1 flex flex-col h-full overflow-hidden">
+                <div class="p-3 border-b border-slate-800 flex items-center justify-between text-xs bg-slate-950/50">
+                    <span class="font-bold text-indigo-300 flex items-center space-x-2">
+                        <i class="fa-solid fa-robot"></i>
+                        <span>Voice & Chat AI Agent</span>
+                    </span>
+                    <span id="agentGrounding" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded">Checking SDK index…</span>
+                </div>
+                <div class="p-2 border-b border-slate-800 bg-slate-950/40 space-y-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="openAgentManager('providers')" title="AI Provider Manager" aria-label="AI Provider Manager" class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-indigo-300 hover:border-indigo-500 hover:text-indigo-200 flex items-center justify-center transition"><i class="fa-solid fa-network-wired text-[11px]"></i></button>
+                        <button type="button" onclick="openAgentManager('models')" title="Model Provider Manager" aria-label="Model Provider Manager" class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-sky-300 hover:border-sky-500 hover:text-sky-200 flex items-center justify-center transition"><i class="fa-solid fa-microchip text-[11px]"></i></button>
+                        <button type="button" onclick="openAgentManager('keys')" title="API Key Manager" aria-label="API Key Manager" class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-amber-300 hover:border-amber-500 hover:text-amber-200 flex items-center justify-center transition"><i class="fa-solid fa-key text-[11px]"></i></button>
+                        <button type="button" onclick="openAgentManager('usage')" title="Token Usage Statistics" aria-label="Token Usage Statistics" class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-emerald-300 hover:border-emerald-500 hover:text-emerald-200 flex items-center justify-center transition"><i class="fa-solid fa-chart-simple text-[11px]"></i></button>
+                        <span id="agentActiveModel" class="min-w-0 flex-1 truncate text-right text-[10px] text-slate-400">Loading models…</span>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] text-slate-500">
+                        <span class="flex items-center gap-2">
+                            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="agentAutoFix" checked class="accent-indigo-500"> Compile & auto-fix</label>
+                            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="agentAgentic" checked class="accent-emerald-500"> Agentic tools</label>
+                        </span>
+                        <button onclick="reindexLumexAgent()" class="text-indigo-400 hover:text-indigo-300"><i class="fa-solid fa-rotate mr-1"></i>Reindex SDK</button>
+                    </div>
+                </div>
+
+                <!-- Chat history -->
+                <div id="chatHistory" class="flex-1 p-3 space-y-3 overflow-y-auto text-xs">
+                    <div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700">
+                        <div class="font-bold text-indigo-400 mb-1"><i class="fa-solid fa-robot mr-1"></i> Lumex AI Agent</div>
+                        <div class="text-slate-300">Hello! I am your RAG-grounded Lumex coding agent. I index the SDK specification, Rust profile and v11 examples before answering. Ask for Lumex code, fixes, explanations or voice-style commands.</div>
+                    </div>
+                </div>
+                <div id="agiStreamBubble" class="hidden mx-3 mb-2 p-2 bg-indigo-950/60 border border-indigo-800 rounded-lg text-[11px] text-indigo-200 flex items-start gap-2" role="status" aria-live="polite">
+                    <span class="agi-run-spinner text-indigo-400 mt-0.5"><i class="fa-solid fa-circle-notch"></i></span>
+                    <span class="min-w-0 flex-1 space-y-1.5">
+                        <span id="agiStreamText" class="block">Generating…</span>
+                        <span class="agi-run-progress block h-1 rounded-full bg-indigo-950 overflow-hidden"><span class="agi-run-progress-bar block h-full rounded-full"></span></span>
+                    </span>
+                    <span id="agiStreamTimerLabel" class="agi-run-timer shrink-0 text-indigo-300">0.0s</span>
+                </div>
+                <div id="agiActionChips" class="px-3 pb-2 flex flex-wrap gap-1.5 hidden"></div>
+
+                <!-- Voice Programming & Input Box -->
+                <div class="p-3 border-t border-slate-800 bg-slate-950 space-y-2">
+                    <div class="flex items-center space-x-2">
+                        <button onclick="triggerVoiceInput()" id="micBtn" class="bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 p-2.5 rounded-lg border border-slate-700 transition" title="Voice Programming">
+                            <i class="fa-solid fa-microphone"></i>
+                        </button>
+                        <input type="text" id="agentInput" placeholder="Ask AI or speak command..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-60" onkeydown="if(event.key==='Enter') sendAgentPrompt()">
+                        <button id="agentSendBtn" onclick="sendAgentPrompt()" class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white p-2.5 rounded-lg shadow transition" title="Send prompt">
+                            <i id="agentSendIcon" class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <div class="text-[10px] text-slate-500 flex items-center justify-between px-1">
+                        <span>Tip: Click mic to simulate voice command</span>
+                        <span id="agentStatusLine" class="text-indigo-400">lx_001..lx_1200 · loading agent…</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Tab 2: Cross-Host Multi-Platform Emulator Preview -->
+            <div id="paneEmulator" class="flex-1 flex flex-col h-full bg-slate-950 p-3 overflow-hidden hidden">
+                <div class="emulator-toolbar flex items-center gap-1.5 mb-2 text-xs">
+                    <div class="flex flex-1 min-w-0 gap-1" role="tablist" aria-label="Device category">
+                        <button type="button" role="tab" aria-selected="true" onclick="setDeviceFrame('phone')" id="devPhoneBtn" class="emu-device-tab active" title="Mobile" aria-label="Mobile"><i class="fa-solid fa-mobile-screen"></i></button>
+                        <button type="button" role="tab" aria-selected="false" onclick="setDeviceFrame('tablet')" id="devTabletBtn" class="emu-device-tab" title="Tablet" aria-label="Tablet"><i class="fa-solid fa-tablet-screen-button"></i></button>
+                        <button type="button" role="tab" aria-selected="false" onclick="setDeviceFrame('desktop')" id="devDesktopBtn" class="emu-device-tab" title="Desktop" aria-label="Desktop"><i class="fa-solid fa-desktop"></i></button>
+                        <button type="button" role="tab" aria-selected="false" onclick="setDeviceFrame('web')" id="devWebBtn" class="emu-device-tab" title="Web" aria-label="Web"><i class="fa-solid fa-globe"></i></button>
+                        <button type="button" role="tab" aria-selected="false" onclick="setDeviceFrame('embedded')" id="devEmbeddedBtn" class="emu-device-tab" title="Embedded / IoT" aria-label="Embedded / IoT"><i class="fa-solid fa-microchip"></i></button>
+                    </div>
+                    <span id="emulatorRendererBadge" class="text-[9px] bg-indigo-950 text-indigo-300 border border-indigo-800 px-1.5 py-0.5 rounded shrink-0 max-w-[88px] truncate" title="Renderer / platform">Material / Android</span>
+                    <button type="button" onclick="toggleEmulatorDock()" class="emu-hardware-btn is-action shrink-0" title="Dock emulator" aria-label="Dock emulator"><i id="emulatorDockIcon" class="fa-solid fa-up-right-and-down-left-from-center"></i></button>
+                    <button type="button" id="emuMaximizeBtn" onclick="toggleEmulatorMaximize()" class="emu-hardware-btn is-action shrink-0" title="Maximize emulator" aria-label="Maximize emulator"><i id="emuMaximizeIcon" class="fa-solid fa-expand"></i></button>
+                </div>
+                <div class="flex items-center gap-1 mb-2 text-[10px]">
+                    <select id="deviceProfileSelect" onchange="loadDeviceProfile(this.value)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-slate-300 text-[10px]"></select>
+                    <span id="emuDeviceMeta" class="emu-frame-meta text-[9px] text-slate-500 shrink-0 max-w-[42px] truncate" title="Resolution · density · refresh rate">—</span>
+                    <button type="button" id="foldPanelToggleBtn" onclick="document.getElementById('foldLayoutPanel').classList.toggle('hidden'); window.lumexRenderFoldLayout?.();" class="emu-hardware-btn is-fold shrink-0" title="DualFoldLayout / TripleFoldLayout Posture Simulator" aria-label="Toggle fold posture simulator"><i class="fa-solid fa-clone"></i></button>
+                    <button type="button" onclick="setEmulatorZoom('out')" class="emu-hardware-btn is-action shrink-0" title="Zoom out" aria-label="Zoom out"><i class="fa-solid fa-minus"></i></button>
+                    <input id="emuZoomRange" type="range" min="35" max="250" value="100" oninput="setEmulatorZoom('manual', this.value, true)" title="Device zoom" aria-label="Device zoom" class="w-10 accent-indigo-500 shrink-0">
+                    <button type="button" onclick="setEmulatorZoom('in')" class="emu-hardware-btn is-action shrink-0" title="Zoom in" aria-label="Zoom in"><i class="fa-solid fa-plus"></i></button>
+                    <button type="button" id="emuZoomFitBtn" onclick="setEmulatorZoom('fit')" class="bg-slate-800 hover:bg-indigo-700 text-indigo-300 border border-slate-700 rounded px-1.5 py-1 font-semibold is-active shrink-0" title="Reset device zoom to 100%">Fit</button>
+                    <span id="emuZoomLabel" class="emu-frame-meta text-slate-400 shrink-0 w-8 text-right">100%</span>
+                </div>
+                <div class="flex items-center gap-1 mb-2 text-[10px] flex-wrap">
+                    <div id="runEmulatorControls" class="flex items-center gap-1">
+                        <select id="runVirtualDevice" class="max-w-[220px] bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-slate-300 text-[10px]" aria-label="Virtual device"><option value="">Default platform profile</option></select>
+                        <button type="button" onclick="refreshRunDevices()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded px-1.5 py-1 text-[10px]" title="Refresh devices"><i class="fa-solid fa-rotate"></i></button>
+                        <button type="button" onclick="void bootRunEmulatorDevice()" class="bg-indigo-700 hover:bg-indigo-600 text-white rounded px-1.5 py-1 text-[10px]" title="Boot selected emulator"><i class="fa-solid fa-power-off mr-1"></i>Boot</button>
+                    </div>
+                    <div id="runCloudControls" class="hidden items-center gap-1 flex-wrap">
+                        <input id="runCloudOwner" type="text" placeholder="owner" class="w-20 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="GitHub owner">
+                        <input id="runCloudRepo" type="text" placeholder="repo" class="w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="GitHub repository">
+                        <input id="runCloudWorkflow" type="text" placeholder="workflow.yml" class="w-32 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="GitHub workflow file">
+                        <input id="runCloudRef" type="text" placeholder="main" class="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="Git ref">
+                        <input id="runCloudToken" type="password" placeholder="token (optional)" class="w-28 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="GitHub token">
+                        <button type="button" onclick="saveRunCloudConfig()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded px-1.5 py-1 text-[10px]">Save</button>
+                    </div>
+                    <div id="runDeviceControls" class="hidden items-center gap-1 flex-wrap">
+                        <select id="runPhysicalDevice" class="max-w-[220px] bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-slate-300 text-[10px]" aria-label="Real device"><option value="">Auto-select ready device</option></select>
+                        <input id="runWirelessIp" type="text" placeholder="device IP" class="w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="Wireless debugging IP">
+                        <input id="runWirelessPort" type="number" min="1" max="65535" placeholder="port" class="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="Wireless debugging port">
+                        <button type="button" onclick="void connectRunWirelessDevice()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded px-1.5 py-1 text-[10px]">Connect</button>
+                        <input id="runBundlePath" type="text" placeholder="bundle .lxb (optional)" class="w-40 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="Device bundle path">
+                        <input id="runPackageName" type="text" placeholder="package (optional)" class="w-32 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10px] text-slate-200" aria-label="Device package name">
+                    </div>
+                </div>
+
+                <!-- Fold Layout Simulator (DualFoldLayout / TripleFoldLayout) -->
+                <div id="foldLayoutPanel" class="hidden mb-3 border border-slate-700 rounded-lg bg-slate-900 p-2.5 space-y-1.5">
+                    <div class="text-[10px] font-bold text-slate-300 flex items-center justify-between gap-2">
+                        <span>DualFoldLayout / TripleFoldLayout</span>
+                        <select id="foldModeSelect" onchange="window.lumexSetFoldMode?.(this.value)" class="bg-slate-800 text-slate-200 text-[10px] rounded px-1.5 py-0.5 border border-slate-700">
+                            <option value="flat">Flat (180°)</option>
+                            <option value="dual" selected>DualFold (Book)</option>
+                            <option value="triple">TripleFold (Tent/Z)</option>
+                            <option value="tabletop">Tabletop (110°)</option>
+                        </select>
+                    </div>
+                    <canvas id="foldLayoutCanvas" width="300" height="140" class="w-full rounded bg-slate-950 border border-slate-800 block"></canvas>
+                    <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                        <span>AVD viewport:</span>
+                        <select id="avdScreenModeSelect" onchange="window.lumexSetAvdScreenMode?.(this.value)" class="flex-1 min-w-0 bg-slate-800 text-slate-200 text-[10px] rounded px-1.5 py-0.5 border border-slate-700">
+                            <option value="single">Single · 1080×2400 · 420dpi</option>
+                            <option value="fold2">Fold2 · 2208×1840 · 420dpi</option>
+                            <option value="fold3">Fold3 · 3240×1080 · 360dpi</option>
+                            <option value="reset">Reset to AVD physical size</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                        <span>Hinge:</span>
+                        <input id="foldAngleSlider" type="range" min="0" max="180" value="110" class="flex-1 accent-indigo-400" oninput="window.lumexSetFoldAngle?.(this.value)">
+                        <span id="foldAngleLabel" class="text-indigo-300 font-mono w-9 text-right">110°</span>
+                    </div>
+                </div>
+
+                <!-- Device Pack Manager (on-demand download / install) -->
+                <div id="devicePackModal" class="lesson-modal" role="dialog" aria-modal="true" aria-label="Device Packs">
+                    <div class="lesson-box" style="max-width:740px">
+                        <div class="panel-header">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-download text-indigo-300"></i><span>Device Packs · On-Demand Install</span></span>
+                            <button type="button" onclick="document.getElementById('devicePackModal').classList.remove('open')" class="text-slate-400 hover:text-white" aria-label="Close device packs"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="p-3 overflow-y-auto space-y-3">
+                            <div class="text-[10px] text-slate-400">Device profiles are downloaded only when selected, then cached locally. No OS images or large bitmaps are bundled with the SDK.</div>
+                            <div class="flex items-center gap-2 text-[10px]">
+                                <label for="devicePackRegistry" class="text-slate-400 shrink-0">Registry URL</label>
+                                <input id="devicePackRegistry" type="url" placeholder="https://registry.example.com/device-packs" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 focus:outline-none focus:border-indigo-500">
+                                <button type="button" onclick="saveDevicePackRegistry()" class="bg-indigo-700 hover:bg-indigo-600 text-white rounded px-2 py-1">Save</button>
+                                <button type="button" onclick="fetchDevicePackCatalog(true)" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded px-2 py-1"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+                            </div>
+                            <div id="devicePackList" class="grid grid-cols-1 gap-1.5"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Virtual Device SDK Manager (Rust backend) -->
+                <div id="sdkManagerModal" class="lesson-modal" role="dialog" aria-modal="true" aria-label="Virtual Device SDK Manager">
+                    <div class="lesson-box" style="max-width:920px">
+                        <div class="panel-header">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-toolbox text-indigo-300"></i><span>Virtual Device Manager · Rust backend</span></span>
+                            <button type="button" onclick="sdkManagerClose()" class="text-slate-400 hover:text-white" aria-label="Close virtual device manager"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="p-3 overflow-y-auto space-y-3">
+                            <div id="vdevTabs" class="flex flex-wrap gap-1 border-b border-slate-700 pb-2"></div>
+                            <div id="vdevPlatformNote" class="text-[10px] text-slate-400"></div>
+                            <div class="text-[10px] text-slate-500">Real images are fetched from official vendor feeds where available (Android) or imported from licensed URLs/bundles; no fake profiles and no vendor command-line tools. The Rust backend never generates an operating system from code.</div>
+                            <div id="vdevSummary" class="rounded-lg border border-slate-700 bg-slate-900 p-2 text-[10px] text-slate-400">Loading virtual-device status…</div>
+                            <div>
+                                <div class="deep-title">Add an image: licensed bundle path or download URL</div>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                                    <div class="form-field"><label for="vdevImageName">Image name</label><input id="vdevImageName" type="text" placeholder="system-image-custom" autocomplete="off"></div>
+                                    <div class="form-field"><label for="vdevImageVersion">Version</label><input id="vdevImageVersion" type="text" placeholder="35" autocomplete="off"></div>
+                                    <div class="form-field"><label for="vdevImageArch">Architecture</label><input id="vdevImageArch" type="text" placeholder="arm64" autocomplete="off"></div>
+                                    <div class="form-field"><label for="vdevImageSha">SHA-256 (optional)</label><input id="vdevImageSha" type="text" placeholder="64 hex characters" autocomplete="off"></div>
+                                </div>
+                                <div class="flex items-center gap-2 mt-2">
+                                    <input id="vdevImagePath" type="text" placeholder="Local licensed bundle path" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200 focus:outline-none focus:border-indigo-500">
+                                    <button type="button" onclick="vdevRegisterImage()" class="bg-indigo-700 hover:bg-indigo-600 text-white rounded px-2 py-1 text-[10px]">Register bundle</button>
+                                </div>
+                                <div class="flex items-center gap-2 mt-2">
+                                    <input id="vdevImageUrl" type="text" placeholder="https://…/licensed-image.img" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200 focus:outline-none focus:border-indigo-500">
+                                    <button type="button" onclick="vdevInstallUrl()" class="bg-emerald-700 hover:bg-emerald-600 text-white rounded px-2 py-1 text-[10px]">Download &amp; install</button>
+                                    <button type="button" onclick="vdevRefreshCatalog()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded px-2 py-1 text-[10px]"><i class="fa-solid fa-rotate mr-1"></i>Refresh catalog</button>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="deep-title">Virtual devices · real image catalog</div>
+                                <div class="overflow-x-auto rounded-lg border border-slate-700">
+                                    <table class="w-full border-collapse text-[10px]">
+                                        <thead class="bg-slate-800 text-slate-300">
+                                            <tr>
+                                                <th class="px-2 py-1.5 text-left font-semibold">Device name</th>
+                                                <th class="px-2 py-1.5 text-left font-semibold">API version</th>
+                                                <th class="px-2 py-1.5 text-left font-semibold">OS version</th>
+                                                <th class="px-2 py-1.5 text-left font-semibold min-w-[220px]">Download progress</th>
+                                                <th class="px-2 py-1.5 text-left font-semibold">Action</th>
+                                                <th class="px-2 py-1.5 text-left font-semibold">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="vdevTableBody" class="divide-y divide-slate-800 bg-slate-900"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="deep-title">Download jobs</div>
+                                <div id="vdevJobList" class="grid grid-cols-1 gap-1.5"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="emuStage" class="emu-stage bg-slate-900 border border-slate-800 rounded-xl relative shadow-2xl">
+                    <div class="emu-stage-content">
+                        <div id="simDeviceShell" class="sim-device-shell os-android">
+                            <div id="emulatorDeviceFrame" class="device-frame emu-canvas-frame device-phone os-android" data-category="phone" data-os="android" data-fold="0" data-orientation="portrait" style="width:300px;height:500px">
+                                <div id="emuScreen" class="emu-screen">
+                                    <canvas id="emuRustCanvas" class="emu-rust-canvas" title="LumexEmulatorEngine RGBA viewport"></canvas>
+                                    <canvas id="emuAndroidCanvas" class="emu-android-canvas hidden" title="Real Android AVD frame stream"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 flex items-center justify-between text-[10px] text-slate-400">
+                    <span>FPS: <strong class="text-emerald-400">240.0</strong></span>
+                    <span>Jank: <strong class="text-emerald-400">0.0%</strong></span>
+                    <button onclick="reloadEmulatorState()" class="text-indigo-400 hover:underline">Hot Reload</button>
+                </div>
+            </div>
+            </div>
+
+        </section>
+                <div id="rightActivityBar" class="vs-activity-bar" role="tablist" aria-label="Tool views">
+                    <button type="button" role="tab" aria-selected="true" id="rightAgentBtn" class="vs-activity-item active" data-tooltip="AI Coding Agent" title="AI Coding Agent" onclick="openRightTool('agent')"><i class="fa-solid fa-robot"></i></button>
+                    <button type="button" role="tab" aria-selected="false" id="rightEmulatorBtn" class="vs-activity-item" data-tooltip="Emulator (240Hz)" title="Emulator (240Hz)" onclick="openRightTool('emulator')"><i class="fa-solid fa-mobile-screen"></i></button>
+                </div>
+            </div>
+        </aside>

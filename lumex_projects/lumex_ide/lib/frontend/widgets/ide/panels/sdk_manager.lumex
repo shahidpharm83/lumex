@@ -1,0 +1,72 @@
+module lumex_ide.frontend.widgets.ide.panels.sdk_manager
+
+ui SdkManagerPanel
+    Card
+        widgetId: "sdk-manager-panel"
+        Column
+            widgetId: "sdk-manager-content"
+            Text "VIRTUAL DEVICE SDK MANAGER"
+                widgetId: "sdk-manager-title"
+                style: bodyMedium
+            Text "Rust backend · licensed images · no vendor CLI tools."
+                widgetId: "sdk-manager-subtitle"
+                style: caption
+            Wrap
+                widgetId: "sdk-platform-tabs"
+                Button "Android"
+                    widgetId: "sdk-tab-android"
+                    onTap: sdkTabAndroid
+                Button "iOS"
+                    widgetId: "sdk-tab-ios"
+                    onTap: sdkTabIos
+                Button "Windows"
+                    widgetId: "sdk-tab-windows"
+                    onTap: sdkTabWindows
+                Button "macOS"
+                    widgetId: "sdk-tab-macos"
+                    onTap: sdkTabMacos
+                Button "Linux"
+                    widgetId: "sdk-tab-linux"
+                    onTap: sdkTabLinux
+                Button "HarmonyOS"
+                    widgetId: "sdk-tab-harmonyos"
+                    onTap: sdkTabHarmonyos
+                Button "Embedded"
+                    widgetId: "sdk-tab-embedded"
+                    onTap: sdkTabEmbedded
+            TextField
+                widgetId: "sdk-image-name"
+                semanticsLabel: "Image name"
+                hintText: "system-image-custom"
+                onChanged: updateSdkImageName
+            TextField
+                widgetId: "sdk-image-url"
+                semanticsLabel: "Image URL"
+                hintText: "https://.../licensed-image.img"
+                onChanged: updateSdkImageUrl
+            Wrap
+                widgetId: "sdk-manager-actions"
+                Button "Refresh Catalog"
+                    widgetId: "sdk-refresh-catalog"
+                    onTap: refreshSdkCatalog
+                Button "Register Bundle"
+                    widgetId: "sdk-register-bundle"
+                    onTap: registerSdkImage
+                Button "Download & Install"
+                    widgetId: "sdk-install-image"
+                    onTap: installSdkImage
+                Button "Create Device"
+                    widgetId: "sdk-create-device"
+                    onTap: createVirtualDevice
+                Button "Delete Device"
+                    widgetId: "sdk-delete-device"
+                    onTap: deleteVirtualDevice
+                Button "Install SDK"
+                    widgetId: "install-sdk"
+                    onTap: installTargetSdk
+                Button "Close"
+                    widgetId: "sdk-manager-close"
+                    onTap: closeSdkManager
+            Text "Virtual devices appear after a licensed image is installed."
+                widgetId: "sdk-manager-status"
+                style: caption

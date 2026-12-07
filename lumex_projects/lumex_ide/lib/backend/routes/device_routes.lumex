@@ -1,0 +1,15 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_device_json(platform: String, name: String, profile: String) -> String
+    return "{" + b_json_pair("platform", platform) + "," + b_json_pair("name", name) + "," + b_json_pair("profile", profile) + "}"
+
+pub fn b_device_action_json(action: String, id: String) -> String
+    return "{" + b_json_pair("action", action) + "," + b_json_pair("id", id) + "}"
+
+pub fn b_emulator_state_json(running: Bool, profile: String, fps: Int) -> String
+    return "{" + b_json_pair("running", b_json_bool(running)) + "," + b_json_pair("profile", profile) + "," + b_json_pair("fps_cap", str(fps)) + "}"
+
+pub fn b_device_routes() -> String
+    return "GET /api/deploy/devices/detect, GET /api/vdevices/list, POST /api/vdevices/start, POST /api/vdevices/stop"

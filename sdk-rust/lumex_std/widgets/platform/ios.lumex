@@ -1,0 +1,137 @@
+module lumex.widgets.platform.ios
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — iOS PLATFORM ADAPTER
+// Cupertino / SF Pro / Apple HIG
+// ═══════════════════════════════════════════════════════════════════════════════
+
+store IOSTheme
+    var brightness: Brightness = Brightness.light
+    // SF Pro font families
+    var fontFamily: String = ".SF Pro Text"
+    var fontFamilyDisplay: String = ".SF Pro Display"
+    var fontFamilyRounded: String = ".SF Pro Rounded"
+    var fontFamilyMono: String = ".SF Mono"
+    // iOS Dynamic Colors (auto light/dark)
+    var labelPrimary: Color = CupertinoColors.label
+    var labelSecondary: Color = CupertinoColors.secondaryLabel
+    var labelTertiary: Color = CupertinoColors.tertiaryLabel
+    var labelQuaternary: Color = CupertinoColors.quaternaryLabel
+    var systemFill: Color = CupertinoColors.systemFill
+    var secondarySystemFill: Color = CupertinoColors.secondarySystemFill
+    var tertiarySystemFill: Color = CupertinoColors.tertiarySystemFill
+    var quaternarySystemFill: Color = CupertinoColors.quaternarySystemFill
+    var systemBackground: Color = CupertinoColors.systemBackground
+    var secondarySystemBackground: Color = CupertinoColors.secondarySystemBackground
+    var tertiarySystemBackground: Color = CupertinoColors.tertiarySystemBackground
+    var systemGroupedBackground: Color = CupertinoColors.systemGroupedBackground
+    var secondarySystemGroupedBackground: Color = CupertinoColors.secondarySystemGroupedBackground
+    var tertiarySystemGroupedBackground: Color = CupertinoColors.tertiarySystemGroupedBackground
+    var separator: Color = CupertinoColors.separator
+    var opaqueSeparator: Color = CupertinoColors.opaqueSeparator
+    var link: Color = CupertinoColors.link
+    var systemBlue: Color = CupertinoColors.systemBlue
+    var systemGreen: Color = CupertinoColors.systemGreen
+    var systemIndigo: Color = CupertinoColors.systemIndigo
+    var systemOrange: Color = CupertinoColors.systemOrange
+    var systemPink: Color = CupertinoColors.systemPink
+    var systemPurple: Color = CupertinoColors.systemPurple
+    var systemRed: Color = CupertinoColors.systemRed
+    var systemTeal: Color = CupertinoColors.systemTeal
+    var systemYellow: Color = CupertinoColors.systemYellow
+    var systemGray: Color = CupertinoColors.systemGrey
+    var systemGray2: Color = CupertinoColors.systemGrey2
+    var systemGray3: Color = CupertinoColors.systemGrey3
+    var systemGray4: Color = CupertinoColors.systemGrey4
+    var systemGray5: Color = CupertinoColors.systemGrey5
+    var systemGray6: Color = CupertinoColors.systemGrey6
+
+// iOS Live Activities (Dynamic Island + Lock Screen)
+store IOSLiveActivityState
+    var activityId: String
+    var contentState: Map<String, Dynamic>
+    var staleDate: DateTime?
+    var relevanceScore: Float = 0.0
+
+// iOS App Intents / Widgets (home screen)
+store IOSHomeScreenWidget
+    var kind: String
+    var family: IOSWidgetFamily
+    var displayName: String
+    var description: String
+
+enum IOSWidgetFamily
+    SystemSmall
+    SystemMedium
+    SystemLarge
+    SystemExtraLarge
+    AccessoryCircular
+    AccessoryRectangular
+    AccessoryInline
+
+widget IOSApp
+    required prop child: Widget
+    prop theme: CupertinoThemeData?
+    prop title: String = ""
+    prop routes: Map<String, Fn(BuildContext) -> Widget> = {}
+    prop locale: Locale?
+    prop restorationScopeId: String?
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+// iOS Vibrancy / Blur effects
+widget IOSBlurEffect
+    required prop child: Widget
+    prop blurStyle: IOSBlurStyle = IOSBlurStyle.regular
+    prop enabled: Bool = true
+
+enum IOSBlurStyle
+    Regular         // system material
+    Prominent       // thick
+    ExtraLight      // light
+    Light           // medium
+    Dark            // dark
+    ExtraDark       // very dark
+    Chrome          // navigation bar
+    Thin            // thin light
+    UltraThin       // ultra thin
+
+// iOS Safe Area (home indicator + notch)
+widget IOSSafeArea
+    required prop child: Widget
+    prop top: Bool = true
+    prop bottom: Bool = true
+    prop left: Bool = true
+    prop right: Bool = true
+    prop minimumPadding: EdgeInsets = EdgeInsets.zero
+
+// iOS Spring physics
+store IOSSpringAnimation
+    var mass: Float = 1.0
+    var stiffness: Float = 100.0
+    var damping: Float = 10.0
+    var initialVelocity: Float = 0.0
+
+// iOS Context Menu (long press)
+widget IOSContextMenu
+    required prop child: Widget
+    required prop actions: List<Widget>
+    prop previewProvider: Fn() -> Widget?
+    prop title: String?
+    prop enableHapticFeedback: Bool = true
+
+// iOS Share Extension
+widget IOSShareExtension
+    required prop items: List<Dynamic>
+    prop subject: String?
+    prop excludedActivityTypes: List<String> = []
+
+// iOS Action Sheet
+widget IOSActionSheet
+    prop title: Widget?
+    prop message: Widget?
+    required prop actions: List<Widget>
+    prop cancelButton: Widget?
+
+pub fn iosLightTheme() -> CupertinoThemeData
+pub fn iosDarkTheme() -> CupertinoThemeData
+pub fn iosSystemAccentColor() -> Future<Color>

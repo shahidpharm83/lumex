@@ -1,0 +1,380 @@
+/*
+ * Lumex IDE Studio — Visual Theme
+ * Platform: web
+ *
+ * This file owns ALL visual styling for the Lumex IDE web target.
+ * The renderer (lumex_web_renderer.rs) only emits structural layout primitives.
+ * Change this file — not the renderer — to retheme the app.
+ *
+ * vscStyle values in .lumex files map to class names with a "vsc-" prefix.
+ * Example:  vscStyle: "tab-bar"  →  class="vsc-tab-bar"
+ *
+ * For other platforms, create equivalent files:
+ *   lib/styles/android_theme.xml   (Android XML attributes)
+ *   lib/styles/ios_theme.swift     (iOS UIKit appearance)
+ *   lib/styles/windows_theme.xaml  (WinUI XAML styles)
+ */
+
+/* ── Design tokens ────────────────────────────────────────────────────────── */
+:root {
+  --bg:         #1e1e1e;
+  --bg2:        #252526;
+  --bg3:        #2d2d30;
+  --bg4:        #3c3c3c;
+  --bg5:        #2a2d2e;
+  --border:     #454545;
+  --text:       #cccccc;
+  --text-muted: #858585;
+  --text-dim:   #6a6a6a;
+  --accent:     #0078d4;
+  --accent2:    #007acc;
+  --green:      #4ec9b0;
+  --green-bg:   #4ec9b018;
+  --yellow:     #dcdcaa;
+  --orange:     #ce9178;
+  --purple:     #c586c0;
+  --blue:       #9cdcfe;
+  --blue-bg:    #9cdcfe18;
+  --red:        #f87171;
+  --keyword:    #569cd6;
+  --comment:    #6a9955;
+  --string:     #ce9178;
+}
+
+/* ── Global typography & surfaces ────────────────────────────────────────── */
+html, body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #424242; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #666; }
+
+/* ── Text style classes (mapped from Lumex style: property) ──────────────── */
+.vsc-label-lg { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text); }
+.vsc-label-md { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.vsc-body-md  { font-size: 13px; color: var(--text); }
+.vsc-body-sm  { font-size: 12px; font-family: "Cascadia Code","Consolas",monospace; color: var(--text); }
+.vsc-caption  { font-size: 11px; color: var(--text-muted); }
+
+/* ── Base interactive elements ───────────────────────────────────────────── */
+.lx-btn { color: var(--text); transition: background .12s; }
+.lx-btn:hover { background: var(--bg4); border-color: var(--border); }
+
+.lx-input, .lx-select {
+  background: var(--bg4);
+  border-color: var(--border);
+  color: var(--text);
+}
+.lx-input:focus, .lx-select:focus {
+  border-color: var(--accent2);
+  outline: 1px solid var(--accent2);
+}
+
+.lx-editor {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.lx-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.lx-divider { border-top-color: var(--border); }
+
+.lx-slider  { accent-color: var(--accent2); }
+.lx-progress { accent-color: var(--accent2); }
+.lx-checkbox { color: var(--text); }
+.lx-checkbox input { accent-color: var(--accent2); }
+
+/* Resize handles highlight colour */
+.lx-resize-h:hover, .lx-resize-h.lx-dragging { background: var(--accent2); }
+.lx-resize-v:hover, .lx-resize-v.lx-dragging { background: var(--accent2); }
+
+/* Panel toggle button colour */
+.lx-panel-toggle { color: var(--text-muted); }
+.lx-panel-toggle:hover { color: var(--text); }
+
+/* ── Layout structure — driven by vscStyle property ─────────────────────── */
+
+/* vscStyle="ide-root" */
+.vsc-ide-root { flex: 1; min-height: 0; overflow: hidden; }
+
+/* vscStyle="ide-body" */
+.vsc-ide-body { overflow: hidden; align-items: stretch; }
+
+/* vscStyle="title-bar" */
+.vsc-title-bar {
+  background: var(--bg3);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 8px; gap: 6px;
+  flex-shrink: 0; user-select: none; -webkit-app-region: drag;
+}
+.vsc-title-bar .lx-btn { -webkit-app-region: no-drag; font-size: 12px; padding: 3px 10px; }
+.vsc-title-bar .vsc-label-lg { font-size: 12px; letter-spacing: .05em; color: var(--text); }
+
+/* vscStyle="brand-icon" */
+.vsc-brand-icon {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+
+/* vscStyle="menu-bar" */
+.vsc-menu-bar {
+  background: var(--bg3);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  flex-shrink: 0; padding: 0 4px; gap: 0;
+}
+.vsc-menu-bar .lx-btn {
+  background: transparent; border: none; border-radius: 4px;
+  padding: 3px 8px; font-size: 12px; color: var(--text);
+}
+.vsc-menu-bar .lx-btn:hover { background: var(--bg4); }
+
+/* vscStyle="workbench" */
+.vsc-workbench {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: row;
+  overflow: hidden; align-items: stretch;
+}
+
+/* vscStyle="activity-bar" */
+.vsc-activity-bar {
+  background: var(--bg3);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  align-items: center; padding: 4px 0;
+  flex-shrink: 0; overflow: hidden; align-self: stretch;
+}
+
+/* vscStyle="activity-icon" */
+.vsc-activity-icon {
+  width: 48px; height: 48px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; border: none; color: var(--text-muted);
+  font-size: 22px; cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+  font-family: inherit;
+}
+.vsc-activity-icon:hover { color: var(--text); }
+.vsc-activity-icon.lx-active { color: var(--text); border-left-color: var(--text); }
+.vsc-activity-icon i { font-size: 18px; pointer-events: none; }
+
+/* vscStyle="sidebar" */
+.vsc-sidebar {
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  flex-shrink: 0; overflow: hidden; align-self: stretch;
+}
+.vsc-sidebar > .lx-card { border: none; border-radius: 0; flex: 1; overflow-y: auto; }
+.vsc-sidebar .lx-card { gap: 0; border: none; border-bottom: 1px solid var(--border); border-radius: 0; }
+.vsc-sidebar .lx-col  { padding: 0; gap: 0; overflow-y: auto; }
+.vsc-sidebar .lx-wrap { padding: 2px 4px; gap: 2px; }
+.vsc-sidebar .lx-btn  {
+  display: flex; width: 100%; text-align: left; border-radius: 0;
+  padding: 3px 12px; font-size: 12px; justify-content: flex-start; gap: 6px;
+}
+.vsc-sidebar .lx-btn:hover { background: var(--bg4); }
+
+/* Panel collapsed states */
+.vsc-sidebar.lx-collapsed     { display: none !important; }
+.vsc-right-panel.lx-collapsed { display: none !important; }
+.vsc-terminal-panel.lx-collapsed { height: 32px !important; overflow: hidden; }
+
+/* vscStyle="editor-area" */
+.vsc-editor-area {
+  flex: 1; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+  background: var(--bg); overflow: hidden; align-self: stretch;
+}
+.vsc-editor-area > .lx-card:first-child { border: none; border-radius: 0; flex: 1; min-height: 0; overflow: hidden; }
+.vsc-editor-area > .lx-card { border: none; border-radius: 0; overflow: hidden; }
+
+/* vscStyle="right-panel" */
+.vsc-right-panel {
+  background: var(--bg2);
+  border-left: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  flex-shrink: 0; overflow: hidden; align-self: stretch;
+}
+.vsc-right-panel > .lx-card { border: none; border-radius: 0; flex: 1; overflow-y: auto; }
+.vsc-right-panel .lx-card { gap: 0; border: none; border-radius: 0; border-bottom: 1px solid var(--border); }
+.vsc-right-panel .lx-wrap { padding: 3px 6px; gap: 3px; }
+.vsc-right-panel .lx-row  { gap: 4px; padding: 2px 6px; }
+.vsc-right-panel textarea  { min-height: 80px; margin: 4px; }
+
+/* vscStyle="terminal-panel" */
+.vsc-terminal-panel {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  flex-shrink: 0; overflow: hidden;
+  border-left: none; border-right: none; border-bottom: none; border-radius: 0;
+}
+.vsc-terminal-panel .lx-btn { border-radius: 0; padding: 4px 12px; font-size: 12px; }
+.vsc-terminal-panel .lx-input {
+  background: var(--bg); border: none; border-top: 1px solid var(--border);
+  border-radius: 0; padding: 4px 12px; font-family: "Cascadia Code",monospace;
+}
+.vsc-terminal-panel .vsc-body-sm {
+  display: block; padding: 4px 12px;
+  font-family: "Cascadia Code","Consolas",monospace;
+  font-size: 12px; color: var(--green);
+}
+
+/* vscStyle="status-bar" */
+.vsc-status-bar {
+  background: var(--accent2);
+  display: flex; align-items: center;
+  padding: 0 8px; gap: 8px;
+  flex-shrink: 0; color: #fff; font-size: 12px;
+}
+.vsc-status-bar .vsc-body-sm,
+.vsc-status-bar .vsc-caption { color: rgba(255,255,255,.85); }
+
+/* ── Dock cards / content ────────────────────────────────────────────────── */
+
+/* vscStyle="dock-card" */
+.vsc-dock-card {
+  flex: 1; min-height: 0;
+  border: none !important; border-radius: 0 !important;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+
+/* vscStyle="dock-content" */
+.vsc-dock-content { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; }
+
+/* vscStyle="code-editor" */
+.vsc-code-editor { flex: 1; min-height: 200px; }
+
+/* vscStyle="agent-chat" */
+.vsc-agent-chat {
+  flex: 1; min-height: 60px; overflow-y: auto;
+  padding: 6px; border: none !important; border-radius: 0 !important;
+}
+
+/* vscStyle="pane" */
+.vsc-pane { gap: 4px; }
+.vsc-pane.lx-hidden { display: none !important; }
+
+/* ── Tab strips ──────────────────────────────────────────────────────────── */
+
+/* vscStyle="tab-bar" — editor tab strip */
+.vsc-tab-bar {
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  gap: 0; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; flex-wrap: nowrap; flex-shrink: 0;
+}
+.vsc-tab-bar::-webkit-scrollbar { display: none; }
+.vsc-tab-bar .lx-btn {
+  background: var(--bg3); border-radius: 0;
+  height: 35px; padding: 0 14px; min-width: fit-content;
+  border-right: 1px solid var(--border);
+  border-bottom: 2px solid transparent;
+  border-top: 1px solid transparent;
+  font-size: 12px; color: var(--text-muted); white-space: nowrap;
+}
+.vsc-tab-bar .lx-btn:hover { background: var(--bg4); color: var(--text); }
+
+/* vscStyle="tab-active" — active editor tab */
+.vsc-tab-active {
+  border-bottom-color: var(--accent2) !important;
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  border-top-color: var(--accent2) !important;
+}
+
+/* vscStyle="tab-close" */
+.vsc-tab-close {
+  margin-left: auto; height: 35px; padding: 0 10px; font-size: 15px;
+  border-left: 1px solid var(--border);
+  color: var(--text-muted);
+  background: transparent;
+  border-top: none; border-right: none; border-bottom: none; border-radius: 0;
+}
+
+/* vscStyle="breadcrumb-bar" */
+.vsc-breadcrumb-bar {
+  background: var(--bg); padding: 3px 10px; gap: 6px;
+  min-height: 24px; border-bottom: 1px solid var(--border);
+  flex-wrap: nowrap; flex-shrink: 0; overflow: hidden;
+}
+
+/* vscStyle="toolbar" */
+.vsc-toolbar {
+  background: var(--bg2); padding: 2px 6px; gap: 1px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: nowrap; overflow-x: auto; flex-shrink: 0; scrollbar-width: none;
+}
+.vsc-toolbar::-webkit-scrollbar { display: none; }
+.vsc-toolbar .lx-btn {
+  height: 24px; padding: 0 7px; font-size: 11px; border-radius: 3px;
+  color: var(--text-muted); white-space: nowrap; border: 1px solid transparent;
+}
+.vsc-toolbar .lx-btn:hover { color: var(--text); background: var(--bg4); border-color: var(--border); }
+
+/* vscStyle="toolbar-btn-find" */
+.vsc-toolbar-btn-find { color: var(--blue)  !important; }
+
+/* vscStyle="toolbar-btn-save" */
+.vsc-toolbar-btn-save { color: var(--green) !important; }
+
+/* ── Target selector ─────────────────────────────────────────────────────── */
+
+/* vscStyle="target-bar" */
+.vsc-target-bar {
+  background: var(--bg3); border-bottom: 1px solid var(--border);
+  padding: 0 8px; gap: 1px; flex-shrink: 0; min-height: 28px;
+}
+
+/* vscStyle="target-label" */
+.vsc-target-label {
+  font-size: 10px; letter-spacing: .1em; color: var(--text-dim);
+  text-transform: uppercase; white-space: nowrap; padding: 0 4px;
+}
+
+/* vscStyle="pill" */
+.vsc-pill {
+  height: 22px; padding: 0 10px; font-size: 11px; border-radius: 11px;
+  color: var(--text-muted); border: 1px solid transparent; white-space: nowrap;
+}
+.vsc-pill:hover { border-color: var(--border); color: var(--text); background: var(--bg4); }
+
+/* vscStyle="pill-active" */
+.vsc-pill-active {
+  color: var(--blue)       !important;
+  border-color: var(--blue)66 !important;
+  background: var(--blue-bg) !important;
+}
+
+/* ── File tree ───────────────────────────────────────────────────────────── */
+
+/* vscStyle="tree-item" */
+.vsc-tree-item {
+  display: flex; width: 100%; text-align: left; border-radius: 0;
+  padding: 2px 8px 2px 20px; font-size: 12px; justify-content: flex-start;
+  font-family: "Cascadia Code","Consolas",monospace; color: var(--text);
+}
+.vsc-tree-item:hover { background: var(--bg4); }
+
+/* vscStyle="tree-item-active" */
+.vsc-tree-item-active { background: var(--green-bg); color: var(--text) !important; }
+
+/* vscStyle="section-header" */
+.vsc-section-header {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--text-muted);
+  padding: 8px 12px 4px; flex-shrink: 0;
+}
+
+/* ── Find/replace inputs ─────────────────────────────────────────────────── */
+
+/* vscStyle="find-input" */
+.vsc-find-input { margin: 2px 8px; font-size: 12px; }

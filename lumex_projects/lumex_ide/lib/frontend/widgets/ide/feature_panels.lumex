@@ -1,0 +1,25 @@
+module lumex_ide.frontend.widgets.ide.feature_panels
+
+import "panels/workspace_tools.lumex"
+import "panels/project_wizard.lumex"
+import "panels/agent_manager.lumex"
+import "panels/database_tools.lumex"
+import "panels/sdk_manager.lumex"
+import "panels/cloud_deploy.lumex"
+import "panels/target_device.lumex"
+import "panels/diagnostics.lumex"
+import "panels/settings.lumex"
+
+ui FeaturePanels
+    Wrap
+        widgetId: "ide-feature-panels"
+        hidden: true
+        WorkspaceToolsPanel
+        ProjectWizardPanel
+        AgentManagerPanel
+        DatabaseToolsPanel
+        SdkManagerPanel
+        CloudDeployPanel
+        TargetDevicePanel
+        DiagnosticsPanel
+        SettingsPanel

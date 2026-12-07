@@ -1,0 +1,12 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn b_diagnostic_json(path: String, line: Int, severity: String, message: String) -> String
+    return "{" + b_json_pair("path", path) + "," + b_json_pair("line", str(line)) + "," + b_json_pair("severity", severity) + "," + b_json_pair("message", message) + "}"
+
+pub fn b_diagnostics_summary_json(problems: Int, warnings: Int) -> String
+    return "{" + b_json_pair("problems", str(problems)) + "," + b_json_pair("warnings", str(warnings)) + "}"
+
+pub fn b_diagnostics_routes() -> String
+    return "GET /api/lsp/diagnostics, POST /api/lsp/format, POST /api/lsp/security"

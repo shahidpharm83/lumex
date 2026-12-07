@@ -1,0 +1,52 @@
+
+        <!-- Center Area: Code Editor & Bottom Terminal / Output -->
+        <section id="centerArea" class="flex-1 flex flex-col min-w-0 min-h-0 bg-slate-900">
+            <div id="editorWrap" class="flex-1 flex flex-col min-h-0">
+            <div id="editorTabs" class="vs-editor-tabs" role="tablist" aria-label="Open editors"></div>
+            <!-- Editor Header bar -->
+            <div class="bg-slate-950 px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-2 text-slate-300 font-mono">
+                    <span id="activeFileName">src/main.lumex</span>
+                    <span class="text-slate-600">|</span>
+                    <span id="saveStatus" class="text-[10px] text-emerald-400">Saved</span>
+                </div>
+            </div>
+
+            <!-- Code Editor: gutter + highlighted editor -->
+            <div class="flex-1 relative flex bg-slate-950 font-mono overflow-hidden">
+                <div class="flex flex-1 min-h-0 overflow-hidden">
+                    <div id="codeGutter" class="code-gutter"></div>
+                    <pre id="codeEditor" contenteditable="true" spellcheck="false" aria-label="Lumex source editor"></pre>
+                    <div id="lumexCompletionMenu" class="lumex-completion-menu hidden" role="listbox" aria-label="Lumex completions"></div>
+                    <div id="codeMinimap" aria-label="Code minimap">
+                        <div id="codeMinimapLines"></div>
+                        <div id="codeMinimapViewport"></div>
+                    </div>
+                    <div id="codeEditorScrollbar" role="scrollbar" tabindex="0" aria-controls="codeEditor" aria-label="Code editor scrollbar" aria-orientation="vertical">
+                        <div id="codeEditorScrollbarThumb"></div>
+                    </div>
+                </div>
+                <div id="editorFindWidget" class="ide-find-widget hidden">
+                    <div class="ide-find-row">
+                        <i class="fa-solid fa-magnifying-glass ide-find-icon"></i>
+                        <input id="editorFindInput" type="text" placeholder="Find" spellcheck="false" oninput="findInEditor(true)" onkeydown="editorFindInputKey(event)">
+                        <span id="editorFindCount" class="ide-find-count">No results</span>
+                        <button type="button" class="ide-find-btn" onclick="findEditorPrevious()" title="Previous match (Shift+F3)"><i class="fa-solid fa-chevron-up"></i></button>
+                        <button type="button" class="ide-find-btn" onclick="findEditorNext()" title="Next match (F3)"><i class="fa-solid fa-chevron-down"></i></button>
+                        <button type="button" class="ide-find-btn text" onclick="toggleEditorReplace()" title="Toggle replace"><i class="fa-solid fa-arrows-rotate"></i></button>
+                        <button type="button" class="ide-find-btn" onclick="closeFindWidget()" title="Close (Escape)"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div id="editorReplaceRow" class="ide-find-replace-row hidden">
+                        <i class="fa-solid fa-arrows-rotate ide-find-icon"></i>
+                        <input id="editorReplaceInput" type="text" placeholder="Replace" spellcheck="false" onkeydown="editorReplaceInputKey(event)">
+                        <button type="button" class="ide-find-btn text" onclick="replaceEditorMatch()" title="Replace current match">Replace</button>
+                        <button type="button" class="ide-find-btn text" onclick="replaceEditorAll()" title="Replace all matches">All</button>
+                    </div>
+                    <div class="ide-find-options">
+                        <label><input id="editorFindCase" type="checkbox" onchange="findInEditor(true)">Match Case</label>
+                        <label><input id="editorFindWord" type="checkbox" onchange="findInEditor(true)">Whole Word</label>
+                        <label><input id="editorFindRegex" type="checkbox" onchange="findInEditor(true)">Regex</label>
+                    </div>
+                </div>
+            </div>
+            </div>

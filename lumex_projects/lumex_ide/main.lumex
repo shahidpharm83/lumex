@@ -1,0 +1,19 @@
+module lumex_ide.main
+
+import lumex.std
+import "lib/shared/models/app_model.lumex"
+import "lib/shared/security/crypto_helpers.lumex"
+import "lib/shared/validation/input_guards.lumex"
+import "lib/shared/contracts/app_contract.lumex"
+import "lib/frontend/state/app_store.lumex"
+import "lib/frontend/frontend_app.lumex"
+import "lib/frontend/ide_controller.lumex"
+import "lib/backend/server_main.lumex"
+
+pub fn main() -> Void
+    let ui_msg: String = frontend_boot("lumex_ide")
+    let api_msg: String = backend_boot(8081)
+    print(ui_msg)
+    print(api_msg)
+    print(backend_route_table())
+    return

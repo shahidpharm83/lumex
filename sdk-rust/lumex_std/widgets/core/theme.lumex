@@ -1,0 +1,261 @@
+module lumex.widgets.core.theme
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — THEME & STYLE INHERITED WIDGETS
+// Material theme providers, component theme overrides, and adaptive theming.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── App-Level Theme ──────────────────────────────────────────────────────────
+
+widget MaterialApp
+    prop title: String = ""
+    prop home: Widget?
+    prop initialRoute: String?
+    prop routes: Map<String, Fn(BuildContext) -> Widget>?
+    prop navigatorKey: GlobalKey<NavigatorState>?
+    prop theme: ThemeData?
+    prop darkTheme: ThemeData?
+    prop highContrastTheme: ThemeData?
+    prop highContrastDarkTheme: ThemeData?
+    prop themeMode: ThemeMode = ThemeMode.system
+    prop themeAnimationDuration: Duration = Duration(milliseconds: 200)
+    prop themeAnimationCurve: Curve = Curves.linear
+    prop color: Color?
+    prop locale: Locale?
+    prop localizationsDelegates: List<LocalizationsDelegate>?
+    prop supportedLocales: List<Locale> = [Locale("en", "US")]
+    prop debugShowMaterialGrid: Bool = false
+    prop showPerformanceOverlay: Bool = false
+    prop showSemanticsDebugger: Bool = false
+    prop debugShowCheckedModeBanner: Bool = true
+    prop shortcuts: Map<ShortcutActivator, Intent>?
+    prop actions: Map<Type, Action>?
+    prop restorationScopeId: String?
+    prop scrollBehavior: ScrollBehavior?
+    prop useInheritedMediaQuery: Bool = false
+
+enum ThemeMode
+    System
+    Light
+    Dark
+
+widget WidgetsApp
+    required prop builder: Fn(BuildContext, Widget?) -> Widget
+    prop title: String = ""
+    prop color: Color?
+    prop locale: Locale?
+    prop localizationsDelegates: List<LocalizationsDelegate>?
+    prop supportedLocales: List<Locale> = [Locale("en", "US")]
+    prop navigatorKey: GlobalKey<NavigatorState>?
+    prop initialRoute: String?
+    prop routes: Map<String, Fn(BuildContext) -> Widget>?
+    prop shortcuts: Map<ShortcutActivator, Intent>?
+    prop actions: Map<Type, Action>?
+    prop restorationScopeId: String?
+
+widget Theme
+    required prop data: ThemeData
+    required prop child: Widget
+
+widget Title
+    required prop title: String
+    required prop color: Color
+    required prop child: Widget
+
+// ─── Component Theme Override Widgets ─────────────────────────────────────────
+// Each wraps a child and provides an InheritedTheme override for its component.
+
+widget ActionIconTheme
+    required prop data: ActionIconThemeData
+    required prop child: Widget
+
+widget BadgeTheme
+    required prop data: BadgeThemeData
+    required prop child: Widget
+
+widget BottomNavigationBarTheme
+    required prop data: BottomNavigationBarThemeData
+    required prop child: Widget
+
+widget ButtonBarTheme
+    required prop data: ButtonBarThemeData
+    required prop child: Widget
+
+widget ButtonTheme
+    prop textTheme: ButtonTextTheme = ButtonTextTheme.normal
+    prop minWidth: Float = 88.0
+    prop height: Float = 36.0
+    prop padding: EdgeInsets?
+    prop shape: ShapeBorder?
+    prop alignedDropdown: Bool = false
+    prop buttonColor: Color?
+    prop disabledColor: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop highlightColor: Color?
+    prop splashColor: Color?
+    prop colorScheme: ColorScheme?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    required prop child: Widget
+
+enum ButtonTextTheme
+    Normal
+    Accent
+    Primary
+
+widget CheckboxTheme
+    required prop data: CheckboxThemeData
+    required prop child: Widget
+
+widget ChipTheme
+    required prop data: ChipThemeData
+    required prop child: Widget
+
+widget DataTableTheme
+    required prop data: DataTableThemeData
+    required prop child: Widget
+
+widget DatePickerTheme
+    required prop data: DatePickerThemeData
+    required prop child: Widget
+
+widget DividerTheme
+    required prop data: DividerThemeData
+    required prop child: Widget
+
+widget DrawerTheme
+    required prop data: DrawerThemeData
+    required prop child: Widget
+
+widget DropdownMenuTheme
+    required prop data: DropdownMenuThemeData
+    required prop child: Widget
+
+widget ElevatedButtonTheme
+    required prop data: ElevatedButtonThemeData
+    required prop child: Widget
+
+widget ExpansionTileTheme
+    required prop data: ExpansionTileThemeData
+    required prop child: Widget
+
+widget FilledButtonTheme
+    required prop data: FilledButtonThemeData
+    required prop child: Widget
+
+widget IconButtonTheme
+    required prop data: IconButtonThemeData
+    required prop child: Widget
+
+widget IconTheme
+    required prop data: IconThemeData
+    required prop child: Widget
+
+widget ListTileTheme
+    prop dense: Bool?
+    prop shape: ShapeBorder?
+    prop style: ListTileStyle?
+    prop selectedColor: Color?
+    prop iconColor: Color?
+    prop textColor: Color?
+    prop titleTextStyle: TextStyle?
+    prop subtitleTextStyle: TextStyle?
+    prop leadingAndTrailingTextStyle: TextStyle?
+    prop contentPadding: EdgeInsets?
+    prop tileColor: Color?
+    prop selectedTileColor: Color?
+    prop enableFeedback: Bool?
+    prop horizontalTitleGap: Float?
+    prop minVerticalPadding: Float?
+    prop minLeadingWidth: Float?
+    prop minTileHeight: Float?
+    prop titleAlignment: ListTileTitleAlignment?
+    required prop child: Widget
+
+widget MaterialBannerTheme
+    required prop data: MaterialBannerThemeData
+    required prop child: Widget
+
+widget MenuBarTheme
+    required prop data: MenuBarThemeData
+    required prop child: Widget
+
+widget MenuButtonTheme
+    required prop data: MenuButtonThemeData
+    required prop child: Widget
+
+widget MenuTheme
+    required prop data: MenuThemeData
+    required prop child: Widget
+
+widget NavigationBarTheme
+    required prop data: NavigationBarThemeData
+    required prop child: Widget
+
+widget NavigationDrawerTheme
+    required prop data: NavigationDrawerThemeData
+    required prop child: Widget
+
+widget NavigationRailTheme
+    required prop data: NavigationRailThemeData
+    required prop child: Widget
+
+widget OutlinedButtonTheme
+    required prop data: OutlinedButtonThemeData
+    required prop child: Widget
+
+widget PopupMenuTheme
+    required prop data: PopupMenuThemeData
+    required prop child: Widget
+
+widget ProgressIndicatorTheme
+    required prop data: ProgressIndicatorThemeData
+    required prop child: Widget
+
+widget RadioTheme
+    required prop data: RadioThemeData
+    required prop child: Widget
+
+widget ScrollbarTheme
+    required prop data: ScrollbarThemeData
+    required prop child: Widget
+
+widget SearchBarTheme
+    required prop data: SearchBarThemeData
+    required prop child: Widget
+
+widget SearchViewTheme
+    required prop data: SearchViewThemeData
+    required prop child: Widget
+
+widget SegmentedButtonTheme
+    required prop data: SegmentedButtonThemeData
+    required prop child: Widget
+
+widget SliderTheme
+    required prop data: SliderThemeData
+    required prop child: Widget
+
+widget SwitchTheme
+    required prop data: SwitchThemeData
+    required prop child: Widget
+
+widget TextButtonTheme
+    required prop data: TextButtonThemeData
+    required prop child: Widget
+
+widget TextSelectionTheme
+    required prop data: TextSelectionThemeData
+    required prop child: Widget
+
+widget TimePickerTheme
+    required prop data: TimePickerThemeData
+    required prop child: Widget
+
+widget ToggleButtonsTheme
+    required prop data: ToggleButtonsThemeData
+    required prop child: Widget
+
+widget TooltipTheme
+    required prop data: TooltipThemeData
+    required prop child: Widget

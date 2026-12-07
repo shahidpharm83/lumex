@@ -1,0 +1,22 @@
+{
+  "schema": "lumex-device-pack/1",
+  "id": "galaxy-s26-ultra",
+  "name": "Samsung Galaxy S26 Ultra",
+  "vendor": "Samsung",
+  "group": "Phone",
+  "category": "phone",
+  "os": "android",
+  "engine": "One UI 8 / Android 16",
+  "display": { "width": 1440, "height": 3120, "dpr": 3, "refreshHz": 120, "colorDepth": 10 },
+  "viewport": { "width": 480, "height": 1040 },
+  "chrome": {
+    "bezel": 5,
+    "radius": 20,
+    "statusBar": 24,
+    "navBar": 18,
+    "cutout": { "type": "hole", "shape": "circle", "x": 0.5, "y": 12, "size": 9 },
+    "safeArea": { "top": 36, "right": 10, "bottom": 22, "left": 10 }
+  },
+  "fold": 0,
+  "hinge": null
+}

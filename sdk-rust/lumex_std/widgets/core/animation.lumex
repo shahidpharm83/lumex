@@ -1,0 +1,376 @@
+module lumex.widgets.core.animation
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — ANIMATION WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── AnimatedContainer ───────────────────────────────────────────────────────
+widget AnimatedContainer
+    prop child: Widget?
+    prop alignment: AlignmentGeometry?
+    prop padding: EdgeInsetsGeometry?
+    prop color: Color?
+    prop decoration: Decoration?
+    prop foregroundDecoration: Decoration?
+    prop width: Float?
+    prop height: Float?
+    prop constraints: BoxConstraints?
+    prop margin: EdgeInsetsGeometry?
+    prop transform: Matrix4?
+    prop transformAlignment: AlignmentGeometry?
+    prop clipBehavior: Clip = Clip.none
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedOpacity ─────────────────────────────────────────────────────────
+widget AnimatedOpacity
+    required prop opacity: Float
+    prop child: Widget?
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    prop alwaysIncludeSemantics: Bool = false
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedAlign ───────────────────────────────────────────────────────────
+widget AnimatedAlign
+    required prop alignment: AlignmentGeometry
+    prop child: Widget?
+    prop heightFactor: Float?
+    prop widthFactor: Float?
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedPadding ─────────────────────────────────────────────────────────
+widget AnimatedPadding
+    required prop padding: EdgeInsetsGeometry
+    prop child: Widget?
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedScale ───────────────────────────────────────────────────────────
+widget AnimatedScale
+    required prop scale: Float
+    prop child: Widget?
+    prop alignment: Alignment = Alignment.center
+    prop filterQuality: FilterQuality?
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedRotation ────────────────────────────────────────────────────────
+widget AnimatedRotation
+    required prop turns: Float
+    prop child: Widget?
+    prop alignment: Alignment = Alignment.center
+    prop filterQuality: FilterQuality?
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedSlide ───────────────────────────────────────────────────────────
+widget AnimatedSlide
+    required prop offset: Offset
+    prop child: Widget?
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedSize ────────────────────────────────────────────────────────────
+widget AnimatedSize
+    prop child: Widget?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop reverseDuration: Duration?
+    prop curve: Curve = Curves.linear
+    prop clipBehavior: Clip = Clip.hardEdge
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedSwitcher ────────────────────────────────────────────────────────
+widget AnimatedSwitcher
+    prop child: Widget?
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop reverseDuration: Duration?
+    prop switchInCurve: Curve = Curves.linear
+    prop switchOutCurve: Curve = Curves.linear
+    prop transitionBuilder: Fn(Widget, Animation<Float>) -> Widget = AnimatedSwitcher.defaultTransitionBuilder
+    prop layoutBuilder: Fn(Widget, List<Widget>) -> Widget = AnimatedSwitcher.defaultLayoutBuilder
+
+// ─── AnimatedCrossFade ───────────────────────────────────────────────────────
+widget AnimatedCrossFade
+    required prop firstChild: Widget
+    required prop secondChild: Widget
+    required prop crossFadeState: CrossFadeState
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop reverseDuration: Duration?
+    prop firstCurve: Curve = Curves.linear
+    prop secondCurve: Curve = Curves.linear
+    prop sizeCurve: Curve = Curves.linear
+    prop alignment: AlignmentGeometry = Alignment.topCenter
+    prop layoutBuilder: Fn(Widget, Key, Widget, Key) -> Widget = AnimatedCrossFade.defaultLayoutBuilder
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedDefaultTextStyle ────────────────────────────────────────────────
+widget AnimatedDefaultTextStyle
+    required prop style: TextStyle
+    required prop child: Widget
+    prop textAlign: TextAlign?
+    prop softWrap: Bool = true
+    prop overflow: TextOverflow = TextOverflow.clip
+    prop maxLines: Int?
+    prop textWidthBasis: TextWidthBasis = TextWidthBasis.parent
+    prop textHeightBehavior: TextHeightBehavior?
+    prop duration: Duration = Duration(milliseconds: 300)
+    prop curve: Curve = Curves.linear
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedTheme ───────────────────────────────────────────────────────────
+widget AnimatedTheme
+    required prop data: ThemeData
+    required prop child: Widget
+    prop duration: Duration = kThemeAnimationDuration
+    prop curve: Curve = Curves.linear
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedPhysicalModel ───────────────────────────────────────────────────
+widget AnimatedPhysicalModel
+    required prop child: Widget
+    required prop shape: BoxShape
+    required prop elevation: Float
+    required prop color: Color
+    required prop shadowColor: Color
+    prop clipBehavior: Clip = Clip.none
+    prop borderRadius: BorderRadius = BorderRadius.zero
+    prop animateColor: Bool = true
+    prop animateShadowColor: Bool = true
+    prop curve: Curve = Curves.linear
+    prop duration: Duration = Duration(milliseconds: 300)
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedFractionallySizedBox ────────────────────────────────────────────
+widget AnimatedFractionallySizedBox
+    prop child: Widget?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop widthFactor: Float?
+    prop heightFactor: Float?
+    prop curve: Curve = Curves.linear
+    prop duration: Duration = Duration(milliseconds: 300)
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedPositioned ──────────────────────────────────────────────────────
+widget AnimatedPositioned
+    required prop child: Widget
+    prop left: Float?
+    prop top: Float?
+    prop right: Float?
+    prop bottom: Float?
+    prop width: Float?
+    prop height: Float?
+    prop curve: Curve = Curves.linear
+    prop duration: Duration = Duration(milliseconds: 300)
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedPositionedDirectional ───────────────────────────────────────────
+widget AnimatedPositionedDirectional
+    required prop child: Widget
+    prop start: Float?
+    prop top: Float?
+    prop end: Float?
+    prop bottom: Float?
+    prop width: Float?
+    prop height: Float?
+    prop curve: Curve = Curves.linear
+    prop duration: Duration = Duration(milliseconds: 300)
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedModalBarrier ────────────────────────────────────────────────────
+widget AnimatedModalBarrier
+    required prop color: Animation<Color?>
+    prop dismissible: Bool = true
+    prop semanticsLabel: String?
+    prop barrierSemanticsDismissible: Bool?
+    prop semanticsOnTapHint: String?
+    event onDismiss: Fn() -> Void?
+
+// ─── AnimatedIcon ────────────────────────────────────────────────────────────
+widget AnimatedIcon
+    required prop icon: AnimatedIconData
+    required prop progress: Animation<Float>
+    prop color: Color?
+    prop size: Float?
+    prop semanticLabel: String?
+    prop textDirection: TextDirection?
+
+// ─── TweenAnimationBuilder ───────────────────────────────────────────────────
+widget TweenAnimationBuilder<T>
+    required prop tween: Tween<T>
+    required prop duration: Duration
+    prop curve: Curve = Curves.linear
+    prop child: Widget?
+    event builder: Fn(BuildContext, T, Widget) -> Widget
+    event onEnd: Fn() -> Void?
+
+// ─── AnimatedBuilder ─────────────────────────────────────────────────────────
+widget AnimatedBuilder
+    required prop animation: Listenable
+    prop child: Widget?
+    required event builder: Fn(BuildContext, Widget) -> Widget
+
+// ─── ListenableBuilder ───────────────────────────────────────────────────────
+widget ListenableBuilder
+    required prop listenable: Listenable
+    prop child: Widget?
+    required event builder: Fn(BuildContext, Widget) -> Widget
+
+// ─── FadeTransition ──────────────────────────────────────────────────────────
+widget FadeTransition
+    required prop opacity: Animation<Float>
+    prop alwaysIncludeSemantics: Bool = false
+    prop child: Widget?
+
+// ─── SizeFadeTransition (SliverFadeTransition) ───────────────────────────────
+widget SlideTransition
+    required prop position: Animation<Offset>
+    prop transformHitTests: Bool = true
+    prop textDirection: TextDirection?
+    prop child: Widget?
+
+// ─── RotationTransition ──────────────────────────────────────────────────────
+widget RotationTransition
+    required prop turns: Animation<Float>
+    prop alignment: Alignment = Alignment.center
+    prop filterQuality: FilterQuality?
+    prop child: Widget?
+
+// ─── ScaleTransition ─────────────────────────────────────────────────────────
+widget ScaleTransition
+    required prop scale: Animation<Float>
+    prop alignment: Alignment = Alignment.center
+    prop filterQuality: FilterQuality?
+    prop child: Widget?
+
+// ─── SizeTransition ──────────────────────────────────────────────────────────
+widget SizeTransition
+    required prop sizeFactor: Animation<Float>
+    prop axis: Axis = Axis.vertical
+    prop axisAlignment: Float = 0.0
+    prop fixedCrossAxisSizeFactor: Float?
+    prop child: Widget?
+
+// ─── AlignTransition ─────────────────────────────────────────────────────────
+widget AlignTransition
+    required prop alignment: Animation<AlignmentGeometry>
+    prop child: Widget?
+    prop widthFactor: Float?
+    prop heightFactor: Float?
+
+// ─── DecoratedBoxTransition ──────────────────────────────────────────────────
+widget DecoratedBoxTransition
+    required prop decoration: Animation<Decoration>
+    prop position: DecorationPosition = DecorationPosition.background
+    prop child: Widget?
+
+// ─── DefaultTextStyleTransition ──────────────────────────────────────────────
+widget DefaultTextStyleTransition
+    required prop style: Animation<TextStyle>
+    required prop child: Widget
+    prop textAlign: TextAlign?
+    prop softWrap: Bool = true
+    prop overflow: TextOverflow = TextOverflow.clip
+    prop maxLines: Int?
+
+// ─── PositionedTransition ────────────────────────────────────────────────────
+widget PositionedTransition
+    required prop rect: Animation<RelativeRect>
+    required prop child: Widget
+
+// ─── RelativePositionedTransition ───────────────────────────────────────────
+widget RelativePositionedTransition
+    required prop rect: Animation<Rect>
+    required prop size: Size
+    required prop child: Widget
+
+// ─── MatrixTransition ────────────────────────────────────────────────────────
+widget MatrixTransition
+    required prop animation: Animation<Float>
+    required prop onTransform: Fn(Float) -> Matrix4
+    prop alignment: Alignment = Alignment.center
+    prop filterQuality: FilterQuality?
+    prop child: Widget?
+
+// ─── DualTransitionBuilder ───────────────────────────────────────────────────
+widget DualTransitionBuilder
+    required prop animation: Animation<Float>
+    required prop forwardBuilder: Fn(BuildContext, Animation<Float>, Widget) -> Widget
+    required prop reverseBuilder: Fn(BuildContext, Animation<Float>, Widget) -> Widget
+    prop child: Widget?
+
+// ─── FadeInImage ─────────────────────────────────────────────────────────────
+widget FadeInImage
+    required prop placeholder: ImageProvider
+    required prop image: ImageProvider
+    prop excludeFromSemantics: Bool = false
+    prop imageSemanticLabel: String?
+    prop fadeOutDuration: Duration = Duration(milliseconds: 300)
+    prop fadeOutCurve: Curve = Curves.easeOut
+    prop fadeInDuration: Duration = Duration(milliseconds: 700)
+    prop fadeInCurve: Curve = Curves.easeIn
+    prop width: Float?
+    prop height: Float?
+    prop fit: BoxFit?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop repeat: ImageRepeat = ImageRepeat.noRepeat
+    prop matchTextDirection: Bool = false
+    prop placeholderColor: Color?
+    prop placeholderFit: BoxFit?
+    prop placeholderFrameBuilder: Fn(BuildContext, Widget) -> Widget?
+    prop imageFrameBuilder: Fn(BuildContext, Widget, Int, Bool) -> Widget?
+    prop imageErrorBuilder: Fn(BuildContext, Object, StackTrace) -> Widget?
+
+// ─── Hero ────────────────────────────────────────────────────────────────────
+widget Hero
+    required prop tag: Object
+    required prop child: Widget
+    prop createRectTween: Fn(Rect, Rect) -> Tween<Rect>?
+    prop flightShuttleBuilder: Fn(BuildContext, Animation<Float>, HeroFlightDirection, BuildContext, BuildContext) -> Widget?
+    prop placeholderBuilder: Fn(BuildContext, Size, Widget) -> Widget?
+    prop transitionOnUserGestures: Bool = false
+    prop ignoredErrors: List<ErrorDescription> = []
+
+// ─── HeroMode ────────────────────────────────────────────────────────────────
+widget HeroMode
+    required prop child: Widget
+    prop enabled: Bool = true
+
+// ─── TickerMode ──────────────────────────────────────────────────────────────
+widget TickerMode
+    required prop child: Widget
+    required prop enabled: Bool
+
+// ─── ValueListenableBuilder ──────────────────────────────────────────────────
+widget ValueListenableBuilder<T>
+    required prop valueListenable: ValueListenable<T>
+    prop child: Widget?
+    required event builder: Fn(BuildContext, T, Widget) -> Widget
+
+// ─── StreamBuilder ───────────────────────────────────────────────────────────
+widget StreamBuilder<T>
+    required prop stream: Stream<T>?
+    prop initialData: T?
+    required event builder: Fn(BuildContext, AsyncSnapshot<T>) -> Widget
+
+// ─── FutureBuilder ───────────────────────────────────────────────────────────
+widget FutureBuilder<T>
+    prop future: Future<T>?
+    prop initialData: T?
+    required event builder: Fn(BuildContext, AsyncSnapshot<T>) -> Widget
+
+// ─── SnapshotWidget ──────────────────────────────────────────────────────────
+widget SnapshotWidget
+    required prop child: Widget
+    prop autoresize: Bool = false
+    prop clipBehavior: Clip = Clip.none
+    prop painter: SnapshotPainter = const _DefaultSnapshotPainter()
+    prop controller: SnapshotController?

@@ -1,0 +1,169 @@
+﻿module lumex_ide.frontend.widgets.ide.terminal_panel
+
+ui TerminalPanel
+    Card
+        widgetId: "terminal-panel"
+        height: 200
+        flexShrink: 0
+        background: $bg2
+        borderTop: "1px solid $border"
+        overflow: "hidden"
+        Column
+            widgetId: "terminal-content"
+            expand: true
+            overflow: "hidden"
+            Wrap
+                widgetId: "terminal-tabs"
+                background: $bg3
+                borderBottom: "1px solid $border"
+                flexShrink: 0
+                padding: "0 4px"
+                gap: "2px"
+                Button "TERMINAL"
+                    widgetId: "terminal-tab"
+                    fontSize: "11px"
+                    padding: "4px 8px"
+                    borderRadius: "0"
+                    border: "none"
+                    borderBottom: "2px solid $accent2"
+                    color: $text
+                    onTap: showTerminal
+                Button "PROBLEMS 0"
+                    widgetId: "problems-tab"
+                    fontSize: "11px"
+                    padding: "4px 8px"
+                    borderRadius: "0"
+                    border: "none"
+                    borderBottom: "2px solid transparent"
+                    color: $text-muted
+                    onTap: showProblems
+                Button "OUTPUT"
+                    widgetId: "output-tab"
+                    fontSize: "11px"
+                    padding: "4px 8px"
+                    borderRadius: "0"
+                    border: "none"
+                    borderBottom: "2px solid transparent"
+                    color: $text-muted
+                    onTap: showOutput
+                Button "DEBUG CONSOLE"
+                    widgetId: "debug-console-tab"
+                    fontSize: "11px"
+                    padding: "4px 8px"
+                    borderRadius: "0"
+                    border: "none"
+                    borderBottom: "2px solid transparent"
+                    color: $text-muted
+                    onTap: showDebugConsole
+                Spacer
+                Button "New"
+                    widgetId: "terminal-new"
+                    fontSize: "11px"
+                    padding: "3px 6px"
+                    onTap: newTerminal
+                Button "Split"
+                    widgetId: "terminal-split"
+                    fontSize: "11px"
+                    padding: "3px 6px"
+                    onTap: splitTerminal
+                Button "Clear"
+                    widgetId: "terminal-clear"
+                    fontSize: "11px"
+                    padding: "3px 6px"
+                    onTap: clearConsole
+            // Output scrolls between the tab bar and the command line, as in a terminal.
+            Column
+                widgetId: "terminal-scroll"
+                expand: true
+                overflowY: "auto"
+                gap: "2px"
+                Text "Rust SDK Compiler & Emulator Terminal"
+                    widgetId: "terminal-title"
+                    style: labelMedium
+                    color: $text
+                    padding: "4px 10px 2px"
+                Wrap
+                    padding: "2px 6px"
+                    gap: "2px"
+                    Button "API Test"
+                        widgetId: "terminal-api"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: runApiTest
+                    Button "Security"
+                        widgetId: "terminal-security"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: runSecurityCheck
+                    Button "Routes"
+                        widgetId: "terminal-routes"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: showBackendRoutes
+                    Button "Models"
+                        widgetId: "terminal-models"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: showAiProviders
+                    Button "AI Lab"
+                        widgetId: "terminal-ai-lab"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: showAiLab
+                    Button "Data"
+                        widgetId: "terminal-data"
+                        fontSize: "11px"
+                        padding: "2px 6px"
+                        onTap: showDataLab
+                Text "[Lumex SDK] Initialized successfully. Rust AOT compiler ready."
+                    widgetId: "terminal-ready"
+                    style: bodySmall
+                    color: $green
+                    padding: "0 10px"
+                Text "[SDK] All 1,200 symbols indexed. MLIR/LLVM backend online."
+                    widgetId: "terminal-indexed"
+                    style: bodySmall
+                    color: $green
+                    padding: "0 10px"
+                Text "[Ready] Build and run to view compiler output."
+                    widgetId: "terminal-instructions"
+                    style: bodySmall
+                    color: $text-muted
+                    padding: "0 10px"
+                Text ""
+                    widgetId: "terminal-output"
+                    style: bodySmall
+                    padding: "0 10px"
+                    bindText: AppStore.status_message
+            // The command line stays at the bottom of the panel.
+            Column
+                widgetId: "terminal-input"
+                flexShrink: 0
+                gap: "2px"
+                TextField
+                    widgetId: "terminal-command"
+                    semanticsLabel: "Terminal command"
+                    hintText: "Type help, clear, build, tests, routes, lsp, symbols, health..."
+                    bindValue: AppStore.terminal_command
+                    onChanged: updateTerminalCommand
+                Wrap
+                    padding: "2px 4px"
+                    gap: "2px"
+                    Button "Run Command"
+                        widgetId: "terminal-run"
+                        background: $accent2
+                        color: "#fff"
+                        border: "none"
+                        fontSize: "11px"
+                        padding: "3px 10px"
+                        onTap: runTerminalCommand
+                    Button "Problems"
+                        widgetId: "terminal-problems"
+                        fontSize: "11px"
+                        padding: "3px 6px"
+                        onTap: showProblems
+                    Button "Output"
+                        widgetId: "terminal-output-tab"
+                        fontSize: "11px"
+                        padding: "3px 6px"
+                        onTap: showOutput

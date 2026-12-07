@@ -1,0 +1,412 @@
+module lumex.widgets.core.layout
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — LAYOUT WIDGETS
+// Flutter 3.47 · All platforms: Android / iOS / Windows / macOS / Linux /
+//               Web / HarmonyOS / Embedded / FoldableDual / FoldableTriple
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Container ───────────────────────────────────────────────────────────────
+widget Container
+    prop child: Widget?
+    prop width: Float?
+    prop height: Float?
+    prop padding: EdgeInsets?
+    prop margin: EdgeInsets?
+    prop color: Color?
+    prop decoration: BoxDecoration?
+    prop foregroundDecoration: BoxDecoration?
+    prop alignment: Alignment?
+    prop constraints: BoxConstraints?
+    prop transform: Matrix4?
+    prop transformAlignment: Alignment = Alignment.center
+    prop clipBehavior: Clip = Clip.none
+
+// ─── Row ─────────────────────────────────────────────────────────────────────
+widget Row
+    prop children: List<Widget> = []
+    prop mainAxisAlignment: MainAxisAlignment = MainAxisAlignment.start
+    prop mainAxisSize: MainAxisSize = MainAxisSize.max
+    prop crossAxisAlignment: CrossAxisAlignment = CrossAxisAlignment.center
+    prop textDirection: TextDirection?
+    prop verticalDirection: VerticalDirection = VerticalDirection.down
+    prop textBaseline: TextBaseline?
+    prop spacing: Float = 0.0
+
+// ─── Column ──────────────────────────────────────────────────────────────────
+widget Column
+    prop children: List<Widget> = []
+    prop mainAxisAlignment: MainAxisAlignment = MainAxisAlignment.start
+    prop mainAxisSize: MainAxisSize = MainAxisSize.max
+    prop crossAxisAlignment: CrossAxisAlignment = CrossAxisAlignment.center
+    prop textDirection: TextDirection?
+    prop verticalDirection: VerticalDirection = VerticalDirection.down
+    prop textBaseline: TextBaseline?
+    prop spacing: Float = 0.0
+
+// ─── Flex ─────────────────────────────────────────────────────────────────────
+widget Flex
+    required prop direction: Axis
+    prop children: List<Widget> = []
+    prop mainAxisAlignment: MainAxisAlignment = MainAxisAlignment.start
+    prop mainAxisSize: MainAxisSize = MainAxisSize.max
+    prop crossAxisAlignment: CrossAxisAlignment = CrossAxisAlignment.center
+    prop textDirection: TextDirection?
+    prop verticalDirection: VerticalDirection = VerticalDirection.down
+    prop textBaseline: TextBaseline?
+    prop clipBehavior: Clip = Clip.none
+    prop spacing: Float = 0.0
+
+// ─── Stack ───────────────────────────────────────────────────────────────────
+widget Stack
+    prop children: List<Widget> = []
+    prop alignment: AlignmentDirectional = AlignmentDirectional.topStart
+    prop textDirection: TextDirection?
+    prop fit: StackFit = StackFit.loose
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── IndexedStack ─────────────────────────────────────────────────────────────
+widget IndexedStack
+    prop children: List<Widget> = []
+    prop alignment: AlignmentDirectional = AlignmentDirectional.topStart
+    prop textDirection: TextDirection?
+    prop sizing: StackFit = StackFit.loose
+    prop index: Int = 0
+
+// ─── Positioned ──────────────────────────────────────────────────────────────
+widget Positioned
+    required prop child: Widget
+    prop left: Float?
+    prop top: Float?
+    prop right: Float?
+    prop bottom: Float?
+    prop width: Float?
+    prop height: Float?
+
+// ─── PositionedDirectional ───────────────────────────────────────────────────
+widget PositionedDirectional
+    required prop child: Widget
+    prop start: Float?
+    prop top: Float?
+    prop end: Float?
+    prop bottom: Float?
+    prop width: Float?
+    prop height: Float?
+
+// ─── Expanded ────────────────────────────────────────────────────────────────
+widget Expanded
+    required prop child: Widget
+    prop flex: Int = 1
+
+// ─── Flexible ────────────────────────────────────────────────────────────────
+widget Flexible
+    required prop child: Widget
+    prop flex: Int = 1
+    prop fit: FlexFit = FlexFit.loose
+
+// ─── Padding ─────────────────────────────────────────────────────────────────
+widget Padding
+    required prop padding: EdgeInsetsGeometry
+    prop child: Widget?
+
+// ─── Align ───────────────────────────────────────────────────────────────────
+widget Align
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop widthFactor: Float?
+    prop heightFactor: Float?
+    prop child: Widget?
+
+// ─── Center ──────────────────────────────────────────────────────────────────
+widget Center
+    prop widthFactor: Float?
+    prop heightFactor: Float?
+    prop child: Widget?
+
+// ─── SizedBox ────────────────────────────────────────────────────────────────
+widget SizedBox
+    prop width: Float?
+    prop height: Float?
+    prop child: Widget?
+
+// ─── ConstrainedBox ──────────────────────────────────────────────────────────
+widget ConstrainedBox
+    required prop constraints: BoxConstraints
+    prop child: Widget?
+
+// ─── UnconstrainedBox ────────────────────────────────────────────────────────
+widget UnconstrainedBox
+    prop constrainedAxis: Axis?
+    prop textDirection: TextDirection?
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop clipBehavior: Clip = Clip.none
+    prop child: Widget?
+
+// ─── OverflowBox ─────────────────────────────────────────────────────────────
+widget OverflowBox
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop minWidth: Float?
+    prop maxWidth: Float?
+    prop minHeight: Float?
+    prop maxHeight: Float?
+    prop fit: OverflowBoxFit = OverflowBoxFit.max
+    prop child: Widget?
+
+// ─── SizedOverflowBox ────────────────────────────────────────────────────────
+widget SizedOverflowBox
+    required prop size: Size
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop child: Widget?
+
+// ─── AspectRatio ─────────────────────────────────────────────────────────────
+widget AspectRatio
+    required prop aspectRatio: Float
+    prop child: Widget?
+
+// ─── FractionallySizedBox ────────────────────────────────────────────────────
+widget FractionallySizedBox
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop widthFactor: Float?
+    prop heightFactor: Float?
+    prop child: Widget?
+
+// ─── FittedBox ───────────────────────────────────────────────────────────────
+widget FittedBox
+    prop fit: BoxFit = BoxFit.contain
+    prop alignment: AlignmentGeometry = Alignment.center
+    prop clipBehavior: Clip = Clip.none
+    prop child: Widget?
+
+// ─── LimitedBox ──────────────────────────────────────────────────────────────
+widget LimitedBox
+    prop maxWidth: Float = Float.infinity
+    prop maxHeight: Float = Float.infinity
+    prop child: Widget?
+
+// ─── IntrinsicWidth ──────────────────────────────────────────────────────────
+widget IntrinsicWidth
+    prop stepWidth: Float?
+    prop stepHeight: Float?
+    prop child: Widget?
+
+// ─── IntrinsicHeight ─────────────────────────────────────────────────────────
+widget IntrinsicHeight
+    prop child: Widget?
+
+// ─── Baseline ────────────────────────────────────────────────────────────────
+widget Baseline
+    required prop baseline: Float
+    required prop baselineType: TextBaseline
+    prop child: Widget?
+
+// ─── Wrap ────────────────────────────────────────────────────────────────────
+widget Wrap
+    prop children: List<Widget> = []
+    prop direction: Axis = Axis.horizontal
+    prop alignment: WrapAlignment = WrapAlignment.start
+    prop spacing: Float = 0.0
+    prop runAlignment: WrapAlignment = WrapAlignment.start
+    prop runSpacing: Float = 0.0
+    prop crossAxisAlignment: WrapCrossAlignment = WrapCrossAlignment.start
+    prop textDirection: TextDirection?
+    prop verticalDirection: VerticalDirection = VerticalDirection.down
+    prop clipBehavior: Clip = Clip.none
+
+// ─── Flow ────────────────────────────────────────────────────────────────────
+widget Flow
+    required prop delegate: FlowDelegate
+    prop children: List<Widget> = []
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── Table ───────────────────────────────────────────────────────────────────
+widget Table
+    prop children: List<TableRow> = []
+    prop columnWidths: Map<Int, TableColumnWidth>?
+    prop defaultColumnWidth: TableColumnWidth = FlexColumnWidth(1.0)
+    prop textDirection: TextDirection?
+    prop border: TableBorder?
+    prop defaultVerticalAlignment: TableCellVerticalAlignment = TableCellVerticalAlignment.top
+    prop textBaseline: TextBaseline?
+
+// ─── TableCell ───────────────────────────────────────────────────────────────
+widget TableCell
+    required prop child: Widget
+    prop verticalAlignment: TableCellVerticalAlignment?
+
+// ─── CustomSingleChildLayout ─────────────────────────────────────────────────
+widget CustomSingleChildLayout
+    required prop delegate: SingleChildLayoutDelegate
+    prop child: Widget?
+
+// ─── CustomMultiChildLayout ──────────────────────────────────────────────────
+widget CustomMultiChildLayout
+    required prop delegate: MultiChildLayoutDelegate
+    prop children: List<Widget> = []
+
+// ─── LayoutId ────────────────────────────────────────────────────────────────
+widget LayoutId
+    required prop id: Object
+    required prop child: Widget
+
+// ─── LayoutBuilder ───────────────────────────────────────────────────────────
+widget LayoutBuilder
+    required event builder: Fn(BuildContext, BoxConstraints) -> Widget
+
+// ─── OrientationBuilder ──────────────────────────────────────────────────────
+widget OrientationBuilder
+    required event builder: Fn(BuildContext, Orientation) -> Widget
+
+// ─── SafeArea ────────────────────────────────────────────────────────────────
+widget SafeArea
+    required prop child: Widget
+    prop left: Bool = true
+    prop top: Bool = true
+    prop right: Bool = true
+    prop bottom: Bool = true
+    prop minimum: EdgeInsets = EdgeInsets.zero
+    prop maintainBottomViewPadding: Bool = false
+
+// ─── MediaQuery ──────────────────────────────────────────────────────────────
+widget MediaQuery
+    required prop data: MediaQueryData
+    required prop child: Widget
+
+// ─── Spacer ──────────────────────────────────────────────────────────────────
+widget Spacer
+    prop flex: Int = 1
+
+// ─── Divider ─────────────────────────────────────────────────────────────────
+widget Divider
+    prop height: Float?
+    prop thickness: Float?
+    prop indent: Float?
+    prop endIndent: Float?
+    prop color: Color?
+
+// ─── VerticalDivider ─────────────────────────────────────────────────────────
+widget VerticalDivider
+    prop width: Float?
+    prop thickness: Float?
+    prop indent: Float?
+    prop endIndent: Float?
+    prop color: Color?
+
+// ─── PhysicalModel ───────────────────────────────────────────────────────────
+widget PhysicalModel
+    required prop child: Widget
+    prop shape: BoxShape = BoxShape.rectangle
+    prop clipBehavior: Clip = Clip.none
+    prop borderRadius: BorderRadius?
+    prop elevation: Float = 0.0
+    prop color: Color = Colors.black
+    prop shadowColor: Color = Colors.black
+
+// ─── PhysicalShape ───────────────────────────────────────────────────────────
+widget PhysicalShape
+    required prop child: Widget
+    required prop clipper: CustomClipper<Path>
+    prop clipBehavior: Clip = Clip.none
+    prop elevation: Float = 0.0
+    prop color: Color = Colors.black
+    prop shadowColor: Color?
+
+// ─── Offstage ────────────────────────────────────────────────────────────────
+widget Offstage
+    prop offstage: Bool = true
+    prop child: Widget?
+
+// ─── Visibility ──────────────────────────────────────────────────────────────
+widget Visibility
+    required prop child: Widget
+    prop visible: Bool = true
+    prop replacement: Widget = SizedBox.shrink()
+    prop maintainState: Bool = false
+    prop maintainAnimation: Bool = false
+    prop maintainSize: Bool = false
+    prop maintainSemantics: Bool = false
+    prop maintainInteractivity: Bool = false
+
+// ─── Opacity ─────────────────────────────────────────────────────────────────
+widget Opacity
+    required prop opacity: Float
+    prop alwaysIncludeSemantics: Bool = false
+    prop child: Widget?
+
+// ─── OverflowBar ─────────────────────────────────────────────────────────────
+widget OverflowBar
+    prop children: List<Widget> = []
+    prop alignment: MainAxisAlignment = MainAxisAlignment.start
+    prop spacing: Float = 0.0
+    prop overflowAlignment: OverflowBarAlignment = OverflowBarAlignment.start
+    prop overflowDirection: VerticalDirection = VerticalDirection.down
+    prop overflowSpacing: Float = 0.0
+    prop textDirection: TextDirection?
+
+// ─── PreferredSize ───────────────────────────────────────────────────────────
+widget PreferredSize
+    required prop child: Widget
+    required prop preferredSize: Size
+
+// ─── ColoredBox ──────────────────────────────────────────────────────────────
+widget ColoredBox
+    required prop color: Color
+    prop child: Widget?
+
+// ─── DecoratedBox ────────────────────────────────────────────────────────────
+widget DecoratedBox
+    required prop decoration: Decoration
+    prop position: DecorationPosition = DecorationPosition.background
+    prop child: Widget?
+
+// ─── ConstraintsTransformBox ─────────────────────────────────────────────────
+widget ConstraintsTransformBox
+    prop child: Widget?
+    prop textDirection: TextDirection?
+    prop alignment: AlignmentGeometry = Alignment.center
+    required prop constraintsTransform: Fn(BoxConstraints) -> BoxConstraints
+    prop clipBehavior: Clip = Clip.none
+
+// ─── DisplayFeatureSubScreen ─────────────────────────────────────────────────
+widget DisplayFeatureSubScreen
+    required prop child: Widget
+    prop anchorPoint: Offset?
+
+// ─── ListBody ────────────────────────────────────────────────────────────────
+widget ListBody
+    prop children: List<Widget> = []
+    prop mainAxis: Axis = Axis.vertical
+    prop reverse: Bool = false
+
+// ─── Builder ─────────────────────────────────────────────────────────────────
+widget Builder
+    required event builder: Fn(BuildContext) -> Widget
+
+// ─── KeyedSubtree ────────────────────────────────────────────────────────────
+widget KeyedSubtree
+    required prop child: Widget
+
+// ─── StatefulBuilder ─────────────────────────────────────────────────────────
+widget StatefulBuilder
+    required event builder: Fn(BuildContext, StateSetter) -> Widget
+
+// ─── TwoDimensionalScrollView ────────────────────────────────────────────────
+widget TwoDimensionalScrollView
+    required prop delegate: TwoDimensionalChildDelegate
+    prop verticalDetails: ScrollableDetails = ScrollableDetails.vertical()
+    prop horizontalDetails: ScrollableDetails = ScrollableDetails.horizontal()
+    prop mainAxis: Axis = Axis.vertical
+    prop cacheExtent: Float?
+    prop diagonalDragBehavior: DiagonalDragBehavior = DiagonalDragBehavior.none
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── ViewAnchor ──────────────────────────────────────────────────────────────
+widget ViewAnchor
+    required prop child: Widget
+    prop view: Widget = SizedBox.shrink()
+
+// ─── View ────────────────────────────────────────────────────────────────────
+widget View
+    required prop view: FlutterView
+    prop deprecatedDoNotUseWillBeRemovedWithoutNoticePipelineOwner: PipelineOwner?
+    required prop child: Widget

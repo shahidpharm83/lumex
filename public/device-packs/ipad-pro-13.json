@@ -1,0 +1,22 @@
+{
+  "schema": "lumex-device-pack/1",
+  "id": "ipad-pro-13",
+  "name": "Apple iPad Pro 13",
+  "vendor": "Apple",
+  "group": "Tablet",
+  "category": "tablet",
+  "os": "ios",
+  "engine": "UIKit / iPadOS 26",
+  "display": { "width": 2064, "height": 2752, "dpr": 2, "refreshHz": 120, "colorDepth": 10 },
+  "viewport": { "width": 1032, "height": 1376 },
+  "chrome": {
+    "bezel": 10,
+    "radius": 28,
+    "statusBar": 28,
+    "navBar": 20,
+    "cutout": { "type": "hole", "shape": "circle", "x": 0.5, "y": 12, "size": 10 },
+    "safeArea": { "top": 40, "right": 24, "bottom": 24, "left": 24 }
+  },
+  "fold": 0,
+  "hinge": null
+}

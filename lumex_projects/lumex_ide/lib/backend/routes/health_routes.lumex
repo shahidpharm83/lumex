@@ -1,0 +1,18 @@
+module lumex_ide.backend.routes
+
+import "../config/json_util.lumex"
+
+pub fn health_json() -> String
+    return "{\"status\":\"healthy\"}"
+
+pub fn b_ready_json() -> String
+    return "{" + b_json_pair("status", "ready") + "," + b_json_pair("service", "lumex-ide-api") + "}"
+
+pub fn b_version_json() -> String
+    return "{" + b_json_pair("name", "lumex_ide") + "," + b_json_pair("version", "0.1.0") + "}"
+
+pub fn b_platform_health_json(platform: String, fps: Int) -> String
+    return "{" + b_json_pair("status", "healthy") + "," + b_json_pair("platform", platform) + "," + b_json_pair("fps_cap", str(fps)) + "}"
+
+pub fn b_health_route() -> String
+    return "GET /api/health"

@@ -1,0 +1,640 @@
+module lumex.widgets.core.advanced
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — ADVANCED / MISSING FLUTTER WIDGETS
+// Covers text selection, magnifiers, search, 2D scroll, overscroll,
+// reorderable lists, scaffold utilities, and other remaining Flutter 3.47 widgets.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── App & Root ───────────────────────────────────────────────────────────────
+
+widget RootWidget
+    required prop child: Widget
+
+widget ScaffoldMessenger
+    required prop child: Widget
+    prop key: GlobalKey<ScaffoldMessengerState>?
+
+// ─── Layout Utilities ─────────────────────────────────────────────────────────
+
+widget RotatedBox
+    required prop quarterTurns: Int
+    prop child: Widget?
+
+widget FractionalTranslation
+    required prop translation: Offset
+    prop transformHitTests: Bool = true
+    prop child: Widget?
+
+widget IgnoreBaseline
+    prop child: Widget?
+
+widget FlexibleSpaceBar
+    prop title: Widget?
+    prop background: Widget?
+    prop centerTitle: Bool?
+    prop titlePadding: EdgeInsets?
+    prop collapseMode: CollapseMode = CollapseMode.parallax
+    prop stretchModes: List<StretchMode> = [StretchMode.zoomBackground]
+    prop expandedTitleScale: Float = 1.5
+
+widget FlexibleSpaceBarSettings
+    required prop toolbarOpacity: Float
+    required prop minExtent: Float
+    required prop maxExtent: Float
+    required prop currentExtent: Float
+    prop isScrolledUnder: Bool?
+    prop hasLeading: Bool?
+    required prop child: Widget
+
+enum CollapseMode
+    Parallax
+    Pin
+    None
+
+enum StretchMode
+    ZoomBackground
+    BlurBackground
+    FadeTitle
+
+widget ConstrainedLayoutBuilder
+    required prop builder: Fn(BuildContext, BoxConstraints) -> Widget
+
+widget SizeChangedLayoutNotifier
+    prop child: Widget?
+
+widget AnnotatedRegion<T>
+    required prop value: T
+    required prop child: Widget
+    prop sized: Bool = true
+
+widget GridPaper
+    prop color: Color = Color(0x7FC3E8F3)
+    prop divisions: Float = 2.0
+    prop subdivisions: Float = 5.0
+    prop child: Widget?
+
+widget LookupBoundary
+    required prop child: Widget
+
+widget ViewCollection
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.deferToChild
+    prop children: List<Widget> = []
+
+// ─── Scroll Widgets ───────────────────────────────────────────────────────────
+
+widget ListWheelViewport
+    required prop itemExtent: Float
+    required prop delegate: ListWheelChildDelegate
+    prop controller: FixedExtentScrollController?
+    prop physics: ScrollPhysics?
+    prop diameterRatio: Float = 2.0
+    prop perspective: Float = 0.003
+    prop offAxisFraction: Float = 0.0
+    prop useMagnifier: Bool = false
+    prop magnification: Float = 1.0
+    prop overAndUnderCenterOpacity: Float = 1.0
+    prop squeeze: Float = 1.0
+    prop renderChildrenOutsideViewport: Bool = false
+
+widget TwoDimensionalScrollable
+    required prop horizontalDetails: ScrollableDetails
+    required prop verticalDetails: ScrollableDetails
+    required prop viewportBuilder: Fn(BuildContext, ViewportOffset, ViewportOffset) -> Widget
+    prop incrementCalculator: Fn(ScrollIncrementRequest) -> Float?
+    prop restorationId: String?
+    prop hitTestBehavior: HitTestBehavior = HitTestBehavior.opaque
+    prop excludeFromSemantics: Bool = false
+    prop diagonalDragBehavior: DiagonalDragBehavior = DiagonalDragBehavior.none
+
+widget TwoDimensionalViewport
+    required prop horizontalOffset: ViewportOffset
+    required prop horizontalAxisDirection: AxisDirection
+    required prop verticalOffset: ViewportOffset
+    required prop verticalAxisDirection: AxisDirection
+    required prop delegate: TwoDimensionalChildDelegate
+    required prop mainAxis: Axis
+    prop cacheExtent: Float?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+enum DiagonalDragBehavior
+    None
+    Free
+    WeightedEvent
+    WeightedContinuous
+    Automatic
+
+widget GlowingOverscrollIndicator
+    required prop child: Widget
+    required prop axisDirection: AxisDirection
+    prop showLeading: Bool = true
+    prop showTrailing: Bool = true
+    prop color: Color?
+
+widget StretchingOverscrollIndicator
+    required prop child: Widget
+    required prop axisDirection: AxisDirection
+    prop clipBehavior: Clip = Clip.hardEdge
+
+widget RawScrollbar
+    required prop child: Widget
+    prop controller: ScrollController?
+    prop thumbVisibility: Bool?
+    prop trackVisibility: Bool?
+    prop thickness: Float?
+    prop radius: Radius?
+    prop interactive: Bool?
+    prop notificationPredicate: Fn(ScrollNotification) -> Bool?
+    prop scrollbarOrientation: ScrollbarOrientation?
+    prop minThumbLength: Float = 18.0
+    prop mainAxisMargin: Float = 0.0
+    prop crossAxisMargin: Float = 0.0
+
+widget PrimaryScrollController
+    required prop child: Widget
+    prop controller: ScrollController?
+    prop automaticallyInheritForPlatforms: Set<TargetPlatform>?
+    prop scrollDirection: Axis = Axis.vertical
+
+widget DraggableScrollableActuator
+    required prop child: Widget
+
+// ─── Reorderable List ─────────────────────────────────────────────────────────
+
+widget ReorderableList
+    required prop itemCount: Int
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget
+    required prop onReorder: Fn(Int, Int) -> Void
+    prop onReorderStart: Fn(Int) -> Void?
+    prop onReorderEnd: Fn(Int) -> Void?
+    prop itemExtent: Float?
+    prop itemExtentBuilder: Fn(Int, SliverLayoutDimensions) -> Float?
+    prop prototypeItem: Widget?
+    prop proxyDecorator: Fn(Widget, Int, Animation<Float>) -> Widget?
+    prop padding: EdgeInsets?
+    prop scrollDirection: Axis = Axis.vertical
+    prop reverse: Bool = false
+    prop controller: ScrollController?
+    prop primary: Bool?
+    prop physics: ScrollPhysics?
+    prop shrinkWrap: Bool = false
+    prop anchor: Float = 0.0
+    prop cacheExtent: Float?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual
+    prop restorationId: String?
+    prop clipBehavior: Clip = Clip.hardEdge
+
+widget ReorderableDragStartListener
+    required prop child: Widget
+    required prop index: Int
+    prop enabled: Bool = true
+
+widget ReorderableDelayedDragStartListener
+    required prop child: Widget
+    required prop index: Int
+    prop delay: Duration = kLongPressTimeout
+    prop enabled: Bool = true
+
+// ─── Search Widgets ───────────────────────────────────────────────────────────
+
+widget SearchBar
+    prop controller: SearchController?
+    prop focusNode: FocusNode?
+    prop hintText: String?
+    prop leading: Widget?
+    prop trailing: List<Widget>?
+    prop elevation: WidgetStateProperty<Float>?
+    prop backgroundColor: WidgetStateProperty<Color>?
+    prop shadowColor: WidgetStateProperty<Color>?
+    prop surfaceTintColor: WidgetStateProperty<Color>?
+    prop overlayColor: WidgetStateProperty<Color>?
+    prop side: WidgetStateProperty<BorderSide>?
+    prop shape: WidgetStateProperty<OutlinedBorder>?
+    prop padding: WidgetStateProperty<EdgeInsets>?
+    prop textStyle: WidgetStateProperty<TextStyle>?
+    prop hintStyle: WidgetStateProperty<TextStyle>?
+    prop textCapitalization: TextCapitalization = TextCapitalization.none
+    prop enabled: Bool = true
+    prop autoFocus: Bool = false
+    prop textInputAction: TextInputAction?
+    prop keyboardType: TextInputType?
+    event onChanged: Fn(String) -> Void?
+    event onSubmitted: Fn(String) -> Void?
+    event onTap: Fn() -> Void?
+    event onTapOutside: Fn(PointerDownEvent) -> Void?
+
+widget SearchAnchor
+    required prop builder: Fn(BuildContext, SearchController) -> Widget
+    required prop suggestionsBuilder: Fn(BuildContext, SearchController) -> List<Widget>
+    prop controller: SearchController?
+    prop searchController: SearchController?
+    prop isFullScreen: Bool?
+    prop viewOnChanged: Fn(String) -> Void?
+    prop viewOnSubmitted: Fn(String) -> Void?
+    prop viewOnOpen: Fn() -> Void?
+    prop viewOnClose: Fn() -> Void?
+    prop dividerColor: Color?
+    prop viewBackgroundColor: Color?
+    prop viewElevation: Float?
+    prop viewSurfaceTintColor: Color?
+    prop viewSide: BorderSide?
+    prop viewShape: OutlinedBorder?
+    prop headerTextStyle: TextStyle?
+    prop headerHintStyle: TextStyle?
+    prop viewConstraints: BoxConstraints?
+    prop textCapitalization: TextCapitalization = TextCapitalization.none
+    prop viewHintText: String?
+    prop viewLeading: Widget?
+    prop viewTrailingActions: List<Widget>?
+    prop keyboardType: TextInputType?
+    prop textInputAction: TextInputAction?
+
+// ─── Drawer ───────────────────────────────────────────────────────────────────
+
+widget DrawerController
+    required prop child: Widget
+    required prop alignment: DrawerAlignment
+    prop isDrawerOpen: Bool = false
+    prop drawerCallback: Fn(Bool) -> Void?
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop scrimColor: Color?
+    prop edgeDragWidth: Float?
+    prop enableOpenDragGesture: Bool = true
+
+// ─── Dropdown ─────────────────────────────────────────────────────────────────
+
+widget DropdownMenuItem<T>
+    required prop value: T
+    required prop child: Widget
+    prop enabled: Bool = true
+    prop alignment: AlignmentGeometry = AlignmentDirectional.centerStart
+    event onTap: Fn() -> Void?
+
+widget DropdownButtonHideUnderline
+    required prop child: Widget
+
+// ─── Focus & Actions ─────────────────────────────────────────────────────────
+
+widget FocusableActionDetector
+    prop enabled: Bool = true
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop shortcuts: Map<ShortcutActivator, Intent>?
+    prop actions: Map<Type, Action>?
+    prop onShowFocusHighlight: Fn(Bool) -> Void?
+    prop onShowHoverHighlight: Fn(Bool) -> Void?
+    prop onFocusChange: Fn(Bool) -> Void?
+    prop mouseCursor: MouseCursor = MouseCursor.defer
+    prop child: Widget?
+
+widget CallbackShortcuts
+    required prop bindings: Map<ShortcutActivator, Fn() -> Void>
+    required prop child: Widget
+
+widget DefaultTextEditingShortcuts
+    required prop child: Widget
+
+widget ShortcutRegistrar
+    required prop child: Widget
+
+widget AutofillGroup
+    required prop child: Widget
+    prop onDisposeAction: AutofillContextAction = AutofillContextAction.commit
+
+enum AutofillContextAction
+    Commit
+    Cancel
+
+// ─── Text Selection Tools ────────────────────────────────────────────────────
+
+widget AdaptiveTextSelectionToolbar
+    required prop anchors: TextSelectionToolbarAnchors
+    prop buttonItems: List<ContextMenuButtonItem>?
+    prop children: List<Widget>?
+
+widget DesktopTextSelectionToolbar
+    required prop anchor: Offset
+    required prop children: List<Widget>
+
+widget DesktopTextSelectionToolbarButton
+    required prop child: Widget
+    prop onPressed: Fn() -> Void?
+
+widget TextSelectionToolbar
+    required prop anchorAbove: Offset
+    required prop anchorBelow: Offset
+    required prop children: List<Widget>
+
+widget TextSelectionToolbarTextButton
+    required prop child: Widget
+    prop padding: EdgeInsets?
+    prop onPressed: Fn() -> Void?
+    prop alignment: Alignment?
+
+widget TextSelectionGestureDetector
+    required prop child: Widget
+    prop onTapDown: Fn(TapDownDetails) -> Void?
+    prop onForcePressStart: Fn(ForcePressDetails) -> Void?
+    prop onForcePressEnd: Fn(ForcePressDetails) -> Void?
+    prop onSecondaryTap: Fn() -> Void?
+    prop onSecondaryTapDown: Fn(TapDownDetails) -> Void?
+    prop onSingleTapUp: Fn(TapUpDetails) -> Void?
+    prop onSingleTapCancel: Fn() -> Void?
+    prop onSingleLongTapStart: Fn(LongPressStartDetails) -> Void?
+    prop onSingleLongTapMoveUpdate: Fn(LongPressMoveUpdateDetails) -> Void?
+    prop onSingleLongTapEnd: Fn(LongPressEndDetails) -> Void?
+    prop onDoubleTapDown: Fn(TapDownDetails) -> Void?
+    prop onTripleTapDown: Fn(TapDownDetails) -> Void?
+    prop onDragSelectionStart: Fn(DragStartDetails) -> Void?
+    prop onDragSelectionUpdate: Fn(DragUpdateDetails) -> Void?
+    prop onDragSelectionEnd: Fn(DragEndDetails) -> Void?
+    prop behavior: HitTestBehavior?
+
+widget TextFieldTapRegion
+    required prop child: Widget
+    prop groupId: Object = EditableText
+    prop consumeOutsideTaps: Bool = false
+    prop onTapOutside: Fn(PointerDownEvent) -> Void?
+    prop onTapInside: Fn(PointerDownEvent) -> Void?
+
+widget SpellCheckSuggestionsToolbar
+    required prop anchors: TextSelectionToolbarAnchors
+    required prop buttonItems: List<ContextMenuButtonItem>
+
+// ─── Magnifiers ───────────────────────────────────────────────────────────────
+
+widget Magnifier
+    required prop controller: MagnifierController
+    prop additionalFocalPointOffset: Offset = Offset.zero
+    prop borderRadius: BorderRadius = BorderRadius.zero
+    prop filmColor: Color = Color(0x00FFFFFF)
+    prop shadows: List<BoxShadow> = []
+    prop size: Size = Size(77.37, 37.9)
+    prop shape: ShapeBorder?
+
+widget RawMagnifier
+    required prop size: Size
+    prop controller: MagnifierController?
+    prop additionalFocalPointOffset: Offset = Offset.zero
+    prop decoration: MagnifierDecoration?
+    prop child: Widget?
+
+widget TextMagnifier
+    required prop magnifierInfo: ValueNotifier<MagnifierInfo>
+
+// ─── Autocomplete ─────────────────────────────────────────────────────────────
+
+widget RawAutocomplete<T>
+    required prop optionsViewBuilder: Fn(BuildContext, Fn(T) -> Void, Iterable<T>) -> Widget
+    required prop optionsBuilder: Fn(TextEditingValue) -> FutureOr<Iterable<T>>
+    prop fieldViewBuilder: Fn(BuildContext, TextEditingController, FocusNode, Fn() -> Void) -> Widget?
+    prop focusNode: FocusNode?
+    prop textEditingController: TextEditingController?
+    prop initialValue: TextEditingValue?
+    prop displayStringForOption: Fn(T) -> String?
+    prop onSelected: Fn(T) -> Void?
+    prop optionsViewOpenDirection: OptionsViewOpenDirection = OptionsViewOpenDirection.down
+    prop fieldViewKey: GlobalKey?
+
+enum OptionsViewOpenDirection
+    Up
+    Down
+
+widget AutocompleteHighlightedOption
+    required prop highlightIndexNotifier: ValueNotifier<Int>
+    required prop child: Widget
+
+// ─── Chips ────────────────────────────────────────────────────────────────────
+
+widget RawChip
+    required prop label: Widget
+    prop avatar: Widget?
+    prop labelStyle: TextStyle?
+    prop labelPadding: EdgeInsets?
+    prop deleteIcon: Widget?
+    prop onDeleted: Fn() -> Void?
+    prop deleteIconColor: Color?
+    prop useDeleteButtonTooltip: Bool = true
+    prop deleteButtonTooltipMessage: String?
+    prop onPressed: Fn() -> Void?
+    prop onLongPress: Fn() -> Void?
+    prop onHover: Fn(Bool) -> Void?
+    prop onFocusChange: Fn(Bool) -> Void?
+    prop pressElevation: Float?
+    prop selected: Bool = false
+    prop isEnabled: Bool = true
+    prop disabledColor: Color?
+    prop selectedColor: Color?
+    prop tooltip: String?
+    prop side: BorderSide?
+    prop shape: OutlinedBorder?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop backgroundColor: Color?
+    prop padding: EdgeInsets?
+    prop visualDensity: VisualDensity?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop iconTheme: IconThemeData?
+    prop selectedShadowColor: Color?
+    prop showCheckmark: Bool?
+    prop checkmarkColor: Color?
+    prop avatarBorder: ShapeBorder = CircleBorder()
+    prop chipAnimationStyle: ChipAnimationStyle?
+
+// ─── Buttons ──────────────────────────────────────────────────────────────────
+
+widget RawMaterialButton
+    required prop onPressed: Fn() -> Void?
+    prop onLongPress: Fn() -> Void?
+    prop onHighlightChanged: Fn(Bool) -> Void?
+    prop textStyle: TextStyle?
+    prop fillColor: Color?
+    prop focusColor: Color?
+    prop hoverColor: Color?
+    prop highlightColor: Color?
+    prop splashColor: Color?
+    prop elevation: Float = 2.0
+    prop focusElevation: Float = 4.0
+    prop hoverElevation: Float = 4.0
+    prop highlightElevation: Float = 8.0
+    prop disabledElevation: Float = 0.0
+    prop padding: EdgeInsets = EdgeInsets.zero
+    prop visualDensity: VisualDensity = VisualDensity.standard
+    prop constraints: BoxConstraints = BoxConstraints(minWidth: 88.0, minHeight: 36.0)
+    prop shape: ShapeBorder = RoundedRectangleBorder()
+    prop animationDuration: Duration = kThemeChangeDuration
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop autofocus: Bool = false
+    prop child: Widget?
+    prop materialTapTargetSize: MaterialTapTargetSize?
+    prop mouseCursor: MouseCursor?
+    prop enableFeedback: Bool = true
+
+widget RawGestureDetector
+    prop child: Widget?
+    prop gestures: Map<Type, GestureRecognizerFactory> = {}
+    prop behavior: HitTestBehavior?
+    prop excludeFromSemantics: Bool = false
+    prop semantics: SemanticsGestureDelegate?
+
+widget RawKeyboardListener
+    required prop focusNode: FocusNode
+    required prop child: Widget
+    prop autofocus: Bool = false
+    prop includeSemantics: Bool = true
+    event onKey: Fn(RawKeyEvent) -> Void?
+
+// ─── Navigation Widgets ───────────────────────────────────────────────────────
+
+widget NavigationIndicator
+    prop animation: Animation<Float>?
+    prop color: Color?
+    prop width: Float = 64.0
+    prop height: Float = 32.0
+    prop borderRadius: BorderRadius = BorderRadius.all(Radius.circular(16.0))
+    prop shape: ShapeBorder?
+
+widget HeroControllerScope
+    required prop child: Widget
+    prop controller: HeroController?
+
+// ─── Menus ────────────────────────────────────────────────────────────────────
+
+widget PopupMenuEntry<T>
+    prop height: Float = kMinInteractiveDimension
+
+widget MenuAcceleratorCallbackBinding
+    required prop child: Widget
+    prop shortcut: MenuSerializableShortcut?
+    prop onInvoke: Fn() -> Void?
+
+// ─── Buttons / Icons ─────────────────────────────────────────────────────────
+
+widget BackButtonIcon
+
+widget CloseButtonIcon
+
+widget DrawerButtonIcon
+
+widget EndDrawerButtonIcon
+
+widget ExpandIcon
+    required prop isExpanded: Bool
+    prop size: Float = 24.0
+    prop color: Color?
+    prop disabledColor: Color?
+    prop padding: EdgeInsets = EdgeInsets.all(8.0)
+    event onPressed: Fn(Bool) -> Void?
+
+widget TabPageSelectorIndicator
+    prop backgroundColor: Color?
+    prop borderColor: Color?
+    prop size: Float = 12.0
+    prop borderStyle: BorderStyle = BorderStyle.solid
+
+widget TableRowInkWell
+    prop child: Widget?
+    prop onTap: Fn() -> Void?
+    prop onDoubleTap: Fn() -> Void?
+    prop onLongPress: Fn() -> Void?
+    prop overlayColor: WidgetStateProperty<Color>?
+
+// ─── Restoration ──────────────────────────────────────────────────────────────
+
+widget RootRestorationScope
+    required prop restorationId: String
+    required prop child: Widget
+
+// ─── Selection & Clipboard ───────────────────────────────────────────────────
+
+widget SelectionRegistrarScope
+    required prop registrar: SelectionRegistrar
+    required prop child: Widget
+
+widget SharedAppData
+    required prop child: Widget
+
+// ─── Overlay & Barrier ───────────────────────────────────────────────────────
+
+widget ModalBarrier
+    prop color: Color?
+    prop dismissible: Bool = true
+    prop semanticsLabel: String?
+    prop barrierSemanticsDismissible: Bool = true
+    prop onDismiss: Fn() -> Void?
+
+// ─── Page Storage ─────────────────────────────────────────────────────────────
+
+widget PageStorage
+    required prop bucket: PageStorageBucket
+    required prop child: Widget
+
+// ─── Undo ─────────────────────────────────────────────────────────────────────
+
+widget UndoHistory<T>
+    required prop value: ValueNotifier<T>
+    required prop onTriggered: Fn(T) -> Void
+    required prop focusNode: FocusNode
+    required prop child: Widget
+    prop controller: UndoHistoryController?
+
+// ─── Focus Traversal ──────────────────────────────────────────────────────────
+
+widget ExcludeFocusTraversal
+    prop excluding: Bool = true
+    prop child: Widget?
+
+// ─── Debug ────────────────────────────────────────────────────────────────────
+
+widget WidgetInspector
+    required prop child: Widget
+    prop selectButtonBuilder: Fn(BuildContext, Fn() -> Void)? -> Widget
+
+widget ErrorWidget
+    prop message: String = ""
+    prop error: FlutterError?
+
+// ─── Sliver Extras ───────────────────────────────────────────────────────────
+
+widget DecoratedSliver
+    required prop sliver: Widget
+    required prop decoration: Decoration
+    prop position: DecorationPosition = DecorationPosition.background
+
+// ─── MetaData ─────────────────────────────────────────────────────────────────
+
+widget MetaData
+    prop metaData: Object?
+    prop behavior: HitTestBehavior = HitTestBehavior.deferToChild
+    prop child: Widget?
+
+// ─── Tooltip ──────────────────────────────────────────────────────────────────
+
+widget TooltipVisibility
+    required prop visible: Bool
+    required prop child: Widget
+
+// ─── Composited Transform ────────────────────────────────────────────────────
+
+widget CompositedTransformTarget
+    required prop link: LayerLink
+    prop child: Widget?
+
+// Deprecated in Flutter 3.x — use PopScope instead.
+widget WillPopScope
+    required prop child: Widget
+    required prop onWillPop: Fn() -> Future<Bool>
+
+widget CompositedTransformFollower
+    required prop link: LayerLink
+    prop showWhenUnlinked: Bool = true
+    prop offset: Offset = Offset.zero
+    prop targetAnchor: Alignment = Alignment.topLeft
+    prop followerAnchor: Alignment = Alignment.topLeft
+    prop child: Widget?

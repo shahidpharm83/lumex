@@ -1,0 +1,1311 @@
+================================================================================
+UI WIDGETS REFERENCE: PROPERTIES & EVENTS (REQUIRED VS. OPTIONAL)
+================================================================================
+Note: In Dart/Flutter, `key` is an optional named parameter on almost all widgets.
+Passing `null` to required `onPressed` or `onChanged` callbacks renders the widget
+in its disabled state.
+
+--------------------------------------------------------------------------------
+1. NEW & NOTABLE IN FLUTTER 3.47
+--------------------------------------------------------------------------------
+- @Preview (package:flutter/widget_previews.dart) [Stable in 3.47]
+  Required Props : (None - works on public widgets/functions with 0 required args)
+  Optional Props : name, size, textScaleFactor, theme (PreviewThemeData), wrapper, brightness
+  Required Events: (None)
+  Optional Events: (None)
+
+- MaterialUiCompatibilityBridge (package:material_ui/material_ui.dart)
+  Required Props : child
+  Optional Props : (None)
+  Required Events: (None)
+  Optional Events: (None)
+
+- FlViewRenderer (Linux Desktop Renderer Widget)
+  Required Props : viewId
+  Optional Props : (None)
+  Required Events: (None)
+  Optional Events: (None)
+
+- SelectableRegion (Updated in 3.47 with automatic shortcut menu dismissal)
+  Required Props : focusNode, selectionControls, child
+  Optional Props : contextMenuBuilder, magnifierConfiguration
+  Required Events: (None)
+  Optional Events: onSelectionChanged
+
+--------------------------------------------------------------------------------
+2. CORE STYLE-NEUTRAL WIDGETS (package:flutter/widgets.dart)
+--------------------------------------------------------------------------------
+=== 2.1 Layout, Sizing & Positioning ===
+
+- Container
+  Required Props : (None)
+  Optional Props : child, width, height, padding, margin, color, decoration,
+                   foregroundDecoration, alignment, constraints, transform,
+                   transformAlignment, clipBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- Row / Column
+  Required Props : (None - children defaults to const <Widget>[])
+  Optional Props : children, mainAxisAlignment, crossAxisAlignment, mainAxisSize,
+                   textDirection, verticalDirection, textBaseline, spacing
+  Required Events: (None)
+  Optional Events: (None)
+
+- Flex
+  Required Props : direction
+  Optional Props : children, mainAxisAlignment, crossAxisAlignment, mainAxisSize,
+                   textDirection, verticalDirection, textBaseline, clipBehavior, spacing
+  Required Events: (None)
+  Optional Events: (None)
+
+- Stack
+  Required Props : (None)
+  Optional Props : children, alignment, textDirection, fit, clipBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- IndexedStack
+  Required Props : (None)
+  Optional Props : children, alignment, textDirection, sizing, index
+  Required Events: (None)
+  Optional Events: (None)
+
+- Positioned
+  Required Props : child
+  Optional Props : left, top, right, bottom, width, height
+  Required Events: (None)
+  Optional Events: (None)
+
+- PositionedDirectional
+  Required Props : child
+  Optional Props : start, end, top, bottom, width, height
+  Required Events: (None)
+  Optional Events: (None)
+
+- Expanded
+  Required Props : child
+  Optional Props : flex
+  Required Events: (None)
+  Optional Events: (None)
+
+- Flexible
+  Required Props : child
+  Optional Props : flex, fit
+  Required Events: (None)
+  Optional Events: (None)
+
+- Padding
+  Required Props : padding
+  Optional Props : child
+  Required Events: (None)
+  Optional Events: (None)
+
+- Align / Center
+  Required Props : (None)
+  Optional Props : child, alignment (Align), widthFactor, heightFactor
+  Required Events: (None)
+  Optional Events: (None)
+
+- SizedBox
+  Required Props : (None)
+  Optional Props : child, width, height
+  Required Events: (None)
+  Optional Events: (None)
+
+- ConstrainedBox
+  Required Props : constraints
+  Optional Props : child
+  Required Events: (None)
+  Optional Events: (None)
+
+- UnconstrainedBox / OverflowBox / SizedOverflowBox
+  Required Props : size (SizedOverflowBox only)
+  Optional Props : child, alignment, constrainedAxis, minWidth, maxWidth, minHeight, maxHeight
+  Required Events: (None)
+  Optional Events: (None)
+
+- AspectRatio
+  Required Props : aspectRatio
+  Optional Props : child
+  Required Events: (None)
+  Optional Events: (None)
+
+- FractionallySizedBox
+  Required Props : (None)
+  Optional Props : child, alignment, widthFactor, heightFactor
+  Required Events: (None)
+  Optional Events: (None)
+
+- FittedBox
+  Required Props : (None)
+  Optional Props : child, fit, alignment, clipBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- LimitedBox
+  Required Props : (None)
+  Optional Props : child, maxWidth, maxHeight
+  Required Events: (None)
+  Optional Events: (None)
+
+- IntrinsicWidth / IntrinsicHeight
+  Required Props : (None)
+  Optional Props : child, stepWidth (IntrinsicWidth), stepHeight (IntrinsicWidth)
+  Required Events: (None)
+  Optional Events: (None)
+
+- Baseline
+  Required Props : baseline, baselineType
+  Optional Props : child
+  Required Events: (None)
+  Optional Events: (None)
+
+- Wrap
+  Required Props : (None)
+  Optional Props : children, direction, alignment, spacing, runAlignment, runSpacing,
+                   crossAxisAlignment, textDirection, verticalDirection, clipBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- Flow
+  Required Props : delegate (FlowDelegate)
+  Optional Props : children, clipBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- Table
+  Required Props : (None)
+  Optional Props : children (List<TableRow>), columnWidths, defaultColumnWidth,
+                   textDirection, border, defaultVerticalAlignment, textBaseline
+  Required Events: (None)
+  Optional Events: (None)
+
+- CustomSingleChildLayout / CustomMultiChildLayout
+  Required Props : delegate
+  Optional Props : child (SingleChild), children (MultiChild)
+  Required Events: (None)
+  Optional Events: (None)
+
+- LayoutBuilder
+  Required Props : (None)
+  Optional Props : (None)
+  Required Events: builder (BuildContext, BoxConstraints)
+  Optional Events: (None)
+
+- OrientationBuilder
+  Required Props : (None)
+  Optional Props : (None)
+  Required Events: builder (BuildContext, Orientation)
+  Optional Events: (None)
+
+- SafeArea / SliverSafeArea
+  Required Props : child (SafeArea), sliver (SliverSafeArea)
+  Optional Props : left, top, right, bottom, minimum, maintainBottomViewPadding
+  Required Events: (None)
+  Optional Events: (None)
+
+- MediaQuery
+  Required Props : data (MediaQueryData), child
+  Optional Props : (None)
+  Required Events: (None)
+  Optional Events: (None)
+
+- Spacer
+  Required Props : (None)
+  Optional Props : flex
+  Required Events: (None)
+  Optional Events: (None)
+
+=== 2.2 Text, Typography, Images & Visual Effects ===
+
+- Text
+  Required Props : data (positional String)
+  Optional Props : style, strutStyle, textAlign, textDirection, locale, softWrap,
+                   overflow, textScaler, maxLines, semanticsLabel, textWidthBasis,
+                   textHeightBehavior, selectionColor
+  Required Events: (None)
+  Optional Events: (None)
+
+- RichText
+  Required Props : text (InlineSpan / TextSpan)
+  Optional Props : textAlign, textDirection, softWrap, overflow, textScaler, maxLines,
+                   locale, strutStyle, textWidthBasis, textHeightBehavior,
+                   selectionRegistrar, selectionColor
+  Required Events: (None)
+  Optional Events: TapGestureRecognizer (attached inside TextSpan.recognizer)
+
+- DefaultTextStyle
+  Required Props : style, child
+  Optional Props : textAlign, softWrap, overflow, maxLines, textWidthBasis, textHeightBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- EditableText
+  Required Props : controller, focusNode, style, cursorColor, backgroundCursorColor
+  Optional Props : obscureText, keyboardType, maxLines, minLines, readOnly, autofocus,
+                   textAlign, textDirection, autocorrect, enableSuggestions
+  Required Events: (None)
+  Optional Events: onChanged, onSubmitted, onEditingComplete, onSelectionChanged,
+                   onSelectionHandleTapped, onAppPrivateCommand
+
+- Image (Default Constructor)
+  Required Props : image (ImageProvider)
+  Optional Props : width, height, color, opacity, colorBlendMode, fit, alignment,
+                   repeat, centerSlice, matchTextDirection, gaplessPlayback,
+                   isAntiAlias, filterQuality, semanticLabel, excludeFromSemantics
+  Required Events: (None)
+  Optional Events: frameBuilder, loadingBuilder, errorBuilder
+
+- Icon
+  Required Props : icon (positional IconData?)
+  Optional Props : size, fill, weight, grade, opticalSize, color, shadows,
+                   semanticLabel, textDirection, applyTextScaling
+  Required Events: (None)
+  Optional Events: (None)
+
+- Opacity
+  Required Props : opacity
+  Optional Props : child, alwaysIncludeSemantics
+  Required Events: (None)
+  Optional Events: (None)
+
+- DecoratedBox
+  Required Props : decoration
+  Optional Props : child, position
+  Required Events: (None)
+  Optional Events: (None)
+
+- Transform
+  Required Props : transform (Matrix4)
+  Optional Props : child, origin, alignment, transformHitTests, filterQuality
+  Required Events: (None)
+  Optional Events: (None)
+
+- RotatedBox
+  Required Props : quarterTurns
+  Optional Props : child
+  Required Events: (None)
+  Optional Events: (None)
+
+- ClipRect / ClipRRect / ClipOval / ClipPath
+  Required Props : (None)
+  Optional Props : child, borderRadius (ClipRRect), clipper, clipBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- BackdropFilter / ImageFilter
+  Required Props : filter (ImageFilter)
+  Optional Props : child, blendMode
+  Required Events: (None)
+  Optional Events: (None)
+
+- CustomPaint
+  Required Props : (None)
+  Optional Props : painter, foregroundPainter, size, isComplex, willChange, child
+  Required Events: (None)
+  Optional Events: (None)
+
+- ShaderMask
+  Required Props : (None)
+  Optional Props : child, blendMode
+  Required Events: shaderCallback (Rect -> Shader)
+  Optional Events: (None)
+
+- ColorFiltered
+  Required Props : colorFilter
+  Optional Props : child
+  Required Events: (None)
+  Optional Events: (None)
+
+- Visibility / Offstage
+  Required Props : child
+  Optional Props : visible (Visibility), offstage (Offstage), replacement,
+                   maintainState, maintainAnimation, maintainSize, maintainSemantics,
+                   maintainInteractivity
+  Required Events: (None)
+  Optional Events: (None)
+
+=== 2.3 Scrolling, Lists, Grids & Slivers ===
+
+- ListView (Default & .builder)
+  Required Props : (None)
+  Optional Props : children (default), itemCount (builder), scrollDirection, reverse,
+                   controller, primary, physics, shrinkWrap, padding, itemExtent,
+                   prototypeItem, cacheExtent, semanticChildCount, keyboardDismissBehavior
+  Required Events: itemBuilder (required for ListView.builder only)
+  Optional Events: findChildIndexCallback
+
+- GridView (Default & .builder)
+  Required Props : gridDelegate (SliverGridDelegate)
+  Optional Props : children (default), itemCount (builder), scrollDirection, reverse,
+                   controller, primary, physics, shrinkWrap, padding, cacheExtent
+  Required Events: itemBuilder (required for GridView.builder only)
+  Optional Events: findChildIndexCallback
+
+- SingleChildScrollView
+  Required Props : (None)
+  Optional Props : child, scrollDirection, reverse, padding, primary, physics,
+                   controller, dragStartBehavior, clipBehavior, keyboardDismissBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- PageView (Default & .builder)
+  Required Props : (None)
+  Optional Props : children (default), itemCount (builder), scrollDirection, reverse,
+                   controller, physics, pageSnapping, allowImplicitScrolling, padEnds
+  Required Events: itemBuilder (required for PageView.builder only)
+  Optional Events: onPageChanged
+
+- ListWheelScrollView
+  Required Props : itemExtent, children
+  Optional Props : controller, physics, diameterRatio, perspective, offAxisFraction,
+                   useMagnifier, magnification, overAndUnderCenterOpacity, squeeze
+  Required Events: (None)
+  Optional Events: onSelectedItemChanged
+
+- CustomScrollView
+  Required Props : (None)
+  Optional Props : slivers (List<Widget>), scrollDirection, reverse, controller,
+                   primary, physics, shrinkWrap, center, anchor, cacheExtent
+  Required Events: (None)
+  Optional Events: (None)
+
+- NestedScrollView
+  Required Props : body
+  Optional Props : controller, scrollDirection, reverse, physics, floatHeaderSlivers
+  Required Events: headerSliverBuilder
+  Optional Events: (None)
+
+- SliverList / SliverFixedExtentList / SliverPrototypeExtentList
+  Required Props : delegate (SliverChildDelegate), itemExtent (FixedExtent),
+                   prototypeItem (PrototypeExtent)
+  Optional Props : (None)
+  Required Events: (None)
+  Optional Events: (None)
+
+- SliverGrid
+  Required Props : delegate (SliverChildDelegate), gridDelegate (SliverGridDelegate)
+  Optional Props : (None)
+  Required Events: (None)
+  Optional Events: (None)
+
+- SliverToBoxAdapter
+  Required Props : (None)
+  Optional Props : child
+  Required Events: (None)
+  Optional Events: (None)
+
+- SliverPadding
+  Required Props : padding
+  Optional Props : sliver
+  Required Events: (None)
+  Optional Events: (None)
+
+- SliverPersistentHeader
+  Required Props : delegate (SliverPersistentHeaderDelegate)
+  Optional Props : pinned, floating
+  Required Events: (None)
+  Optional Events: (None)
+
+- SliverFillRemaining / SliverFillViewport
+  Required Props : delegate (SliverFillViewport)
+  Optional Props : child (SliverFillRemaining), hasScrollBody, fillOverscroll,
+                   viewportFraction (SliverFillViewport)
+  Required Events: (None)
+  Optional Events: (None)
+
+- Scrollbar (RawScrollbar)
+  Required Props : child
+  Optional Props : controller, thumbVisibility, trackVisibility, thickness, radius,
+                   interactive, scrollbarOrientation
+  Required Events: (None)
+  Optional Events: notificationPredicate
+
+- NotificationListener<T extends Notification>
+  Required Props : child
+  Optional Props : (None)
+  Required Events: (None)
+  Optional Events: onNotification
+
+- InteractiveViewer
+  Required Props : child
+  Optional Props : clipBehavior, panAxis, boundaryMargin, constrained, maxScale,
+                   minScale, panEnabled, scaleEnabled, transformationController
+  Required Events: (None)
+  Optional Events: onInteractionStart, onInteractionUpdate, onInteractionEnd
+
+=== 2.4 Gestures, Focus, Drag & Drop ===
+
+- GestureDetector
+  Required Props : (None)
+  Optional Props : child, behavior, excludeFromSemantics, dragStartBehavior,
+                   trackpadScrollCausesScale
+  Required Events: (None)
+  Optional Events: onTap, onTapDown, onTapUp, onTapCancel, onSecondaryTap,
+                   onDoubleTap, onLongPress, onLongPressStart, onLongPressMoveUpdate,
+                   onLongPressEnd, onVerticalDragStart, onVerticalDragUpdate,
+                   onVerticalDragEnd, onHorizontalDragStart, onHorizontalDragUpdate,
+                   onHorizontalDragEnd, onPanStart, onPanUpdate, onPanEnd,
+                   onScaleStart, onScaleUpdate, onScaleEnd, onForcePressStart
+
+- Listener
+  Required Props : (None)
+  Optional Props : child, behavior
+  Required Events: (None)
+  Optional Events: onPointerDown, onPointerMove, onPointerUp, onPointerHover,
+                   onPointerCancel, onPointerPanZoomStart, onPointerPanZoomUpdate,
+                   onPointerPanZoomEnd, onPointerSignal
+
+- MouseRegion
+  Required Props : (None)
+  Optional Props : child, cursor, opaque, hitTestBehavior
+  Required Events: (None)
+  Optional Events: onEnter, onExit, onHover
+
+- IgnorePointer / AbsorbPointer
+  Required Props : (None)
+  Optional Props : child, ignoring (IgnorePointer), absorbing (AbsorbPointer)
+  Required Events: (None)
+  Optional Events: (None)
+
+- Draggable<T> / LongPressDraggable<T>
+  Required Props : child, feedback
+  Optional Props : data, axis, childWhenDragging, feedbackOffset, dragAnchorStrategy,
+                   maxSimultaneousDrags, hitTestBehavior
+  Required Events: (None)
+  Optional Events: onDragStarted, onDragUpdate, onDraggableCanceled, onDragEnd,
+                   onDragCompleted
+
+- DragTarget<T>
+  Required Props : (None)
+  Optional Props : hitTestBehavior
+  Required Events: builder
+  Optional Events: onWillAcceptWithDetails, onAcceptWithDetails, onLeave, onMove
+
+- Dismissible
+  Required Props : key, child
+  Optional Props : background, secondaryBackground, direction, resizeDuration,
+                   dismissThresholds, movementDuration, crossAxisEndOffset, behavior
+  Required Events: (None)
+  Optional Events: onDismissed, confirmDismiss, onResize, onUpdate
+
+- Focus / FocusScope
+  Required Props : (None)
+  Optional Props : child, focusNode, parentNode, autofocus, canRequestFocus,
+                   skipTraversal, descendantsAreFocusable, descendantsAreTraversable,
+                   includeSemantics, debugLabel
+  Required Events: (None)
+  Optional Events: onFocusChange, onKeyEvent
+
+- FocusTraversalGroup / FocusTraversalOrder
+  Required Props : child, order (FocusTraversalOrder)
+  Optional Props : policy, descendantsAreFocusable, descendantsAreTraversable
+  Required Events: (None)
+  Optional Events: (None)
+
+- Shortcuts / Actions / CallbackShortcuts
+  Required Props : shortcuts (Shortcuts), actions (Actions), bindings (CallbackShortcuts), child
+  Optional Props : dispatcher (Actions), debugLabel (Shortcuts)
+  Required Events: (None)
+  Optional Events: (None)
+
+=== 2.5 Async, State, Navigation & Accessibility ===
+
+- FutureBuilder<T>
+  Required Props : (None)
+  Optional Props : future, initialData
+  Required Events: builder (BuildContext, AsyncSnapshot<T>)
+  Optional Events: (None)
+
+- StreamBuilder<T>
+  Required Props : (None)
+  Optional Props : stream, initialData
+  Required Events: builder (BuildContext, AsyncSnapshot<T>)
+  Optional Events: (None)
+
+- ValueListenableBuilder<T>
+  Required Props : valueListenable
+  Optional Props : child
+  Required Events: builder (BuildContext, T, Widget?)
+  Optional Events: (None)
+
+- ListenableBuilder / AnimatedBuilder
+  Required Props : listenable (ListenableBuilder) or animation (AnimatedBuilder)
+  Optional Props : child
+  Required Events: builder (BuildContext, Widget?)
+  Optional Events: (None)
+
+- Navigator
+  Required Props : (None)
+  Optional Props : pages, initialRoute, observers, requestFocus, restorationScopeId,
+                   routeDirectional
+  Required Events: (None)
+  Optional Events: onGenerateRoute, onGenerateInitialRoutes, onUnknownRoute,
+                   onDidRemovePage
+
+- PopScope<T>
+  Required Props : child
+  Optional Props : canPop
+  Required Events: (None)
+  Optional Events: onPopInvokedWithResult
+
+- Overlay / OverlayPortal
+  Required Props : controller (OverlayPortal)
+  Optional Props : initialEntries (Overlay), child (OverlayPortal), clipBehavior
+  Required Events: overlayChildBuilder (OverlayPortal)
+  Optional Events: (None)
+
+- Semantics / MergeSemantics / ExcludeSemantics
+  Required Props : (None)
+  Optional Props : child, label, hint, value, button, header, enabled, checked,
+                   selected, toggled, obscured, readOnly, focusable, focused,
+                   excluding (ExcludeSemantics)
+  Required Events: (None)
+  Optional Events: onTap, onLongPress, onScrollLeft, onScrollRight, onScrollUp,
+                   onScrollDown, onIncrease, onDecrease
+
+- RepaintBoundary
+  Required Props : (None)
+  Optional Props : child
+  Required Events: (None)
+  Optional Events: (None)
+
+=== 2.6 Implicit & Explicit Animations ===
+
+- AnimatedContainer
+  Required Props : duration
+  Optional Props : curve, child, alignment, padding, color, decoration,
+                   foregroundDecoration, width, height, constraints, margin, transform
+  Required Events: (None)
+  Optional Events: onEnd
+
+- AnimatedOpacity
+  Required Props : opacity, duration
+  Optional Props : curve, child, alwaysIncludeSemantics
+  Required Events: (None)
+  Optional Events: onEnd
+
+- AnimatedPadding
+  Required Props : padding, duration
+  Optional Props : curve, child
+  Required Events: (None)
+  Optional Events: onEnd
+
+- AnimatedAlign
+  Required Props : alignment, duration
+  Optional Props : curve, child, widthFactor, heightFactor
+  Required Events: (None)
+  Optional Events: onEnd
+
+- AnimatedPositioned
+  Required Props : child, duration
+  Optional Props : curve, left, top, right, bottom, width, height
+  Required Events: (None)
+  Optional Events: onEnd
+
+- AnimatedSize
+  Required Props : duration
+  Optional Props : child, alignment, curve, reverseDuration, clipBehavior
+  Required Events: (None)
+  Optional Events: onEnd
+
+- AnimatedCrossFade
+  Required Props : firstChild, secondChild, crossFadeState, duration
+  Optional Props : firstCurve, secondCurve, sizeCurve, alignment, reverseDuration,
+                   layoutBuilder, excludeBottomFocus
+  Required Events: (None)
+  Optional Events: (None)
+
+- AnimatedSwitcher
+  Required Props : duration
+  Optional Props : child, reverseDuration, switchInCurve, switchOutCurve
+  Required Events: (None)
+  Optional Events: transitionBuilder, layoutBuilder
+
+- AnimatedDefaultTextStyle
+  Required Props : child, style, duration
+  Optional Props : textAlign, softWrap, overflow, maxLines, textWidthBasis, curve
+  Required Events: (None)
+  Optional Events: onEnd
+
+- TweenAnimationBuilder<T>
+  Required Props : tween, duration
+  Optional Props : curve, child
+  Required Events: builder (BuildContext, T, Widget?)
+  Optional Events: onEnd
+
+- FadeTransition / ScaleTransition / RotationTransition / SlideTransition / SizeTransition
+  Required Props : opacity (Fade), scale (Scale), turns (Rotation),
+                   position (Slide), sizeFactor (Size)
+  Optional Props : child, alignment (Scale/Rotation), axis (Size), axisAlignment (Size),
+                   textDirection (Slide), filterQuality
+  Required Events: (None)
+  Optional Events: (None)
+
+- Hero
+  Required Props : tag, child
+  Optional Props : createRectTween, flightShuttleBuilder, placeholderBuilder,
+                   transitionOnUserGestures
+  Required Events: (None)
+  Optional Events: (None)
+
+--------------------------------------------------------------------------------
+3. MATERIAL 3 WIDGETS (package:material_ui/material_ui.dart)
+--------------------------------------------------------------------------------
+=== 3.1 App Structure & Navigation ===
+
+- MaterialApp
+  Required Props : (None)
+  Optional Props : navigatorKey, home, routes, initialRoute, observers, title, color,
+                   theme, darkTheme, highContrastTheme, themeMode, locale,
+                   localizationsDelegates, supportedLocales, routerConfig,
+                   debugShowCheckedModeBanner, scaffoldMessengerKey
+  Required Events: (None)
+  Optional Events: onGenerateRoute, onGenerateInitialRoutes, onUnknownRoute,
+                   onNavigationNotification, builder, onGenerateTitle
+
+- Scaffold
+  Required Props : (None)
+  Optional Props : appBar, body, floatingActionButton, floatingActionButtonLocation,
+                   floatingActionButtonAnimator, persistentFooterButtons, drawer,
+                   endDrawer, bottomNavigationBar, bottomSheet, backgroundColor,
+                   resizeToAvoidBottomInset, primary, extendBody, extendBodyBehindAppBar
+  Required Events: (None)
+  Optional Events: onDrawerChanged, onEndDrawerChanged
+
+- AppBar
+  Required Props : (None)
+  Optional Props : leading, automaticallyImplyLeading, title, actions, flexibleSpace,
+                   bottom, elevation, scrolledUnderElevation, shadowColor,
+                   surfaceTintColor, shape, backgroundColor, foregroundColor,
+                   iconTheme, centerTitle, titleSpacing, toolbarHeight
+  Required Events: (None)
+  Optional Events: notificationPredicate
+
+- SliverAppBar
+  Required Props : (None)
+  Optional Props : leading, title, actions, flexibleSpace, bottom, elevation,
+                   expandedHeight, floating, pinned, snap, stretch, backgroundColor
+  Required Events: (None)
+  Optional Events: onStretchTrigger
+
+- BottomNavigationBar
+  Required Props : items (List<BottomNavigationBarItem>, min 2)
+  Optional Props : currentIndex, elevation, type, fixedColor, backgroundColor,
+                   iconSize, selectedItemColor, unselectedItemColor, selectedFontSize,
+                   unselectedFontSize, showSelectedLabels, showUnselectedLabels
+  Required Events: (None)
+  Optional Events: onTap (ValueChanged<int>)
+
+- NavigationBar (Material 3)
+  Required Props : destinations (List<Widget>, min 2 NavigationDestination)
+  Optional Props : selectedIndex, backgroundColor, elevation, shadowColor,
+                   surfaceTintColor, indicatorColor, indicatorShape, labelBehavior,
+                   height, animationDuration
+  Required Events: (None)
+  Optional Events: onDestinationSelected (ValueChanged<int>)
+
+- NavigationRail
+  Required Props : destinations (List<NavigationRailDestination>), selectedIndex
+  Optional Props : backgroundColor, extended, leading, trailing, elevation,
+                   groupAlignment, labelType, indicatorColor, indicatorShape,
+                   minWidth, minExtendedWidth, useIndicator
+  Required Events: (None)
+  Optional Events: onDestinationSelected (ValueChanged<int>)
+
+- NavigationDrawer
+  Required Props : children
+  Optional Props : selectedIndex, backgroundColor, shadowColor, surfaceTintColor,
+                   elevation, indicatorColor, indicatorShape, tilePadding
+  Required Events: (None)
+  Optional Events: onDestinationSelected (ValueChanged<int>)
+
+- Drawer
+  Required Props : (None)
+  Optional Props : backgroundColor, elevation, shadowColor, surfaceTintColor, shape,
+                   width, child, semanticLabel, clipBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- TabBar
+  Required Props : tabs (List<Widget>)
+  Optional Props : controller, isScrollable, padding, indicatorColor, indicatorWeight,
+                   indicatorPadding, indicator, indicatorSize, dividerColor,
+                   dividerHeight, labelColor, labelStyle, unselectedLabelColor,
+                   unselectedLabelStyle, tabAlignment
+  Required Events: (None)
+  Optional Events: onTap (ValueChanged<int>)
+
+- TabBarView
+  Required Props : children
+  Optional Props : controller, physics, dragStartBehavior, viewportFraction, clipBehavior
+  Required Events: (None)
+  Optional Events: (None)
+
+- BottomAppBar
+  Required Props : (None)
+  Optional Props : color, elevation, shape, clipBehavior, notchMargin, child,
+                   padding, surfaceTintColor, shadowColor, height
+  Required Events: (None)
+  Optional Events: (None)
+
+=== 3.2 Buttons & Selection Controls ===
+
+- ElevatedButton / FilledButton / FilledButton.tonal / OutlinedButton / TextButton
+  Required Props : child
+  Optional Props : style, focusNode, autofocus, clipBehavior, statesController
+  Required Events: onPressed (VoidCallback? - null disables)
+  Optional Events: onLongPress, onHover, onFocusChange
+
+- IconButton / IconButton.filled / IconButton.filledTonal / IconButton.outlined
+  Required Props : icon
+  Optional Props : iconSize, visualDensity, padding, alignment, splashRadius, color,
+                   focusColor, hoverColor, highlightColor, splashColor, disabledColor,
+                   focusNode, autofocus, tooltip, enableFeedback, constraints, style,
+                   isSelected, selectedIcon
+  Required Events: onPressed (VoidCallback? - null disables)
+  Optional Events: onLongPress, onHover, onFocusChange
+
+- FloatingActionButton / FloatingActionButton.small / .large / .extended
+  Required Props : label (for .extended only)
+  Optional Props : child, icon (for .extended), tooltip, foregroundColor,
+                   backgroundColor, focusColor, hoverColor, splashColor, heroTag,
+                   elevation, focusElevation, hoverElevation, highlightElevation,
+                   disabledElevation, mini, shape, clipBehavior, autofocus, isExtended
+  Required Events: onPressed (VoidCallback? - null disables)
+  Optional Events: (None)
+
+- SegmentedButton<T>
+  Required Props : segments (List<ButtonSegment<T>>), selected (Set<T>)
+  Optional Props : multiSelectionEnabled, emptySelectionAllowed, style,
+                   showSelectedIcon, selectedIcon
+  Required Events: (None)
+  Optional Events: onSelectionChanged (ValueChanged<Set<T>>?)
+
+- PopupMenuButton<T>
+  Required Props : (None)
+  Optional Props : initialValue, tooltip, elevation, shadowColor, surfaceTintColor,
+                   padding, child, splashRadius, icon, iconSize, offset, enabled,
+                   shape, color, position, clipBehavior, useRootNavigator
+  Required Events: itemBuilder (PopupMenuItemBuilder<T>)
+  Optional Events: onOpened, onSelected (PopupMenuItemSelected<T>), onCanceled
+
+- DropdownButton<T>
+  Required Props : items (List<DropdownMenuItem<T>>?)
+  Optional Props : selectedItemBuilder, value, hint, disabledHint, elevation, style,
+                   underline, icon, iconDisabledColor, iconEnabledColor, iconSize,
+                   isDense, isExpanded, itemHeight, focusColor, focusNode, autofocus,
+                   dropdownColor, menuMaxHeight, enableFeedback, alignment, borderRadius
+  Required Events: onChanged (ValueChanged<T?>? - null disables)
+  Optional Events: onTap
+
+- DropdownMenu<T> (Material 3)
+  Required Props : dropdownMenuEntries (List<DropdownMenuEntry<T>>)
+  Optional Props : enabled, width, menuHeight, leadingIcon, trailingIcon, label,
+                   hintText, helperText, errorText, selectedTrailingIcon,
+                   enableFilter, enableSearch, keyboardType, textStyle,
+                   inputDecorationTheme, menuStyle, controller, initialSelection,
+                   requestFocusOnTap, expandedInsets, filterCallback, searchCallback
+  Required Events: (None)
+  Optional Events: onSelected (ValueChanged<T?>?)
+
+- Checkbox / CheckboxListTile
+  Required Props : value (bool?)
+  Optional Props : tristate, activeColor, fillColor, checkColor, focusColor,
+                   hoverColor, overlayColor, splashRadius, materialTapTargetSize,
+                   visualDensity, focusNode, autofocus, shape, side, isError,
+                   title/subtitle/secondary/controlAffinity (CheckboxListTile)
+  Required Events: onChanged (ValueChanged<bool?>? - null disables)
+  Optional Events: onFocusChange
+
+- Switch / SwitchListTile
+  Required Props : value (bool)
+  Optional Props : activeColor, activeTrackColor, inactiveThumbColor,
+                   inactiveTrackColor, activeThumbImage, inactiveThumbImage,
+                   thumbColor, trackColor, trackOutlineColor, thumbIcon,
+                   materialTapTargetSize, dragStartBehavior, focusNode, autofocus,
+                   title/subtitle/secondary/controlAffinity (SwitchListTile)
+  Required Events: onChanged (ValueChanged<bool>? - null disables)
+  Optional Events: onActiveThumbImageError, onInactiveThumbImageError, onFocusChange
+
+- Radio<T> / RadioListTile<T>
+  Required Props : value (T), groupValue (T?)
+  Optional Props : toggleable, activeColor, fillColor, focusColor, hoverColor,
+                   overlayColor, splashRadius, materialTapTargetSize, visualDensity,
+                   focusNode, autofocus, title/subtitle/secondary (RadioListTile)
+  Required Events: onChanged (ValueChanged<T?>? - null disables)
+  Optional Events: onFocusChange
+
+- Slider
+  Required Props : value (double)
+  Optional Props : secondaryTrackValue, min, max, divisions, label, activeColor,
+                   inactiveColor, secondaryActiveColor, thumbColor, overlayColor,
+                   focusNode, autofocus, allowedInteraction
+  Required Events: onChanged (ValueChanged<double>? - null disables)
+  Optional Events: onChangeStart, onChangeEnd
+
+- RangeSlider
+  Required Props : values (RangeValues)
+  Optional Props : min, max, divisions, labels (RangeLabels), activeColor,
+                   inactiveColor, overlayColor
+  Required Events: onChanged (ValueChanged<RangeValues>? - null disables)
+  Optional Events: onChangeStart, onChangeEnd
+
+=== 3.3 Text Inputs & Forms ===
+
+- Form
+  Required Props : child
+  Optional Props : canPop, autovalidateMode
+  Required Events: (None)
+  Optional Events: onPopInvokedWithResult, onChanged
+
+- FormField<T>
+  Required Props : (None)
+  Optional Props : initialValue, enabled, autovalidateMode, restorationId
+  Required Events: builder (FormFieldBuilder<T>)
+  Optional Events: onSaved (FormFieldSetter<T>), validator (FormFieldValidator<T>)
+
+- TextField
+  Required Props : (None)
+  Optional Props : controller, focusNode, undoController, decoration (InputDecoration),
+                   keyboardType, textInputAction, textCapitalization, style,
+                   strutStyle, textAlign, textAlignVertical, textDirection,
+                   readOnly, showCursor, autofocus, obscuringCharacter, obscureText,
+                   autocorrect, smartDashesType, smartQuotesType, enableSuggestions,
+                   maxLines, minLines, expands, maxLength, maxLengthEnforcement,
+                   inputFormatters, enabled, cursorWidth, cursorHeight, cursorRadius,
+                   cursorColor, selectionHeightStyle, selectionWidthStyle,
+                   keyboardAppearance, scrollPadding, dragStartBehavior,
+                   enableInteractiveSelection, selectionControls, scrollController,
+                   scrollPhysics, autofillHints, contentInsertionConfiguration,
+                   clipBehavior, restorationId, canRequestFocus, spellCheckConfiguration
+  Required Events: (None)
+  Optional Events: onChanged, onEditingComplete, onSubmitted, onAppPrivateCommand,
+                   onTap, onTapOutside, buildCounter
+
+- TextFormField
+  Required Props : (None)
+  Optional Props : (All TextField properties) + initialValue, validator, autovalidateMode
+  Required Events: (None)
+  Optional Events: (All TextField events) + onSaved
+
+- Autocomplete<T extends Object>
+  Required Props : optionsBuilder (AutocompleteOptionsBuilder<T>)
+  Optional Props : displayStringForOption, fieldViewBuilder, optionsViewBuilder,
+                   optionsMaxHeight, optionsViewOpenDirection, initialValue
+  Required Events: (None)
+  Optional Events: onSelected (AutocompleteOnSelected<T>)
+
+- SearchBar / SearchAnchor
+  Required Props : (None for SearchBar), builder & suggestionsBuilder (SearchAnchor)
+  Optional Props : controller, focusNode, hintText, leading, trailing, elevation,
+                   backgroundColor, shadowColor, surfaceTintColor, overlayColor,
+                   side, shape, padding, textStyle, hintStyle, constraints
+  Required Events: (None)
+  Optional Events: onTap, onTapOutside, onChanged, onSubmitted
+
+=== 3.4 Cards, Lists, Chips & Data Display ===
+
+- Card / Card.filled / Card.outlined
+  Required Props : (None)
+  Optional Props : color, shadowColor, surfaceTintColor, elevation, shape,
+                   borderOnForeground, margin, clipBehavior, child, semanticContainer
+  Required Events: (None)
+  Optional Events: (None)
+
+- ListTile
+  Required Props : (None)
+  Optional Props : leading, title, subtitle, trailing, isThreeLine, dense,
+                   visualDensity, shape, style, selectedColor, iconColor, textColor,
+                   titleTextStyle, subtitleTextStyle, leadingAndTrailingTextStyle,
+                   contentPadding, enabled, selected, focusColor, hoverColor,
+                   splashColor, focusNode, autofocus, tileColor, selectedTileColor,
+                   enableFeedback, horizontalTitleGap, minVerticalPadding,
+                   minLeadingWidth, titleAlignment
+  Required Events: (None)
+  Optional Events: onTap, onLongPress, onFocusChange
+
+- ExpansionTile
+  Required Props : title
+  Optional Props : leading, subtitle, trailing, children, initiallyExpanded,
+                   maintainState, tilePadding, expandedCrossAxisAlignment,
+                   expandedAlignment, childrenPadding, backgroundColor,
+                   collapsedBackgroundColor, textColor, collapsedTextColor,
+                   iconColor, collapsedIconColor, shape, collapsedShape, clipBehavior,
+                   controlAffinity, controller
+  Required Events: (None)
+  Optional Events: onExpansionChanged (ValueChanged<bool>)
+
+- ExpansionPanelList
+  Required Props : (None)
+  Optional Props : children (List<ExpansionPanel>), animationDuration,
+                   expandedHeaderPadding, dividerColor, elevation,
+                   materialGapSize
+  Required Events: (None)
+  Optional Events: expansionCallback (ExpansionPanelCallback)
+
+- Chip / ActionChip / ChoiceChip / FilterChip / InputChip
+  Required Props : label (Widget)
+  Optional Props : avatar, labelStyle, labelPadding, deleteIcon, deleteIconColor,
+                   deleteButtonTooltipMessage, side, shape, clipBehavior, focusNode,
+                   autofocus, backgroundColor, disabledColor, selectedColor, padding,
+                   visualDensity, materialTapTargetSize, elevation, shadowColor,
+                   surfaceTintColor, iconTheme, selected (Choice/Filter/Input),
+                   showCheckmark, checkmarkColor, avatarBorder
+  Required Events: (None)
+  Optional Events: onPressed (Action/Input), onSelected (Choice/Filter/Input),
+                   onDeleted (Chip/Input)
+
+- Badge / Badge.count
+  Required Props : count (for Badge.count only)
+  Optional Props : backgroundColor, textColor, smallSize, largeSize, textStyle,
+                   padding, alignment, offset, label, isLabelVisible, child
+  Required Events: (None)
+  Optional Events: (None)
+
+- CircleAvatar
+  Required Props : (None)
+  Optional Props : child, backgroundColor, backgroundImage, foregroundImage,
+                   foregroundColor, radius, minRadius, maxRadius
+  Required Events: (None)
+  Optional Events: onBackgroundImageError, onForegroundImageError
+
+- Tooltip
+  Required Props : (None - requires either message or richMessage)
+  Optional Props : message, richMessage, height, padding, margin, verticalOffset,
+                   preferBelow, excludeFromSemantics, decoration, textStyle,
+                   textAlign, waitDuration, showDuration, exitDuration,
+                   enableTapToDismiss, triggerMode, enableFeedback, child
+  Required Events: (None)
+  Optional Events: onTriggered
+
+- DataTable
+  Required Props : columns (List<DataColumn>), rows (List<DataRow>)
+  Optional Props : sortColumnIndex, sortAscending, decoration, dataRowColor,
+                   dataRowMinHeight, dataRowMaxHeight, dataTextStyle,
+                   headingRowColor, headingRowHeight, headingTextStyle,
+                   horizontalMargin, columnSpacing, showCheckboxColumn,
+                   showBottomBorder, dividerThickness, checkboxHorizontalMargin,
+                   border, clipBehavior
+  Required Events: (None)
+  Optional Events: onSelectAll (ValueSetter<bool?>?)
+
+- PaginatedDataTable
+  Required Props : columns (List<DataColumn>), source (DataTableSource)
+  Optional Props : header, actions, sortColumnIndex, sortAscending,
+                   showCheckboxColumn, showFirstLastButtons, initialFirstRowIndex,
+                   rowsPerPage, availableRowsPerPage, dragStartBehavior,
+                   columnSpacing, horizontalMargin, checkboxHorizontalMargin,
+                   headingRowHeight, dataRowMinHeight, dataRowMaxHeight, arrowHeadColor
+  Required Events: (None)
+  Optional Events: onPageChanged, onRowsPerPageChanged, onSelectAll
+
+- ReorderableListView / ReorderableListView.builder
+  Required Props : children (default), itemCount (builder)
+  Optional Props : scrollDirection, reverse, scrollController, primary, physics,
+                   shrinkWrap, padding, header, footer, prototypeItem, itemExtent,
+                   buildDefaultDragHandles, proxyDecorator
+  Required Events: onReorder (ReorderCallback), itemBuilder (builder)
+  Optional Events: onReorderStart, onReorderEnd
+
+- Stepper
+  Required Props : steps (List<Step>)
+  Optional Props : controller, physics, type, currentStep, elevation, margin,
+                   connectorColor, connectorThickness, stepIconBuilder
+  Required Events: (None)
+  Optional Events: onStepTapped, onStepContinue, onStepCancel, controlsBuilder
+
+- Divider / VerticalDivider
+  Required Props : (None)
+  Optional Props : height (Divider), width (VerticalDivider), thickness, indent,
+                   endIndent, color
+  Required Events: (None)
+  Optional Events: (None)
+
+=== 3.5 Dialogs, Sheets, Progress & Ink ===
+
+- Dialog / Dialog.fullscreen
+  Required Props : (None)
+  Optional Props : backgroundColor, elevation, shadowColor, surfaceTintColor,
+                   insetAnimationDuration, insetAnimationCurve, insetPadding,
+                   clipBehavior, shape, alignment, child
+  Required Events: (None)
+  Optional Events: (None)
+
+- AlertDialog / AlertDialog.adaptive
+  Required Props : (None)
+  Optional Props : icon, iconPadding, iconColor, title, titlePadding, titleTextStyle,
+                   content, contentPadding, contentTextStyle, actions,
+                   actionsPadding, actionsAlignment, actionsOverflowAlignment,
+                   actionsOverflowDirection, actionsOverflowButtonSpacing,
+                   buttonPadding, backgroundColor, elevation, shadowColor,
+                   surfaceTintColor, semanticLabel, insetPadding, clipBehavior,
+                   shape, alignment, scrollable
+  Required Events: (None)
+  Optional Events: (None)
+
+- SimpleDialog
+  Required Props : (None)
+  Optional Props : title, titlePadding, titleTextStyle, children, contentPadding,
+                   backgroundColor, elevation, shadowColor, surfaceTintColor,
+                   semanticLabel, insetPadding, clipBehavior, shape, alignment
+  Required Events: (None)
+  Optional Events: (None)
+
+- BottomSheet
+  Required Props : (None)
+  Optional Props : animationController, enableDrag, showDragHandle, dragHandleColor,
+                   dragHandleSize, backgroundColor, shadowColor, elevation, shape,
+                   clipBehavior, constraints
+  Required Events: onClosing (VoidCallback), builder (WidgetBuilder)
+  Optional Events: onDragStart, onDragEnd
+
+- SnackBar
+  Required Props : content (Widget)
+  Optional Props : backgroundColor, elevation, margin, padding, width, shape,
+                   hitTestBehavior, behavior, action (SnackBarAction),
+                   actionOverflowThreshold, showCloseIcon, closeIconColor,
+                   duration, animation, dismissDirection, clipBehavior
+  Required Events: (None)
+  Optional Events: onVisible
+
+- MaterialBanner
+  Required Props : content (Widget), actions (List<Widget>, min 1)
+  Optional Props : leading, contentTextStyle, backgroundColor, surfaceTintColor,
+                   shadowColor, elevation, padding, leadingPadding, forceActionsBelow,
+                   overflowAlignment, animation, margin, dividerColor
+  Required Events: (None)
+  Optional Events: onVisible
+
+- CircularProgressIndicator / CircularProgressIndicator.adaptive
+  Required Props : (None)
+  Optional Props : value (double? - null = indeterminate), backgroundColor, color,
+                   valueColor, strokeWidth, strokeAlign, semanticsLabel,
+                   semanticsValue, strokeCap
+  Required Events: (None)
+  Optional Events: (None)
+
+- LinearProgressIndicator
+  Required Props : (None)
+  Optional Props : value (double? - null = indeterminate), backgroundColor, color,
+                   valueColor, minHeight, semanticsLabel, semanticsValue, borderRadius
+  Required Events: (None)
+  Optional Events: (None)
+
+- RefreshIndicator / RefreshIndicator.adaptive
+  Required Props : child
+  Optional Props : displacement, edgeOffset, color, backgroundColor,
+                   semanticsLabel, semanticsValue, strokeWidth, triggerMode
+  Required Events: onRefresh (RefreshCallback -> Future<void>)
+  Optional Events: notificationPredicate
+
+- InkWell / InkResponse
+  Required Props : (None)
+  Optional Props : child, focusColor, hoverColor, highlightColor, overlayColor,
+                   splashColor, splashFactory, radius, borderRadius, customBorder,
+                   enableFeedback, excludeFromSemantics, focusNode, canRequestFocus,
+                   autofocus, statesController, hoverDuration
+  Required Events: (None)
+  Optional Events: onTap, onDoubleTap, onLongPress, onTapDown, onTapUp,
+                   onTapCancel, onSecondaryTap, onHighlightChanged, onHover,
+                   onFocusChange
+
+- Material
+  Required Props : (None)
+  Optional Props : type, elevation, color, shadowColor, surfaceTintColor, textStyle,
+                   borderRadius, shape, borderOnForeground, clipBehavior,
+                   animationDuration, child
+  Required Events: (None)
+  Optional Events: (None)
+
+--------------------------------------------------------------------------------
+4. CUPERTINO (iOS / macOS) WIDGETS (package:cupertino_ui/cupertino_ui.dart)
+--------------------------------------------------------------------------------
+- CupertinoApp
+  Required Props : (None)
+  Optional Props : navigatorKey, home, theme (CupertinoThemeData), routes,
+                   initialRoute, observers, title, color, locale,
+                   localizationsDelegates, supportedLocales, routerConfig,
+                   debugShowCheckedModeBanner
+  Required Events: (None)
+  Optional Events: onGenerateRoute, onGenerateInitialRoutes, onUnknownRoute,
+                   builder, onGenerateTitle
+
+- CupertinoPageScaffold
+  Required Props : child
+  Optional Props : navigationBar (ObstructingPreferredSizeWidget), backgroundColor,
+                   resizeToAvoidBottomInset
+  Required Events: (None)
+  Optional Events: (None)
+
+- CupertinoNavigationBar
+  Required Props : (None)
+  Optional Props : leading, automaticallyImplyLeading, automaticallyImplyMiddle,
+                   previousPageTitle, middle, trailing, border, backgroundColor,
+                   brightness, padding, transitionBetweenRoutes, heroTag
+  Required Events: (None)
+  Optional Events: (None)
+
+- CupertinoSliverNavigationBar
+  Required Props : (None)
+  Optional Props : largeTitle, leading, automaticallyImplyLeading,
+                   automaticallyImplyTitle, alwaysShowMiddle, previousPageTitle,
+                   middle, trailing, border, backgroundColor, brightness, padding,
+                   transitionBetweenRoutes, heroTag, stretch
+  Required Events: (None)
+  Optional Events: (None)
+
+- CupertinoTabScaffold
+  Required Props : tabBar (CupertinoTabBar)
+  Optional Props : controller (CupertinoTabController), backgroundColor,
+                   resizeToAvoidBottomInset, restorationId
+  Required Events: tabBuilder (IndexedWidgetBuilder)
+  Optional Events: (None)
+
+- CupertinoTabBar
+  Required Props : items (List<BottomNavigationBarItem>, min 2)
+  Optional Props : currentIndex, backgroundColor, activeColor, inactiveColor,
+                   iconSize, height, border
+  Required Events: (None)
+  Optional Events: onTap (ValueChanged<int>)
+
+- CupertinoButton / CupertinoButton.filled
+  Required Props : child
+  Optional Props : padding, color, disabledColor, minSize, pressedOpacity,
+                   borderRadius, alignment
+  Required Events: onPressed (VoidCallback? - null disables)
+  Optional Events: (None)
+
+- CupertinoTextField / CupertinoTextFormFieldRow
+  Required Props : (None)
+  Optional Props : controller, focusNode, decoration (BoxDecoration), padding,
+                   placeholder, placeholderStyle, prefix, prefixMode, suffix,
+                   suffixMode, clearButtonMode, keyboardType, textInputAction,
+                   textCapitalization, style, textAlign, readOnly, showCursor,
+                   autofocus, obscureText, autocorrect, maxLines, minLines,
+                   maxLength, inputFormatters, enabled, cursorWidth, cursorHeight,
+                   cursorRadius, cursorColor, validator (FormFieldRow)
+  Required Events: (None)
+  Optional Events: onChanged, onEditingComplete, onSubmitted, onTap,
+                   onTapOutside, onSaved (FormFieldRow)
+
+- CupertinoSearchTextField
+  Required Props : (None)
+  Optional Props : controller, style, placeholder, placeholderStyle, decoration,
+                   backgroundColor, borderRadius, keyboardType, padding, itemColor,
+                   itemSize, prefixInsets, prefixIcon, suffixInsets, suffixIcon,
+                   suffixMode, focusNode, autofocus, autocorrect, enabled
+  Required Events: (None)
+  Optional Events: onChanged, onSubmitted, onSuffixTap, onTap
+
+- CupertinoSwitch
+  Required Props : value (bool)
+  Optional Props : activeTrackColor, inactiveTrackColor, thumbColor, focusColor,
+                   offLabelColor, onLabelColor, focusNode, autofocus,
+                   dragStartBehavior, applyTheme
+  Required Events: onChanged (ValueChanged<bool>? - null disables)
+  Optional Events: onFocusChange
+
+- CupertinoSlider
+  Required Props : value (double)
+  Optional Props : min, max, divisions, activeColor, thumbColor
+  Required Events: onChanged (ValueChanged<double>? - null disables)
+  Optional Events: onChangeStart, onChangeEnd
+
+- CupertinoSegmentedControl<T extends Object>
+  Required Props : children (Map<T, Widget>)
+  Optional Props : groupValue, unselectedColor, selectedColor, borderColor,
+                   pressedColor, padding
+  Required Events: onValueChanged (ValueChanged<T>)
+  Optional Events: (None)
+
+- CupertinoSlidingSegmentedControl<T extends Object>
+  Required Props : children (Map<T, Widget>)
+  Optional Props : groupValue, thumbColor, padding, backgroundColor
+  Required Events: onValueChanged (ValueChanged<T?>)
+  Optional Events: (None)
+
+- CupertinoAlertDialog
+  Required Props : (None)
+  Optional Props : title, content, actions (List<Widget>), scrollController,
+                   actionScrollController, insetAnimationDuration,
+                   insetAnimationCurve
+  Required Events: (None)
+  Optional Events: (None)
+
+- CupertinoActionSheet
+  Required Props : (None)
+  Optional Props : title, message, actions (List<Widget>), messageScrollController,
+                   actionScrollController, cancelButton
+  Required Events: (None)
+  Optional Events: (None)
+
+- CupertinoPicker
+  Required Props : itemExtent (double), children (List<Widget>)
+  Optional Props : diameterRatio, backgroundColor, offAxisFraction, useMagnifier,
+                   magnification, scrollController, squeeze, selectionOverlay,
+                   looping
+  Required Events: onSelectedItemChanged (ValueChanged<int>?)
+  Optional Events: (None)
+
+- CupertinoDatePicker
+  Required Props : (None)
+  Optional Props : mode (CupertinoDatePickerMode), initialDateTime, minimumDate,
+                   maximumDate, minimumYear, maximumYear, minuteInterval,
+                   use24hFormat, dateOrder, backgroundColor, showDayOfWeek,
+                   itemExtent, selectionOverlay
+  Required Events: onDateTimeChanged (ValueChanged<DateTime>)
+  Optional Events: (None)
+
+- CupertinoTimerPicker
+  Required Props : (None)
+  Optional Props : mode (CupertinoTimerPickerMode), initialTimerDuration,
+                   minuteInterval, secondInterval, alignment, backgroundColor,
+                   itemExtent, selectionOverlay
+  Required Events: onTimerDurationChanged (ValueChanged<Duration>)
+  Optional Events: (None)
+
+- CupertinoListSection / CupertinoListSection.insetGrouped
+  Required Props : (None)
+  Optional Props : children (List<Widget>), header, footer, margin, backgroundColor,
+                   decoration, clipBehavior, dividerMargin, additionalDividerMargin,
+                   topMargin, hasLeading, separatorColor
+  Required Events: (None)
+  Optional Events: (None)
+
+- CupertinoListTile / CupertinoListTile.notched
+  Required Props : title (Widget)
+  Optional Props : subtitle, leading, trailing, additionalInfo, backgroundColor,
+                   backgroundColorActivated, padding, leadingSize, leadingToTitle
+  Required Events: (None)
+  Optional Events: onTap (FutureOr<void> Function()?)
+
+- CupertinoActivityIndicator
+  Required Props : (None)
+  Optional Props : color, animating, radius
+  Required Events: (None)
+  Optional Events: (None)
+
+- CupertinoScrollbar
+  Required Props : child
+  Optional Props : controller, thumbVisibility, thickness, thicknessWhileDragging,
+                   radius, radiusWhileDragging, scrollbarOrientation
+  Required Events: (None)
+  Optional Events: notificationPredicate
+
+- CupertinoContextMenu
+  Required Props : actions (List<Widget>), child
+  Optional Props : enableHapticFeedback
+  Required Events: (None)
+  Optional Events: (None)
+
+- CupertinoSliverRefreshControl
+  Required Props : (None)
+  Optional Props : refreshTriggerPullDistance, refreshIndicatorExtent, builder
+  Required Events: (None)
+  Optional Events: onRefresh (RefreshCallback -> Future<void>)
+
+================================================================================
+END OF WIDGET REFERENCE
+================================================================================

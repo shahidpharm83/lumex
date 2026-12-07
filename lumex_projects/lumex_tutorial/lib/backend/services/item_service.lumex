@@ -1,0 +1,4 @@
+module lumex_tutorial.backend.services
+
+pub fn normalize_title(raw: String) -> String
+    return str_trim(raw)

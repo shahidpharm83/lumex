@@ -1,0 +1,18 @@
+module lumex_ide.backend.middleware
+
+pub fn has_bearer_prefix(header: String) -> Bool
+    return str_starts_with(header, "Bearer ")
+
+pub fn bearer_token(header: String) -> String
+    return str_replace(header, "Bearer ", "")
+
+pub fn b_require_bearer(header: String) -> Bool
+    if !has_bearer_prefix(header)
+        return false
+    return str_len(bearer_token(header)) > 0
+
+pub fn b_cors_headers() -> String
+    return "Access-Control-Allow-Origin: *\nAccess-Control-Allow-Headers: authorization, content-type\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS"
+
+pub fn b_auth_error() -> String
+    return "{\"error\":\"unauthorized\"}"

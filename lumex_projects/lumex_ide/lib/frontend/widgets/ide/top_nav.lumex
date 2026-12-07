@@ -1,0 +1,149 @@
+﻿module lumex_ide.frontend.widgets.ide.top_nav
+
+// Top bar. On phone widths (below 700px) the toolbar buttons move into the ⋮
+// menu, which sits at the right end of the bar.
+ui TopNav
+    Row
+        wrap: true
+        minHeight: 35
+        background: $bg3
+        borderBottom: "1px solid $border"
+        flexShrink: 0
+        padding: "0 8px"
+        gap: "4px"
+        Button ""
+            widgetId: "menu-drawer-toggle"
+            title: "Menu"
+            showBelow: 700
+            padding: "2px 6px"
+            border: "none"
+            color: $text
+            onTap: toggleMenuDrawer
+            Icon
+                icon: "menu"
+                size: "18px"
+                color: $icon
+        Row
+            gap: "8px"
+            Container
+                width: 28
+                height: 28
+                borderRadius: 8
+                background: "linear-gradient(135deg,#4f46e5,#7c3aed)"
+                overflow: "hidden"
+                display: "flex"
+                alignItems: "center"
+                justifyContent: "center"
+                Icon
+                    icon: "bolt"
+                    size: "16px"
+                    color: "white"
+            Text "LUMEX IDE STUDIO"
+                style: labelLarge
+                color: $text
+        Spacer
+        Row
+            gap: "4px"
+            Button "New Project"
+                widgetId: "new-project"
+                showAbove: 700
+                background: $accent2
+                color: "#fff"
+                border: "none"
+                onTap: openProjectWizard
+                Icon
+                    icon: "add"
+                    size: "14px"
+                    color: "white"
+            Button ""
+                widgetId: "new-project-icon"
+                title: "New Project"
+                showBelow: 700
+                padding: "2px 8px"
+                background: $accent2
+                color: "#fff"
+                border: "none"
+                onTap: openProjectWizard
+                Icon
+                    icon: "add"
+                    size: "16px"
+                    color: "white"
+            Button ""
+                widgetId: "top-more-toggle"
+                title: "More"
+                showBelow: 700
+                padding: "2px 6px"
+                border: "none"
+                color: $text
+                onTap: toggleTopMoreMenu
+                Icon
+                    icon: "more_vert"
+                    size: "18px"
+                    color: $icon
+            Button ""
+                widgetId: "open-database"
+                title: "Database Manager"
+                showAbove: 700
+                onTap: openDatabaseManager
+                Icon
+                    icon: "storage"
+                    size: "16px"
+                    color: $icon
+            DropdownButton
+                widgetId: "lang-select"
+                showAbove: 700
+                semanticsLabel: "Language"
+                bindValue: AppStore.language
+                onChanged: switchLanguage
+                items: ["English:en", "বাংলা:bn", "Español:es", "العربية:ar", "हिन्दी:hi", "简体中文:zh", "日本語:ja", "한국어:ko"]
+            Button ""
+                widgetId: "sdk-manager-btn"
+                title: "Virtual Device SDK Manager"
+                showAbove: 700
+                onTap: openSdkManager
+                Icon
+                    icon: "developer_board"
+                    size: "16px"
+                    color: $icon
+            Button "Build"
+                widgetId: "build-project"
+                showAbove: 700
+                onTap: buildProject
+            Button "Run"
+                widgetId: "run-project"
+                showAbove: 700
+                background: $accent2
+                color: "#fff"
+                border: "none"
+                onTap: runProject
+                Icon
+                    icon: "play_arrow"
+                    size: "16px"
+                    color: "white"
+            Row
+                showAbove: 700
+                gap: "2px"
+                Button "Cloud"
+                    widgetId: "run-target-cloud"
+                    title: "Run via GitHub Actions cloud"
+                    onTap: setRunTargetCloud
+                    Icon
+                        icon: "cloud_upload"
+                        size: "14px"
+                        color: $icon
+                Button "Device"
+                    widgetId: "run-target-device"
+                    title: "Run on physical device"
+                    onTap: setRunTargetDevice
+                    Icon
+                        icon: "usb"
+                        size: "14px"
+                        color: $icon
+            Button "Run Tests"
+                widgetId: "run-tests"
+                showAbove: 700
+                onTap: runTests
+                Icon
+                    icon: "check_circle"
+                    size: "14px"
+                    color: "green.400"

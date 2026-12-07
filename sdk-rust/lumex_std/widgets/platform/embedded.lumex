@@ -1,0 +1,262 @@
+module lumex.widgets.platform.embedded
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — EMBEDDED / IoT PLATFORM ADAPTER
+// Minimal / LVGL-inspired / Low-resource UI
+// ═══════════════════════════════════════════════════════════════════════════════
+
+enum EmbeddedDisplayType
+    Monochrome1Bit      // e-paper, OLED monochrome
+    Grayscale4Bit       // 16-level grayscale
+    Grayscale8Bit       // 256-level grayscale
+    Color16Bit          // RGB565 (most common TFT)
+    Color24Bit          // RGB888
+    Color32Bit          // RGBA8888
+    EPaper              // e-ink, partial refresh
+
+enum EmbeddedInputType
+    None
+    Button
+    Encoder
+    Touch
+    Keypad
+    Joystick
+
+enum EmbeddedMemoryProfile
+    Micro   // < 64KB RAM (bare metal)
+    Small   // 64KB–256KB RAM (RTOS)
+    Medium  // 256KB–2MB RAM (embedded Linux)
+    Large   // > 2MB RAM (application processor)
+
+store EmbeddedTheme
+    var displayType: EmbeddedDisplayType = EmbeddedDisplayType.Color16Bit
+    var inputType: EmbeddedInputType = EmbeddedInputType.Touch
+    var memoryProfile: EmbeddedMemoryProfile = EmbeddedMemoryProfile.Medium
+    var screenWidth: Int = 240
+    var screenHeight: Int = 320
+    var pixelDensity: Float = 1.0
+    var touchSupported: Bool = true
+    // Colors (minimal palette for memory savings)
+    var foreground: Color = Color(0xFFFFFFFF)
+    var background: Color = Color(0xFF000000)
+    var primary: Color = Color(0xFF007AFF)
+    var secondary: Color = Color(0xFF30D158)
+    var danger: Color = Color(0xFFFF3B30)
+    var warning: Color = Color(0xFFFF9500)
+    var surface: Color = Color(0xFF1C1C1E)
+    var surfaceVariant: Color = Color(0xFF2C2C2E)
+    var border: Color = Color(0xFF38383A)
+    // Typography (minimal — no font loading on micro targets)
+    var fontFamily: String = "embedded_default"
+    var baseFontSize: Float = 14.0
+    var antialiasText: Bool = true
+    // Performance
+    var maxFPS: Int = 30
+    var enablePartialRefresh: Bool = true
+    var ditherImages: Bool = false
+
+widget EmbeddedApp
+    required prop child: Widget
+    prop theme: EmbeddedTheme?
+    prop displayType: EmbeddedDisplayType = EmbeddedDisplayType.Color16Bit
+    prop inputType: EmbeddedInputType = EmbeddedInputType.Touch
+    prop memoryProfile: EmbeddedMemoryProfile = EmbeddedMemoryProfile.Medium
+
+// LVGL-style screen (single screen, no navigation stack by default)
+widget EmbeddedScreen
+    required prop child: Widget
+    prop backgroundColor: Color?
+
+// Minimal container (no decoration by default for memory)
+widget EmbeddedView
+    prop child: Widget?
+    prop x: Float = 0
+    prop y: Float = 0
+    prop width: Float?
+    prop height: Float?
+    prop backgroundColor: Color?
+    prop borderColor: Color?
+    prop borderWidth: Float = 0.0
+    prop borderRadius: Float = 0.0
+    prop clipChildren: Bool = false
+
+// Minimal label
+widget EmbeddedLabel
+    required prop text: String
+    prop color: Color?
+    prop backgroundColor: Color = Colors.transparent
+    prop fontSize: Float?
+    prop fontWeight: FontWeight?
+    prop textAlign: TextAlign = TextAlign.left
+    prop maxLines: Int?
+    prop overflow: TextOverflow = TextOverflow.clip
+    prop longMode: EmbeddedLabelLongMode = EmbeddedLabelLongMode.wrap
+
+enum EmbeddedLabelLongMode
+    Wrap
+    Scroll
+    Dot
+    Clip
+
+// Minimal button
+widget EmbeddedButton
+    required prop label: String
+    prop style: EmbeddedButtonStyle = EmbeddedButtonStyle.filled
+    prop enabled: Bool = true
+    prop icon: Widget?
+    prop backgroundColor: Color?
+    prop textColor: Color?
+    prop borderColor: Color?
+    prop borderWidth: Float = 0.0
+    prop borderRadius: Float = 4.0
+    prop padding: EdgeInsets = EdgeInsets.all(8.0)
+    event onPressed: Fn() -> Void?
+    event onLongPressed: Fn() -> Void?
+
+enum EmbeddedButtonStyle
+    Filled
+    Outline
+    Ghost
+
+// Minimal image (supports PNG, BMP, raw RGB565)
+widget EmbeddedImage
+    required prop src: String
+    prop width: Float?
+    prop height: Float?
+    prop colorFormat: EmbeddedImageFormat = EmbeddedImageFormat.auto
+    prop recolor: Color?
+    prop recolorOpa: Float = 0.0
+    prop antialias: Bool = false
+    prop zoom: Float = 1.0
+    prop angle: Float = 0.0
+    prop pivotX: Float = 0.0
+    prop pivotY: Float = 0.0
+
+enum EmbeddedImageFormat
+    Auto
+    PNG
+    BMP
+    RGB565
+    ARGB8888
+
+// Minimal progress bar
+widget EmbeddedProgressBar
+    required prop value: Float
+    prop max: Float = 100.0
+    prop min: Float = 0.0
+    prop direction: EmbeddedDirection = EmbeddedDirection.horizontal
+    prop color: Color?
+    prop backgroundColor: Color?
+    prop borderRadius: Float = 0.0
+
+enum EmbeddedDirection
+    Horizontal
+    Vertical
+
+// Minimal arc / gauge
+widget EmbeddedArc
+    required prop value: Float
+    prop minValue: Float = 0.0
+    prop maxValue: Float = 100.0
+    prop startAngle: Float = 135.0
+    prop endAngle: Float = 45.0
+    prop rotation: Float = 0.0
+    prop color: Color?
+    prop backgroundColor: Color?
+    prop width: Float = 10.0
+    prop rounded: Bool = false
+
+// Minimal list
+widget EmbeddedList
+    required prop itemCount: Int
+    required prop itemBuilder: Fn(BuildContext, Int) -> Widget
+    prop direction: EmbeddedDirection = EmbeddedDirection.vertical
+    prop scrollbar: Bool = true
+    prop itemHeight: Float?
+
+// Minimal checkbox
+widget EmbeddedCheckbox
+    required prop value: Bool
+    prop color: Color?
+    prop backgroundColor: Color?
+    prop borderColor: Color?
+    event onChanged: Fn(Bool) -> Void?
+
+// Minimal switch
+widget EmbeddedSwitch
+    required prop value: Bool
+    prop color: Color?
+    prop backgroundColor: Color?
+    event onChanged: Fn(Bool) -> Void?
+
+// Minimal slider
+widget EmbeddedSlider
+    required prop value: Int
+    prop min: Int = 0
+    prop max: Int = 100
+    prop direction: EmbeddedDirection = EmbeddedDirection.horizontal
+    prop color: Color?
+    prop backgroundColor: Color?
+    prop knobColor: Color?
+    event onChanged: Fn(Int) -> Void?
+
+// Minimal roller (scroll picker)
+widget EmbeddedRoller
+    required prop options: List<String>
+    prop selectedIndex: Int = 0
+    prop visibleRowCount: Int = 3
+    prop mode: EmbeddedRollerMode = EmbeddedRollerMode.normal
+    prop color: Color?
+    prop selectedColor: Color?
+    event onChanged: Fn(Int, String) -> Void?
+
+enum EmbeddedRollerMode
+    Normal
+    Infinite
+
+// Minimal dropdown
+widget EmbeddedDropdown
+    required prop options: List<String>
+    prop selectedIndex: Int = 0
+    prop enabled: Bool = true
+    event onChanged: Fn(Int, String) -> Void?
+
+// Minimal keyboard
+widget EmbeddedKeyboard
+    prop mode: EmbeddedKeyboardMode = EmbeddedKeyboardMode.text
+    prop textarea: GlobalKey?
+    event onKeyPressed: Fn(String) -> Void?
+    event onDone: Fn(String) -> Void?
+
+enum EmbeddedKeyboardMode
+    Text
+    Number
+    Phone
+    Special
+
+// Low-power display sleep
+widget EmbeddedDisplaySleep
+    required prop child: Widget
+    prop sleepTimeout: Duration = Duration(seconds: 30)
+    prop dimBrightness: Float = 0.1
+    prop dimTimeout: Duration = Duration(seconds: 10)
+    event onWake: Fn() -> Void?
+    event onSleep: Fn() -> Void?
+
+// UART/serial debug console
+widget EmbeddedDebugConsole
+    prop visible: Bool = false
+    prop maxLines: Int = 20
+    prop fontSize: Float = 10.0
+    prop textColor: Color = Color(0xFF00FF00)
+    prop backgroundColor: Color = Color(0xFF000000)
+
+// Hardware watchdog heartbeat
+widget EmbeddedWatchdog
+    required prop child: Widget
+    prop interval: Duration = Duration(seconds: 2)
+    prop enabled: Bool = true
+
+pub fn embeddedDefaultTheme(displayType: EmbeddedDisplayType) -> EmbeddedTheme
+pub fn embeddedMonochromeTheme() -> EmbeddedTheme
+pub fn embeddedEPaperTheme() -> EmbeddedTheme

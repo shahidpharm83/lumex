@@ -1,0 +1,265 @@
+module lumex_ide.backend.agent.handlers
+
+import "text.lumex"
+import "env.lumex"
+import "state.lumex"
+import "prompts.lumex"
+import "retrieval.lumex"
+import "providers.lumex"
+import "tools.lumex"
+import "config.lumex"
+
+// Routes that are not ported to Lumex yet are forwarded to the Rust backend on this port.
+pub fn rust_backend() -> String
+    return "http://127.0.0.1:8090"
+
+pub fn error_json(message: String) -> String
+    return jobject([jpair("success", "false"), jpair("error", jstr(message))])
+
+pub fn route_path(target: String) -> String
+    return list_get(str_split(target, "?"), 0)
+
+pub fn ensure_index() -> Void
+    if !AgentState.indexed
+        build_index()
+    return
+
+pub fn first_model(lines: List<String>, id: String) -> String
+    var models: List<String> = provider_models(lines, id, "")
+    if list_len(models) == 0
+        return ""
+    return list_get(models, 0)
+
+// Entry point: every HTTP request to the backend is handled here.
+pub fn handle_request(method: String, target: String, body: String) -> String
+    let path: String = route_path(target)
+    if method == "POST" && path == "/api/agent"
+        return agent_reply(body)
+    if method == "GET" && path == "/api/agent/status"
+        return status_json()
+    if method == "POST" && path == "/api/agent/reindex"
+        return reindex_json()
+    if method == "GET" && path == "/api/agent/usage"
+        return usage_json()
+    if path == "/api/agent/config" || path == "/api/agent/keys" || path == "/api/agent/keys/remove"
+        return config_route(method, path, target, body)
+    return proxy(method, target, body)
+
+pub fn status_json() -> String
+    let lines: List<String> = read_env_lines()
+    ensure_index()
+    let primary: String = primary_id(lines, "")
+    var configured: List<String> = []
+    for id in initialized_ids(lines)
+        if list_len(provider_keys(lines, id)) > 0
+            configured = list_append(configured, id)
+    return jobject([
+        jpair("provider", jstr(primary)),
+        jpair("model", jstr(first_model(lines, primary))),
+        jpair("provider_label", jstr(provider_label(primary))),
+        jpair("configured", jbool(list_len(provider_keys(lines, primary)) > 0)),
+        jpair("configured_providers", jstrings(configured)),
+        jpair("initialized_providers", jstrings(initialized_ids(lines))),
+        jpair("indexed_chunks", str(AgentState.index_count)),
+        jpair("embeddings", jstr("lexical")),
+        jpair("engine", jstr("lumex-backend")),
+        jpair("requests", str(AgentState.requests))
+    ])
+
+pub fn reindex_json() -> String
+    AgentState.indexed = false
+    build_index()
+    return jobject([jpair("success", "true"), jpair("indexed_chunks", str(AgentState.index_count))])
+
+pub fn usage_json() -> String
+    return jobject([jpair("success", "true"), jpair("completion_tokens", str(AgentState.completion_tokens)), jpair("requests", str(AgentState.requests))])
+
+// Forwards a request to the Rust backend and passes its status and body back.
+pub fn proxy(method: String, target: String, body: String) -> String
+    let url: String = rust_backend() + target
+    var raw: String = ""
+    if method == "GET"
+        raw = http_get(url)
+    if method != "GET"
+        raw = http_post_headers(url, body, "")
+    if str_starts_with(raw, "production-error")
+        http_status(502)
+        return error_json("The Rust backend on port 8090 is not running.")
+    let code: Int = status_of(raw)
+    if code > 0
+        http_status(code)
+    return body_of(raw)
+
+// The reply text of a model answer: its "reply" field when it is JSON, else the whole text.
+pub fn parse_reply(text: String) -> String
+    if json_raw(text, "reply") != ""
+        return json_text(text, "reply")
+    return str_trim(text)
+
+// Seconds from a provider's "retryDelay" field (e.g. "8754s"), or 0 when there is none.
+pub fn retry_seconds(text: String) -> Int
+    let parts: List<String> = str_split(text, "retryDelay")
+    if list_len(parts) < 2
+        return 0
+    let quoted: List<String> = str_split(list_get(parts, 1), "\"")
+    if list_len(quoted) < 3
+        return 0
+    return to_int(str_replace(list_get(quoted, 2), "s", ""))
+
+// A readable wait such as "about 2 h 26 min"; "" when the seconds are unknown.
+pub fn retry_hint(seconds: Int) -> String
+    if seconds <= 0
+        return ""
+    let hours: Int = seconds / 3600
+    let minutes: Int = (seconds - hours * 3600) / 60 + 1
+    if hours > 0
+        return "about " + str(hours) + " h " + str(minutes) + " min"
+    return "about " + str(minutes) + " min"
+
+pub fn failed_reply(envelope: String) -> String
+    var code: Int = to_int(json_raw(envelope, "status"))
+    if code < 400
+        code = 502
+    http_status(code)
+    let error_text: String = json_text(envelope, "error")
+    var hint: String = ""
+    if code == 429
+        hint = retry_hint(retry_seconds(error_text))
+    return jobject([
+        jpair("success", "false"),
+        jpair("code", jstr("AI_PROVIDER_ERROR")),
+        jpair("status", str(code)),
+        jpair("retry_hint", jstr(hint)),
+        jpair("error", jstr("AI provider error: " + error_text))
+    ])
+
+// POST /api/agent: answers a question, running the agent's workspace tools over several rounds.
+pub fn agent_reply(body: String) -> String
+    let prompt: String = json_text(body, "prompt")
+    if str_trim(prompt) == ""
+        http_status(400)
+        return error_json("A prompt is required.")
+    let lines: List<String> = read_env_lines()
+    let requested_provider: String = json_text(body, "provider")
+    let requested_model: String = json_text(body, "model")
+    let agentic: Bool = json_raw(body, "agentic") != "false"
+    let history: List<String> = json_items(json_raw(body, "history"))
+    ensure_index()
+    AgentState.requests = AgentState.requests + 1
+    var ids: List<String> = provider_chain(lines, requested_provider)
+    let primary: String = list_get(ids, 0)
+    let context: String = retrieve(prompt)
+    var sources: List<String> = []
+    if AgentState.last_sources != ""
+        sources = str_split(AgentState.last_sources, ",")
+    var messages: List<String> = [jobject([jpair("role", jstr("system")), jpair("content", jstr(system_prompt(agentic)))])]
+    for item in history
+        messages = list_append(messages, item)
+    let user_text: String = "RETRIEVED SDK CONTEXT:\n" + context + "\nUSER REQUEST:\n" + prompt + "\n\nReturn only the JSON object."
+    messages = list_append(messages, jobject([jpair("role", jstr("user")), jpair("content", jstr(user_text))]))
+
+    var env: String = chat_with_fallback(lines, ids, requested_model, messages, true)
+    if json_raw(env, "ok") != "true"
+        return failed_reply(env)
+    var text: String = json_text(env, "text")
+    var reply: String = parse_reply(text)
+    var suggested: String = json_text(text, "suggested_code")
+    var symbols: String = json_raw(text, "symbols_used")
+    var calls: List<String> = json_items(json_raw(text, "tool_calls"))
+    if !agentic
+        calls = []
+    var log: List<String> = []
+    var round: Int = 0
+    while agentic && round < 6 && list_len(calls) > 0
+        var results: List<String> = []
+        var count: Int = 0
+        for call in calls
+            if count >= 8
+                break
+            let tool: String = json_text(call, "tool")
+            let args: String = json_raw(call, "args")
+            let outcome: String = execute(tool, args)
+            log = list_append(log, log_line(tool, args, outcome))
+            results = list_append(results, outcome)
+            count = count + 1
+        messages = list_append(messages, jobject([jpair("role", jstr("assistant")), jpair("content", jstr(text))]))
+        let follow_up: String = "TOOL RESULTS:\n[" + str_join(results, ",") + "]\nContinue the task. Read a file before you edit it. If you need more tools, return them in tool_calls. When the task is complete, return tool_calls as an empty array, describe what changed in reply, and set suggested_code to the final complete .lumex file when code was created or edited."
+        messages = list_append(messages, jobject([jpair("role", jstr("user")), jpair("content", jstr(follow_up))]))
+        env = chat_with_fallback(lines, ids, requested_model, messages, true)
+        if json_raw(env, "ok") != "true"
+            reply = reply + "\n\nTool follow-up failed: " + json_text(env, "error")
+            break
+        text = json_text(env, "text")
+        reply = parse_reply(text)
+        let next_code: String = json_text(text, "suggested_code")
+        if next_code != ""
+            suggested = next_code
+        let next_symbols: String = json_raw(text, "symbols_used")
+        if next_symbols != ""
+            symbols = next_symbols
+        calls = json_items(json_raw(text, "tool_calls"))
+        round = round + 1
+    if list_len(calls) > 0
+        reply = reply + "\n\nStopped after 6 tool rounds. Send a follow-up to continue."
+    if symbols == ""
+        symbols = "[]"
+
+    let served: String = json_text(env, "provider")
+    let served_model: String = json_text(env, "model")
+    var asked_model: String = requested_model
+    if asked_model == ""
+        asked_model = first_model(lines, primary)
+    let fallback: Bool = served != primary || served_model != asked_model
+    AgentState.completion_tokens = AgentState.completion_tokens + to_int(json_raw(env, "usage"))
+    return jobject([
+        jpair("reply", jstr(reply)),
+        jpair("suggested_code", jstr(suggested)),
+        jpair("tool_log", jstr(str_join(log, "\n"))),
+        jpair("provider", jstr(served)),
+        jpair("provider_label", jstr(provider_label(served))),
+        jpair("model", jstr(served_model)),
+        jpair("requested_provider", jstr(primary)),
+        jpair("requested_model", jstr(asked_model)),
+        jpair("fallback_used", jbool(fallback)),
+        jpair("indexed_chunks", str(AgentState.index_count)),
+        jpair("sources", jstrings(sources)),
+        jpair("symbols_used", symbols),
+        jpair("validation", "{\"ran\":false,\"success\":null,\"attempts\":0,\"diagnostics\":[],\"execution_output\":\"\"}"),
+        jpair("success", "true")
+    ])
+
+// The value of a query-string parameter in a request target ("" when absent).
+pub fn query_value(target: String, name: String) -> String
+    let parts: List<String> = str_split(target, "?")
+    if list_len(parts) < 2
+        return ""
+    var value: String = ""
+    for pair in str_split(list_get(parts, 1), "&")
+        let kv: List<String> = str_split(pair, "=")
+        if list_len(kv) == 2 && list_get(kv, 0) == name
+            value = list_get(kv, 1)
+    return value
+
+// Provider console routes: GET /api/agent/config?provider=, POST /api/agent/config,
+// POST /api/agent/keys and POST /api/agent/keys/remove.
+pub fn config_route(method: String, path: String, target: String, body: String) -> String
+    if method == "GET" && path == "/api/agent/config"
+        var id: String = str_to_lower(str_trim(query_value(target, "provider")))
+        let lines: List<String> = read_env_lines()
+        if id == ""
+            id = primary_id(lines, "")
+        return config_json(lines, id)
+    if method != "POST"
+        http_status(405)
+        return error_json("Use GET for the provider console, POST to change it.")
+    var result: String = ""
+    if path == "/api/agent/config"
+        result = save_config(body)
+    if path == "/api/agent/keys"
+        result = add_key_request(body)
+    if path == "/api/agent/keys/remove"
+        result = remove_key_request(body)
+    if result == ""
+        http_status(400)
+        return error_json("Provider is required; keys need a key value, removals need an index.")
+    return result

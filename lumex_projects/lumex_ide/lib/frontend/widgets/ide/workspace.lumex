@@ -1,0 +1,41 @@
+﻿module lumex_ide.frontend.widgets.ide.workspace
+
+import "activity_bar.lumex"
+import "left_dock.lumex"
+import "center_dock.lumex"
+import "right_dock.lumex"
+import "terminal_panel.lumex"
+
+ui Workspace
+    Row
+        expand: true
+        overflow: "hidden"
+        ActivityBar
+        Column
+            widgetId: "left-dock-pane"
+            showAbove: 700
+            width: 240
+            flexShrink: 0
+            overflow: "hidden"
+            background: $bg2
+            borderRight: "1px solid $border"
+            LeftDock
+        Column
+            widgetId: "editor-pane"
+            expand: true
+            overflow: "hidden"
+            background: $bg
+            CenterDock
+            Column
+                showAbove: 700
+                flexShrink: 0
+                TerminalPanel
+        Column
+            widgetId: "assistant-pane"
+            showAbove: 1000
+            width: 320
+            flexShrink: 0
+            overflow: "hidden"
+            background: $bg2
+            borderLeft: "1px solid $border"
+            RightDock

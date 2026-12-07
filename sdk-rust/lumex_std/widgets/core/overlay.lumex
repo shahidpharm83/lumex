@@ -1,0 +1,420 @@
+module lumex.widgets.core.overlay
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — OVERLAY, DIALOG & FEEDBACK WIDGETS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Dialog ──────────────────────────────────────────────────────────────────
+widget Dialog
+    prop backgroundColor: Color?
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop insetAnimationDuration: Duration = Duration(milliseconds: 100)
+    prop insetAnimationCurve: Curve = Curves.decelerate
+    prop insetPadding: EdgeInsets = EdgeInsets.symmetric(horizontal: 40.0, vertical: 24.0)
+    prop clipBehavior: Clip = Clip.none
+    prop shape: ShapeBorder?
+    prop alignment: AlignmentGeometry?
+    prop child: Widget?
+
+// ─── AlertDialog ─────────────────────────────────────────────────────────────
+widget AlertDialog
+    prop icon: Widget?
+    prop iconPadding: EdgeInsetsGeometry?
+    prop iconColor: Color?
+    prop title: Widget?
+    prop titlePadding: EdgeInsetsGeometry?
+    prop titleTextStyle: TextStyle?
+    prop content: Widget?
+    prop contentPadding: EdgeInsetsGeometry?
+    prop contentTextStyle: TextStyle?
+    prop actions: List<Widget>?
+    prop actionsPadding: EdgeInsetsGeometry?
+    prop actionsAlignment: MainAxisAlignment?
+    prop actionsOverflowAlignment: OverflowBarAlignment?
+    prop actionsOverflowDirection: VerticalDirection?
+    prop actionsOverflowButtonSpacing: Float?
+    prop buttonPadding: EdgeInsetsGeometry?
+    prop backgroundColor: Color?
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop semanticLabel: String?
+    prop insetPadding: EdgeInsets = EdgeInsets.symmetric(horizontal: 40.0, vertical: 24.0)
+    prop clipBehavior: Clip = Clip.none
+    prop shape: ShapeBorder?
+    prop alignment: AlignmentGeometry?
+    prop scrollable: Bool = false
+
+// ─── SimpleDialog ────────────────────────────────────────────────────────────
+widget SimpleDialog
+    prop title: Widget?
+    prop titlePadding: EdgeInsetsGeometry = EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 0.0)
+    prop titleTextStyle: TextStyle?
+    prop children: List<Widget>?
+    prop contentPadding: EdgeInsetsGeometry = EdgeInsets.fromLTRB(0.0, 12.0, 0.0, 16.0)
+    prop backgroundColor: Color?
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop semanticLabel: String?
+    prop insetPadding: EdgeInsets = EdgeInsets.symmetric(horizontal: 40.0, vertical: 24.0)
+    prop clipBehavior: Clip = Clip.none
+    prop shape: ShapeBorder?
+    prop alignment: AlignmentGeometry?
+
+// ─── SimpleDialogOption ──────────────────────────────────────────────────────
+widget SimpleDialogOption
+    prop child: Widget?
+    prop padding: EdgeInsetsGeometry?
+    event onPressed: Fn() -> Void?
+
+// ─── BottomSheet ─────────────────────────────────────────────────────────────
+widget BottomSheet
+    required prop builder: Fn(BuildContext) -> Widget
+    prop animationController: AnimationController?
+    prop enableDrag: Bool = true
+    prop showDragHandle: Bool?
+    prop dragHandleColor: Color?
+    prop dragHandleSize: Size?
+    prop onDragStart: Fn(DragStartDetails) -> Void?
+    prop onDragEnd: Fn(DragEndDetails, Bool) -> Void?
+    prop backgroundColor: Color?
+    prop shadowColor: Color?
+    prop elevation: Float?
+    prop shape: ShapeBorder?
+    prop clipBehavior: Clip?
+    prop constraints: BoxConstraints?
+    event onClosing: Fn() -> Void
+
+// ─── DraggableScrollableSheet ─────────────────────────────────────────────────
+widget DraggableScrollableSheet
+    prop initialChildSize: Float = 0.5
+    prop minChildSize: Float = 0.25
+    prop maxChildSize: Float = 1.0
+    prop expand: Bool = true
+    prop snap: Bool = false
+    prop snapSizes: List<Float>?
+    prop snapAnimationDuration: Duration?
+    prop controller: DraggableScrollableController?
+    prop shouldCloseOnMinExtent: Bool = true
+    required event builder: Fn(BuildContext, ScrollController) -> Widget
+
+// ─── SnackBar ────────────────────────────────────────────────────────────────
+widget SnackBar
+    required prop content: Widget
+    prop backgroundColor: Color?
+    prop elevation: Float?
+    prop margin: EdgeInsetsGeometry?
+    prop padding: EdgeInsetsGeometry?
+    prop width: Float?
+    prop shape: ShapeBorder?
+    prop hitTestBehavior: HitTestBehavior?
+    prop behavior: SnackBarBehavior?
+    prop action: SnackBarAction?
+    prop actionOverflowThreshold: Float?
+    prop showCloseIcon: Bool?
+    prop closeIconColor: Color?
+    prop duration: Duration = Duration(milliseconds: 4000)
+    prop animation: Animation<Float>?
+    prop dismissDirection: DismissDirection = DismissDirection.down
+    prop clipBehavior: Clip = Clip.hardEdge
+    event onVisible: Fn() -> Void?
+
+// ─── SnackBarAction ──────────────────────────────────────────────────────────
+widget SnackBarAction
+    required prop label: String
+    prop textColor: Color?
+    prop disabledTextColor: Color?
+    prop backgroundColor: Color?
+    prop disabledBackgroundColor: Color?
+    required event onPressed: Fn() -> Void
+
+// ─── MaterialBanner ──────────────────────────────────────────────────────────
+widget MaterialBanner
+    required prop content: Widget
+    required prop actions: List<Widget>
+    prop contentTextStyle: TextStyle?
+    prop leading: Widget?
+    prop leadingPadding: EdgeInsetsGeometry?
+    prop padding: EdgeInsetsGeometry?
+    prop surfaceTintColor: Color?
+    prop shadowColor: Color?
+    prop dividerColor: Color?
+    prop backgroundColor: Color?
+    prop elevation: Float?
+    prop margin: EdgeInsetsGeometry?
+    prop forceActionsBelow: Bool = false
+    prop overflowAlignment: OverflowBarAlignment = OverflowBarAlignment.end
+    prop animation: Animation<Float>?
+    event onVisible: Fn() -> Void?
+
+// ─── PopupMenuButton ─────────────────────────────────────────────────────────
+widget PopupMenuButton<T>
+    prop child: Widget?
+    prop icon: Widget?
+    prop iconSize: Float?
+    prop iconColor: Color?
+    prop padding: EdgeInsetsGeometry = EdgeInsets.all(8.0)
+    prop tooltip: String?
+    prop elevation: Float?
+    prop shadowColor: Color?
+    prop surfaceTintColor: Color?
+    prop color: Color?
+    prop enabled: Bool = true
+    prop shape: ShapeBorder?
+    prop offset: Offset = Offset.zero
+    prop initialValue: T?
+    prop itemBuilder: Fn(BuildContext) -> List<PopupMenuEntry<T>>?
+    prop position: PopupMenuPosition = PopupMenuPosition.over
+    prop clipBehavior: Clip = Clip.none
+    prop useRootNavigator: Bool = false
+    prop routeSettings: RouteSettings?
+    prop style: ButtonStyle?
+    prop constraints: BoxConstraints?
+    prop menuPadding: EdgeInsetsGeometry?
+    event onSelected: Fn(T) -> Void?
+    event onCanceled: Fn() -> Void?
+    event onOpened: Fn() -> Void?
+
+// ─── PopupMenuItem ───────────────────────────────────────────────────────────
+widget PopupMenuItem<T>
+    prop value: T?
+    prop enabled: Bool = true
+    prop height: Float = kMinInteractiveDimension
+    prop labelTextStyle: MaterialStateProperty<TextStyle>?
+    prop mouseCursor: MouseCursor?
+    prop padding: EdgeInsetsGeometry?
+    prop textStyle: TextStyle?
+    prop child: Widget?
+    event onTap: Fn() -> Void?
+
+// ─── PopupMenuDivider ────────────────────────────────────────────────────────
+widget PopupMenuDivider
+    prop height: Float = 16.0
+
+// ─── CheckedPopupMenuItem ────────────────────────────────────────────────────
+widget CheckedPopupMenuItem<T>
+    prop value: T?
+    prop checked: Bool = false
+    prop enabled: Bool = true
+    prop padding: EdgeInsetsGeometry?
+    prop height: Float = kMinInteractiveDimension
+    prop labelTextStyle: MaterialStateProperty<TextStyle>?
+    prop mouseCursor: MouseCursor?
+    prop child: Widget?
+    event onTap: Fn() -> Void?
+
+// ─── MenuBar ─────────────────────────────────────────────────────────────────
+widget MenuBar
+    prop style: MenuStyle?
+    prop clipBehavior: Clip = Clip.none
+    prop controller: MenuController?
+    prop children: List<Widget> = []
+
+// ─── MenuAnchor ──────────────────────────────────────────────────────────────
+widget MenuAnchor
+    required prop menuChildren: List<Widget>
+    prop child: Widget?
+    prop style: MenuStyle?
+    prop alignmentOffset: Offset?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop anchorTapClosesMenu: Bool = false
+    prop consumeOutsideTap: Bool = false
+    prop crossAxisUnconstrained: Bool = true
+    prop controller: MenuController?
+    prop childFocusWidgetBuilder: Fn(BuildContext, MenuController, Widget) -> Widget?
+    event onOpen: Fn() -> Void?
+    event onClose: Fn() -> Void?
+    event builder: Fn(BuildContext, MenuController, Widget) -> Widget?
+
+// ─── MenuItemButton ──────────────────────────────────────────────────────────
+widget MenuItemButton
+    prop child: Widget?
+    prop leadingIcon: Widget?
+    prop trailingIcon: Widget?
+    prop closeOnActivate: Bool = true
+    prop overflowAxis: Axis = Axis.horizontal
+    prop style: ButtonStyle?
+    prop statesController: MaterialStatesController?
+    prop clipBehavior: Clip = Clip.none
+    prop focusNode: FocusNode?
+    prop shortcut: MenuSerializableShortcut?
+    prop semanticsLabel: String?
+    event onPressed: Fn() -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── SubmenuButton ───────────────────────────────────────────────────────────
+widget SubmenuButton
+    required prop menuChildren: List<Widget>
+    prop child: Widget?
+    prop leadingIcon: Widget?
+    prop trailingIcon: Widget?
+    prop style: ButtonStyle?
+    prop menuStyle: MenuStyle?
+    prop alignmentOffset: Offset?
+    prop clipBehavior: Clip = Clip.hardEdge
+    prop statesController: MaterialStatesController?
+    prop focusNode: FocusNode?
+    prop controller: MenuController?
+    event onOpen: Fn() -> Void?
+    event onClose: Fn() -> Void?
+    event onHover: Fn(Bool) -> Void?
+    event onFocusChange: Fn(Bool) -> Void?
+
+// ─── MenuAcceleratorLabel ─────────────────────────────────────────────────────
+widget MenuAcceleratorLabel
+    required prop label: String
+    event builder: Fn(BuildContext, String, Int) -> Widget?
+
+// ─── Overlay ─────────────────────────────────────────────────────────────────
+widget Overlay
+    prop initialEntries: List<OverlayEntry> = []
+    prop clipBehavior: Clip = Clip.hardEdge
+
+// ─── OverlayPortal ───────────────────────────────────────────────────────────
+widget OverlayPortal
+    required prop child: Widget
+    required prop controller: OverlayPortalController
+    required event overlayChildBuilder: Fn(BuildContext) -> Widget
+
+// ─── Dismissible ─────────────────────────────────────────────────────────────
+widget Dismissible
+    required prop child: Widget
+    required prop key: Key
+    prop secondaryBackground: Widget?
+    prop background: Widget?
+    prop confirmDismiss: Fn(DismissDirection) -> Future<Bool>?
+    prop direction: DismissDirection = DismissDirection.horizontal
+    prop resizeDuration: Duration? = Duration(milliseconds: 300)
+    prop dismissThresholds: Map<DismissDirection, Float> = {}
+    prop movementDuration: Duration = Duration(milliseconds: 200)
+    prop crossAxisEndOffset: Float = 0.0
+    prop dragStartBehavior: DragStartBehavior = DragStartBehavior.start
+    prop behavior: HitTestBehavior = HitTestBehavior.opaque
+    event onResize: Fn() -> Void?
+    event onUpdate: Fn(DismissUpdateDetails) -> Void?
+    event onDismissed: Fn(DismissDirection) -> Void?
+
+// ─── ExpansionTile ───────────────────────────────────────────────────────────
+widget ExpansionTile
+    required prop title: Widget
+    prop leading: Widget?
+    prop subtitle: Widget?
+    prop trailing: Widget?
+    prop children: List<Widget> = []
+    prop initiallyExpanded: Bool = false
+    prop maintainState: Bool = false
+    prop tilePadding: EdgeInsetsGeometry?
+    prop expandedCrossAxisAlignment: CrossAxisAlignment?
+    prop expandedAlignment: Alignment?
+    prop childrenPadding: EdgeInsetsGeometry?
+    prop backgroundColor: Color?
+    prop collapsedBackgroundColor: Color?
+    prop textColor: Color?
+    prop collapsedTextColor: Color?
+    prop iconColor: Color?
+    prop collapsedIconColor: Color?
+    prop shape: ShapeBorder?
+    prop collapsedShape: ShapeBorder?
+    prop clipBehavior: Clip?
+    prop controlAffinity: ListTileControlAffinity?
+    prop controller: ExpansionTileController?
+    prop dense: Bool?
+    prop visualDensity: VisualDensity?
+    prop minTileHeight: Float?
+    prop enabled: Bool = true
+    prop showTrailingIcon: Bool = true
+    event onExpansionChanged: Fn(Bool) -> Void?
+
+// ─── ExpansionPanelList ──────────────────────────────────────────────────────
+widget ExpansionPanelList
+    prop children: List<ExpansionPanel> = []
+    prop expansionCallback: Fn(Int, Bool) -> Void?
+    prop animationDuration: Duration = kThemeAnimationDuration
+    prop expandedHeaderPadding: EdgeInsets = EdgeInsets.symmetric(vertical: 16.0)
+    prop dividerColor: Color?
+    prop elevation: Float = 2
+    prop expandIconColor: Color?
+    prop materialGapSize: Float = 16.0
+
+// ─── AboutDialog ─────────────────────────────────────────────────────────────
+widget AboutDialog
+    prop applicationName: String?
+    prop applicationVersion: String?
+    prop applicationIcon: Widget?
+    prop applicationLegalese: String?
+    prop children: List<Widget>?
+
+// ─── LicensePage ─────────────────────────────────────────────────────────────
+widget LicensePage
+    prop applicationName: String?
+    prop applicationVersion: String?
+    prop applicationLegalese: String?
+    prop applicationIcon: Widget?
+
+// ─── DatePickerDialog ────────────────────────────────────────────────────────
+widget DatePickerDialog
+    required prop firstDate: DateTime
+    required prop lastDate: DateTime
+    prop initialDate: DateTime?
+    prop currentDate: DateTime?
+    prop initialEntryMode: DatePickerEntryMode = DatePickerEntryMode.calendar
+    prop selectableDayPredicate: Fn(DateTime) -> Bool?
+    prop cancelText: String?
+    prop confirmText: String?
+    prop helpText: String?
+    prop fieldHintText: String?
+    prop fieldLabelText: String?
+    prop keyboardType: TextInputType?
+    prop restorationId: String?
+    prop initialCalendarMode: DatePickerMode = DatePickerMode.day
+    prop errorFormatText: String?
+    prop errorInvalidText: String?
+    prop barrierLabel: String?
+    prop barrierColor: Color?
+    prop switchToInputEntryModeIcon: Widget?
+    prop switchToCalendarEntryModeIcon: Widget?
+
+// ─── DateRangePickerDialog ───────────────────────────────────────────────────
+widget DateRangePickerDialog
+    required prop firstDate: DateTime
+    required prop lastDate: DateTime
+    prop currentDate: DateTime?
+    prop initialDateRange: DateTimeRange?
+    prop initialEntryMode: DatePickerEntryMode = DatePickerEntryMode.calendar
+    prop restorationId: String?
+    prop cancelText: String?
+    prop confirmText: String?
+    prop saveText: String?
+    prop helpText: String?
+    prop fieldStartHintText: String?
+    prop fieldEndHintText: String?
+    prop fieldStartLabelText: String?
+    prop fieldEndLabelText: String?
+    prop keyboardType: TextInputType = TextInputType.datetime
+    prop errorInvalidText: String?
+    prop errorFormatText: String?
+    prop errorInvalidRangeText: String?
+    prop barrierLabel: String?
+    prop barrierColor: Color?
+    prop switchToInputEntryModeIcon: Widget?
+    prop switchToCalendarEntryModeIcon: Widget?
+    event selectableDayPredicate: Fn(DateTime) -> Bool?
+
+// ─── TimePickerDialog ────────────────────────────────────────────────────────
+widget TimePickerDialog
+    required prop initialTime: TimeOfDay
+    prop cancelText: String?
+    prop confirmText: String?
+    prop helpText: String?
+    prop errorInvalidText: String?
+    prop hourLabelText: String?
+    prop minuteLabelText: String?
+    prop restorationId: String?
+    prop initialEntryMode: TimePickerEntryMode = TimePickerEntryMode.dial
+    prop orientation: Orientation?
+    prop barrierLabel: String?
+    prop barrierColor: Color?

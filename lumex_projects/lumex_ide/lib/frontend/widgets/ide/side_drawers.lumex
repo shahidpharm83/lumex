@@ -1,0 +1,86 @@
+module lumex_ide.frontend.widgets.ide.side_drawers
+
+import "left_dock.lumex"
+import "right_dock.lumex"
+import "terminal_panel.lumex"
+
+// Phone-width panels that slide over the editor, below the menu bar:
+// left = explorer (below 700px), right = agent (below 1000px),
+// bottom = terminal (below 700px). Only one is open at a time.
+ui SideDrawers
+    Stack
+        expand: true
+        overflow: "hidden"
+        Spacer
+        Column
+            widgetId: "left-drawer"
+            hidden: AppStore.left_drawer_hidden
+            showBelow: 700
+            width: 280
+            height: "100%"
+            background: $bg2
+            borderRight: "1px solid $border"
+            overflow: "hidden"
+            Row
+                flexShrink: 0
+                background: $bg3
+                borderBottom: "1px solid $border"
+                padding: "4px 8px"
+                alignItems: "center"
+                Text "EXPLORER"
+                    style: caption
+                    color: $text-muted
+                    bindText: AppStore.sidebar_title
+                Spacer
+                Button "×"
+                    widgetId: "close-left-drawer"
+                    title: "Close explorer"
+                    padding: "2px 8px"
+                    border: "none"
+                    color: $text
+                    onTap: closeSideDrawers
+            LeftDock
+        Row
+            widgetId: "right-drawer"
+            hidden: AppStore.right_drawer_hidden
+            showBelow: 1000
+            expand: true
+            overflow: "hidden"
+            Spacer
+            Column
+                width: 300
+                height: "100%"
+                background: $bg2
+                borderLeft: "1px solid $border"
+                overflow: "hidden"
+                RightDock
+        Column
+            widgetId: "bottom-drawer"
+            hidden: AppStore.bottom_drawer_hidden
+            showBelow: 700
+            expand: true
+            overflow: "hidden"
+            Spacer
+            Column
+                height: 240
+                background: $bg2
+                borderTop: "1px solid $border"
+                overflow: "hidden"
+                Row
+                    flexShrink: 0
+                    background: $bg3
+                    borderBottom: "1px solid $border"
+                    padding: "4px 8px"
+                    alignItems: "center"
+                    Text "PANEL"
+                        style: caption
+                        color: $text-muted
+                    Spacer
+                    Button "×"
+                        widgetId: "close-bottom-drawer"
+                        title: "Close terminal"
+                        padding: "2px 8px"
+                        border: "none"
+                        color: $text
+                        onTap: closeSideDrawers
+                TerminalPanel

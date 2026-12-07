@@ -1,0 +1,40 @@
+module lumex_ide.frontend.services
+
+pub fn api_base() -> String
+    return "http://127.0.0.1:8081"
+
+pub fn health_endpoint() -> String
+    return api_base() + "/api/health"
+
+pub fn endpoint(path: String) -> String
+    return api_base() + path
+
+pub fn compile_endpoint() -> String
+    return endpoint("/api/compile")
+
+pub fn run_endpoint() -> String
+    return endpoint("/api/run")
+
+pub fn agent_endpoint(action: String) -> String
+    return endpoint("/api/agent/" + action)
+
+pub fn devices_endpoint(action: String) -> String
+    return endpoint("/api/vdevices/" + action)
+
+pub fn cloud_endpoint(action: String) -> String
+    return endpoint("/api/cloud/" + action)
+
+pub fn database_endpoint(action: String) -> String
+    return endpoint("/api/db/" + action)
+
+pub fn tutorial_endpoint(action: String) -> String
+    return endpoint("/api/tutorial/" + action)
+
+pub fn diagnostics_endpoint() -> String
+    return endpoint("/api/lsp/diagnostics")
+
+pub fn json_pair(key: String, value: String) -> String
+    return "{\"" + key + "\":\"" + value + "\"}"
+
+pub fn json_escape(value: String) -> String
+    return str_replace(str_replace(value, "\\", "\\\\"), "\"", "\\\"")

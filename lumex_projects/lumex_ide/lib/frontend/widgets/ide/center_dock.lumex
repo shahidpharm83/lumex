@@ -1,0 +1,294 @@
+﻿module lumex_ide.frontend.widgets.ide.center_dock
+
+// Editor area. The tab strip shows the open files (up to 8 slots) and scrolls
+// sideways when they do not fit. Each tab has its own close button.
+ui CenterDock
+    Card
+        widgetId: "center-area"
+        expand: true
+        background: $bg
+        overflow: "hidden"
+        Column
+            expand: true
+            overflow: "hidden"
+            Row
+                widgetId: "editor-tabs"
+                background: $bg2
+                borderBottom: "1px solid $border"
+                flexShrink: 0
+                height: "35px"
+                alignItems: "stretch"
+                gap: "0"
+                overflowX: "auto"
+                Stack
+                    widgetId: "tab-slot-1"
+                    hidden: AppStore.tab_1_hidden
+                    height: "35px"
+                    Container
+                        background: $bg2
+                    Container
+                        background: $bg
+                        hidden: AppStore.tab_1_inactive
+                    Column
+                        Row
+                            height: "33px"
+                            padding: "0 6px 0 12px"
+                            gap: "8px"
+                            alignItems: "center"
+                            borderRight: "1px solid $border"
+                            onTap: activateTab1
+                            Text ""
+                                bindText: AppStore.tab_1_name
+                                fontSize: "12px"
+                                color: $text
+                            Button "×"
+                                widgetId: "close-tab-1"
+                                title: "Close tab"
+                                padding: "0 4px"
+                                border: "none"
+                                color: $text-muted
+                                fontSize: "14px"
+                                onTap: closeTab1
+                        Container
+                            height: 2
+                            background: $accent2
+                            hidden: AppStore.tab_1_inactive
+                Stack
+                    widgetId: "tab-slot-2"
+                    hidden: AppStore.tab_2_hidden
+                    height: "35px"
+                    Container
+                        background: $bg2
+                    Container
+                        background: $bg
+                        hidden: AppStore.tab_2_inactive
+                    Column
+                        Row
+                            height: "33px"
+                            padding: "0 6px 0 12px"
+                            gap: "8px"
+                            alignItems: "center"
+                            borderRight: "1px solid $border"
+                            onTap: activateTab2
+                            Text ""
+                                bindText: AppStore.tab_2_name
+                                fontSize: "12px"
+                                color: $text
+                            Button "×"
+                                widgetId: "close-tab-2"
+                                title: "Close tab"
+                                padding: "0 4px"
+                                border: "none"
+                                color: $text-muted
+                                fontSize: "14px"
+                                onTap: closeTab2
+                        Container
+                            height: 2
+                            background: $accent2
+                            hidden: AppStore.tab_2_inactive
+                Stack
+                    widgetId: "tab-slot-3"
+                    hidden: AppStore.tab_3_hidden
+                    height: "35px"
+                    Container
+                        background: $bg2
+                    Container
+                        background: $bg
+                        hidden: AppStore.tab_3_inactive
+                    Column
+                        Row
+                            height: "33px"
+                            padding: "0 6px 0 12px"
+                            gap: "8px"
+                            alignItems: "center"
+                            borderRight: "1px solid $border"
+                            onTap: activateTab3
+                            Text ""
+                                bindText: AppStore.tab_3_name
+                                fontSize: "12px"
+                                color: $text
+                            Button "×"
+                                widgetId: "close-tab-3"
+                                title: "Close tab"
+                                padding: "0 4px"
+                                border: "none"
+                                color: $text-muted
+                                fontSize: "14px"
+                                onTap: closeTab3
+                        Container
+                            height: 2
+                            background: $accent2
+                            hidden: AppStore.tab_3_inactive
+                Stack
+                    widgetId: "tab-slot-4"
+                    hidden: AppStore.tab_4_hidden
+                    height: "35px"
+                    Container
+                        background: $bg2
+                    Container
+                        background: $bg
+                        hidden: AppStore.tab_4_inactive
+                    Column
+                        Row
+                            height: "33px"
+                            padding: "0 6px 0 12px"
+                            gap: "8px"
+                            alignItems: "center"
+                            borderRight: "1px solid $border"
+                            onTap: activateTab4
+                            Text ""
+                                bindText: AppStore.tab_4_name
+                                fontSize: "12px"
+                                color: $text
+                            Button "×"
+                                widgetId: "close-tab-4"
+                                title: "Close tab"
+                                padding: "0 4px"
+                                border: "none"
+                                color: $text-muted
+                                fontSize: "14px"
+                                onTap: closeTab4
+                        Container
+                            height: 2
+                            background: $accent2
+                            hidden: AppStore.tab_4_inactive
+                Stack
+                    widgetId: "tab-slot-5"
+                    hidden: AppStore.tab_5_hidden
+                    height: "35px"
+                    Container
+                        background: $bg2
+                    Container
+                        background: $bg
+                        hidden: AppStore.tab_5_inactive
+                    Column
+                        Row
+                            height: "33px"
+                            padding: "0 6px 0 12px"
+                            gap: "8px"
+                            alignItems: "center"
+                            borderRight: "1px solid $border"
+                            onTap: activateTab5
+                            Text ""
+                                bindText: AppStore.tab_5_name
+                                fontSize: "12px"
+                                color: $text
+                            Button "×"
+                                widgetId: "close-tab-5"
+                                title: "Close tab"
+                                padding: "0 4px"
+                                border: "none"
+                                color: $text-muted
+                                fontSize: "14px"
+                                onTap: closeTab5
+                        Container
+                            height: 2
+                            background: $accent2
+                            hidden: AppStore.tab_5_inactive
+                Stack
+                    widgetId: "tab-slot-6"
+                    hidden: AppStore.tab_6_hidden
+                    height: "35px"
+                    Container
+                        background: $bg2
+                    Container
+                        background: $bg
+                        hidden: AppStore.tab_6_inactive
+                    Column
+                        Row
+                            height: "33px"
+                            padding: "0 6px 0 12px"
+                            gap: "8px"
+                            alignItems: "center"
+                            borderRight: "1px solid $border"
+                            onTap: activateTab6
+                            Text ""
+                                bindText: AppStore.tab_6_name
+                                fontSize: "12px"
+                                color: $text
+                            Button "×"
+                                widgetId: "close-tab-6"
+                                title: "Close tab"
+                                padding: "0 4px"
+                                border: "none"
+                                color: $text-muted
+                                fontSize: "14px"
+                                onTap: closeTab6
+                        Container
+                            height: 2
+                            background: $accent2
+                            hidden: AppStore.tab_6_inactive
+                Stack
+                    widgetId: "tab-slot-7"
+                    hidden: AppStore.tab_7_hidden
+                    height: "35px"
+                    Container
+                        background: $bg2
+                    Container
+                        background: $bg
+                        hidden: AppStore.tab_7_inactive
+                    Column
+                        Row
+                            height: "33px"
+                            padding: "0 6px 0 12px"
+                            gap: "8px"
+                            alignItems: "center"
+                            borderRight: "1px solid $border"
+                            onTap: activateTab7
+                            Text ""
+                                bindText: AppStore.tab_7_name
+                                fontSize: "12px"
+                                color: $text
+                            Button "×"
+                                widgetId: "close-tab-7"
+                                title: "Close tab"
+                                padding: "0 4px"
+                                border: "none"
+                                color: $text-muted
+                                fontSize: "14px"
+                                onTap: closeTab7
+                        Container
+                            height: 2
+                            background: $accent2
+                            hidden: AppStore.tab_7_inactive
+                Stack
+                    widgetId: "tab-slot-8"
+                    hidden: AppStore.tab_8_hidden
+                    height: "35px"
+                    Container
+                        background: $bg2
+                    Container
+                        background: $bg
+                        hidden: AppStore.tab_8_inactive
+                    Column
+                        Row
+                            height: "33px"
+                            padding: "0 6px 0 12px"
+                            gap: "8px"
+                            alignItems: "center"
+                            borderRight: "1px solid $border"
+                            onTap: activateTab8
+                            Text ""
+                                bindText: AppStore.tab_8_name
+                                fontSize: "12px"
+                                color: $text
+                            Button "×"
+                                widgetId: "close-tab-8"
+                                title: "Close tab"
+                                padding: "0 4px"
+                                border: "none"
+                                color: $text-muted
+                                fontSize: "14px"
+                                onTap: closeTab8
+                        Container
+                            height: 2
+                            background: $accent2
+                            hidden: AppStore.tab_8_inactive
+            MonacoEditor
+                widgetId: "lumex-code-editor"
+                language: "lumex"
+                theme: "vs-dark"
+                value: "module lumex_ide.main\n\nimport lumex.std\nimport \"lib/frontend/frontend_app.lumex\"\nimport \"lib/backend/server_main.lumex\"\n\npub fn main() -> Void\n    print(frontend_boot(\"lumex_ide\"))\n    print(backend_health_banner())\n    return"
+                hintText: "Write Lumex code..."
+                bindValue: AppStore.editor_source
+                onChanged: editSource

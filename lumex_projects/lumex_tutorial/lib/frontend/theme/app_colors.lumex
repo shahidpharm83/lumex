@@ -1,0 +1,4 @@
+module lumex_tutorial.frontend.theme.colors
+
+pub fn primary_hex() -> String
+    return "#06B6D4"

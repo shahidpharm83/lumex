@@ -1,0 +1,361 @@
+module lumex_ide.frontend.widgets.ide.emulator_fullscreen
+
+// Full-screen view of the current emulator device, styled with the selected
+// platform's palette and screen chrome. Opened by the fullscreen button in the
+// emulator stats bar; the × in the top-right closes it.
+ui EmulatorFullscreen
+    Column
+        widgetId: "emu-fullscreen"
+        hidden: AppStore.emu_fullscreen_hidden
+        expand: true
+        background: $bg
+        overflow: "hidden"
+        Row
+            widgetId: "emu-fullscreen-header"
+            background: $bg3
+            borderBottom: "1px solid $border"
+            flexShrink: 0
+            height: "36px"
+            padding: "0 4px 0 10px"
+            alignItems: "center"
+            Text ""
+                bindText: AppStore.device_label
+                fontSize: "12px"
+                color: $text
+            Spacer
+            Button "×"
+                widgetId: "emu-fullscreen-close"
+                title: "Close full screen"
+                padding: "2px 10px"
+                border: "none"
+                color: $text
+                fontSize: "18px"
+                onTap: closeEmulatorFullscreen
+        Column
+            expand: true
+            padding: "12px"
+            Container
+                widgetId: "emu-full-phone"
+                hidden: AppStore.emu_phone_hidden
+                expand: true
+                background: $emu-bg3
+                borderRadius: 24
+                padding: "12px"
+                Column
+                    expand: true
+                    background: $emu-bg
+                    overflow: "hidden"
+                    Row
+                        height: 26
+                        background: $emu-bg2
+                        padding: "0 10px"
+                        alignItems: "center"
+                        Text ""
+                            bindText: AppStore.screen_bar_text
+                            fontSize: "12px"
+                            color: $emu-text
+                    Container
+                        expand: true
+                        padding: "12px"
+                        Text ""
+                            bindText: AppStore.device_label
+                            fontSize: "13px"
+                            color: $emu-text-muted
+                    Row
+                        hidden: AppStore.screen_android_nav_hidden
+                        height: 36
+                        background: $emu-bg2
+                        alignItems: "center"
+                        Spacer
+                        Icon
+                            icon: "arrow_back"
+                            size: "18px"
+                            color: $emu-icon
+                        Spacer
+                        Icon
+                            icon: "stop"
+                            size: "18px"
+                            color: $emu-icon
+                        Spacer
+                        Icon
+                            icon: "search"
+                            size: "18px"
+                            color: $emu-icon
+                        Spacer
+                    Row
+                        hidden: AppStore.screen_ios_nav_hidden
+                        height: 28
+                        background: $emu-bg2
+                        alignItems: "center"
+                        Spacer
+                        Container
+                            width: 120
+                            height: 5
+                            borderRadius: 3
+                            background: $emu-text
+                        Spacer
+            Container
+                widgetId: "emu-full-dual"
+                hidden: AppStore.emu_dual_hidden
+                expand: true
+                background: $emu-bg3
+                borderRadius: 20
+                padding: "12px"
+                Row
+                    gap: "6px"
+                    expand: true
+                    Column
+                        expand: true
+                        background: $emu-bg
+                        overflow: "hidden"
+                        Row
+                            height: 24
+                            background: $emu-bg2
+                            padding: "0 8px"
+                            alignItems: "center"
+                            Text ""
+                                bindText: AppStore.screen_bar_text
+                                fontSize: "11px"
+                                color: $emu-text
+                        Container
+                            expand: true
+                            padding: "8px"
+                            Text ""
+                                bindText: AppStore.device_label
+                                fontSize: "11px"
+                                color: $emu-text-muted
+                    Column
+                        expand: true
+                        background: $emu-bg
+                        overflow: "hidden"
+                        Row
+                            height: 24
+                            background: $emu-bg2
+                            padding: "0 8px"
+                            alignItems: "center"
+                            Text ""
+                                bindText: AppStore.screen_bar_text
+                                fontSize: "11px"
+                                color: $emu-text
+                        Container
+                            expand: true
+            Container
+                widgetId: "emu-full-triple"
+                hidden: AppStore.emu_triple_hidden
+                expand: true
+                background: $emu-bg3
+                borderRadius: 20
+                padding: "12px"
+                Row
+                    gap: "6px"
+                    expand: true
+                    Column
+                        expand: true
+                        background: $emu-bg
+                        overflow: "hidden"
+                        Row
+                            height: 24
+                            background: $emu-bg2
+                            padding: "0 8px"
+                            alignItems: "center"
+                            Text ""
+                                bindText: AppStore.screen_bar_text
+                                fontSize: "11px"
+                                color: $emu-text
+                        Container
+                            expand: true
+                            padding: "8px"
+                            Text ""
+                                bindText: AppStore.device_label
+                                fontSize: "11px"
+                                color: $emu-text-muted
+                    Column
+                        expand: true
+                        background: $emu-bg
+                        overflow: "hidden"
+                        Row
+                            height: 24
+                            background: $emu-bg2
+                            padding: "0 8px"
+                            alignItems: "center"
+                            Text ""
+                                bindText: AppStore.screen_bar_text
+                                fontSize: "11px"
+                                color: $emu-text
+                        Container
+                            expand: true
+                    Column
+                        expand: true
+                        background: $emu-bg
+                        overflow: "hidden"
+                        Row
+                            height: 24
+                            background: $emu-bg2
+                            padding: "0 8px"
+                            alignItems: "center"
+                            Text ""
+                                bindText: AppStore.screen_bar_text
+                                fontSize: "11px"
+                                color: $emu-text
+                        Container
+                            expand: true
+            Container
+                widgetId: "emu-full-tablet"
+                hidden: AppStore.emu_tablet_hidden
+                expand: true
+                background: $emu-bg3
+                borderRadius: 16
+                padding: "12px"
+                Column
+                    expand: true
+                    background: $emu-bg
+                    overflow: "hidden"
+                    Row
+                        height: 26
+                        background: $emu-bg2
+                        padding: "0 10px"
+                        alignItems: "center"
+                        Text ""
+                            bindText: AppStore.screen_bar_text
+                            fontSize: "12px"
+                            color: $emu-text
+                    Container
+                        expand: true
+                        padding: "12px"
+                        Text ""
+                            bindText: AppStore.device_label
+                            fontSize: "13px"
+                            color: $emu-text-muted
+                    Row
+                        hidden: AppStore.screen_android_nav_hidden
+                        height: 36
+                        background: $emu-bg2
+                        alignItems: "center"
+                        Spacer
+                        Icon
+                            icon: "arrow_back"
+                            size: "18px"
+                            color: $emu-icon
+                        Spacer
+                        Icon
+                            icon: "stop"
+                            size: "18px"
+                            color: $emu-icon
+                        Spacer
+                        Icon
+                            icon: "search"
+                            size: "18px"
+                            color: $emu-icon
+                        Spacer
+                    Row
+                        hidden: AppStore.screen_ios_nav_hidden
+                        height: 28
+                        background: $emu-bg2
+                        alignItems: "center"
+                        Spacer
+                        Container
+                            width: 120
+                            height: 5
+                            borderRadius: 3
+                            background: $emu-text
+                        Spacer
+            Container
+                widgetId: "emu-full-desktop"
+                hidden: AppStore.emu_desktop_hidden
+                expand: true
+                background: $emu-bg3
+                borderRadius: 8
+                padding: "12px"
+                Column
+                    expand: true
+                    background: $emu-bg
+                    overflow: "hidden"
+                    Row
+                        height: 26
+                        background: $emu-bg2
+                        padding: "0 10px"
+                        alignItems: "center"
+                        gap: "6px"
+                        Row
+                            hidden: AppStore.screen_mac_dots_hidden
+                            gap: "5px"
+                            Container
+                                width: 10
+                                height: 10
+                                borderRadius: 5
+                                background: "#ff5f57"
+                            Container
+                                width: 10
+                                height: 10
+                                borderRadius: 5
+                                background: "#febc2e"
+                            Container
+                                width: 10
+                                height: 10
+                                borderRadius: 5
+                                background: "#28c840"
+                        Text ""
+                            bindText: AppStore.screen_bar_text
+                            fontSize: "12px"
+                            color: $emu-text
+                    Container
+                        expand: true
+                        padding: "12px"
+                        Text ""
+                            bindText: AppStore.device_label
+                            fontSize: "13px"
+                            color: $emu-text-muted
+            Container
+                widgetId: "emu-full-web"
+                hidden: AppStore.emu_web_hidden
+                expand: true
+                background: $emu-bg3
+                borderRadius: 8
+                padding: "12px"
+                Column
+                    expand: true
+                    background: $emu-bg
+                    overflow: "hidden"
+                    Row
+                        height: 26
+                        background: $emu-bg2
+                        padding: "0 10px"
+                        alignItems: "center"
+                        Text ""
+                            bindText: AppStore.screen_bar_text
+                            fontSize: "12px"
+                            color: $emu-text
+                    Container
+                        expand: true
+                        padding: "12px"
+                        Text ""
+                            bindText: AppStore.device_label
+                            fontSize: "13px"
+                            color: $emu-text-muted
+            Container
+                widgetId: "emu-full-embedded"
+                hidden: AppStore.emu_embedded_hidden
+                expand: true
+                background: $emu-bg3
+                borderRadius: 8
+                padding: "12px"
+                Column
+                    expand: true
+                    background: $emu-bg
+                    overflow: "hidden"
+                    Row
+                        height: 26
+                        background: $emu-bg2
+                        padding: "0 10px"
+                        alignItems: "center"
+                        Text ""
+                            bindText: AppStore.screen_bar_text
+                            fontSize: "12px"
+                            color: $emu-text
+                    Container
+                        expand: true
+                        padding: "12px"
+                        Text ""
+                            bindText: AppStore.device_label
+                            fontSize: "13px"
+                            color: $emu-text-muted

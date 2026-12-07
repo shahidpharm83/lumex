@@ -1,0 +1,424 @@
+module lumex.widgets.platform.windows
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LUMEX STANDARD LIBRARY — WINDOWS PLATFORM ADAPTER
+// Fluent UI / WinUI 3 — Acrylic, Mica, Reveal, Depth, Layering
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Fluent Design System Enums ───────────────────────────────────────────────
+enum FluentAcrylicLuminosityOpacity
+    Light   // 0.85
+    Dark    // 0.96
+
+enum FluentMicaKind
+    Base     // Mica (window background)
+    BaseAlt  // Mica Alt (NavigationView base)
+    Tabbed   // Mica for TabView
+
+enum FluentRevealMode
+    None
+    Border
+    Background
+    Both
+
+enum FluentWindowsTheme
+    System
+    Light
+    Dark
+    HighContrast
+
+enum FluentContentDialogButton
+    None
+    Primary
+    Secondary
+    Close
+
+// ─── Fluent Acrylic Material ─────────────────────────────────────────────────
+store FluentAcrylicBrush
+    var tintColor: Color = Color(0xFFFFFFFF)
+    var tintOpacity: Float = 0.8
+    var luminosityOpacity: Float = 0.85
+    var fallbackColor: Color = Color(0xFFF3F3F3)
+    var enabled: Bool = true
+
+// ─── Fluent Mica Material ──────────────────────────────────────────────────
+store FluentMicaBrush
+    var kind: FluentMicaKind = FluentMicaKind.Base
+    var enabled: Bool = true
+    var fallbackColor: Color = Color(0xFFF3F3F3)
+
+// ─── WinUI 3 Color Tokens ─────────────────────────────────────────────────────
+store WinUI3ColorTokens
+    // Fill Colors
+    var fillColorControlDefault: Color = Color(0xB3FFFFFF)
+    var fillColorControlSecondary: Color = Color(0x80F9F9F9)
+    var fillColorControlTertiary: Color = Color(0x4DF9F9F9)
+    var fillColorControlQuarternary: Color = Color(0x26FFFFFF)
+    var fillColorControlDisabled: Color = Color(0x4DF9F9F9)
+    var fillColorControlTransparent: Color = Color(0x00FFFFFF)
+    var fillColorControlAltTransparent: Color = Color(0x00FFFFFF)
+    var fillColorControlAltSecondary: Color = Color(0x06000000)
+    var fillColorControlAltTertiary: Color = Color(0x0F000000)
+    var fillColorControlAltQuarternary: Color = Color(0x18000000)
+    var fillColorControlAltDisabled: Color = Color(0x00FFFFFF)
+
+    // Accent Colors
+    var accentDefault: Color = Color(0xFF0078D4)  // Windows Blue
+    var accentDark1: Color = Color(0xFF106EBE)
+    var accentDark2: Color = Color(0xFF005A9E)
+    var accentDark3: Color = Color(0xFF004578)
+    var accentLight1: Color = Color(0xFF429CE3)
+    var accentLight2: Color = Color(0xFF76B9ED)
+    var accentLight3: Color = Color(0xFFA9D3F5)
+
+    // Text Colors
+    var textFillColorPrimary: Color = Color(0xE4000000)
+    var textFillColorSecondary: Color = Color(0x9B000000)
+    var textFillColorTertiary: Color = Color(0x72000000)
+    var textFillColorDisabled: Color = Color(0x5C000000)
+    var textFillColorInverse: Color = Color(0xFFFFFFFF)
+    var accentTextFillColorPrimary: Color = Color(0xFF003E92)
+    var accentTextFillColorSecondary: Color = Color(0xFF001968)
+
+    // Background Colors
+    var backgroundFillColorBase: Color = Color(0xFFF3F3F3)
+    var backgroundFillColorSecondary: Color = Color(0xFFEEEEEE)
+    var backgroundFillColorTertiary: Color = Color(0xFFF9F9F9)
+    var layerFillColorDefault: Color = Color(0xB3FFFFFF)
+    var layerFillColorAlt: Color = Color(0xFFFFFFFF)
+    var layerOnAcrylicFillColorDefault: Color = Color(0x26FFFFFF)
+
+    // Stroke Colors
+    var controlStrokeColorDefault: Color = Color(0x0F000000)
+    var controlStrokeColorSecondary: Color = Color(0x29000000)
+    var controlStrokeColorOnAccentDefault: Color = Color(0x14FFFFFF)
+    var controlStrokeColorOnAccentSecondary: Color = Color(0x66000000)
+    var controlStrokeColorOnAccentTertiary: Color = Color(0x37000000)
+    var controlStrokeColorOnAccentDisabled: Color = Color(0x0F000000)
+    var controlStrokeColorForStrongFillWhenOnImage: Color = Color(0x6B000000)
+
+    // Surface Colors
+    var accentFillColorSelectedTextBackground: Color = Color(0xFF0078D4)
+
+// ─── WinUI 3 Typography (Segoe UI Variable) ───────────────────────────────────
+store WinUI3Typography
+    var captionStyle: TextStyle = TextStyle(fontFamily: "Segoe UI Variable", fontSize: 12.0, fontWeight: FontWeight.w400)
+    var bodyStyle: TextStyle = TextStyle(fontFamily: "Segoe UI Variable", fontSize: 14.0, fontWeight: FontWeight.w400)
+    var bodyStrongStyle: TextStyle = TextStyle(fontFamily: "Segoe UI Variable", fontSize: 14.0, fontWeight: FontWeight.w600)
+    var bodyLargeStyle: TextStyle = TextStyle(fontFamily: "Segoe UI Variable", fontSize: 18.0, fontWeight: FontWeight.w400)
+    var subtitleStyle: TextStyle = TextStyle(fontFamily: "Segoe UI Variable", fontSize: 20.0, fontWeight: FontWeight.w600)
+    var titleStyle: TextStyle = TextStyle(fontFamily: "Segoe UI Variable", fontSize: 28.0, fontWeight: FontWeight.w600)
+    var titleLargeStyle: TextStyle = TextStyle(fontFamily: "Segoe UI Variable", fontSize: 40.0, fontWeight: FontWeight.w600)
+    var displayStyle: TextStyle = TextStyle(fontFamily: "Segoe UI Variable", fontSize: 68.0, fontWeight: FontWeight.w600)
+
+// ─── Fluent UI Widgets ────────────────────────────────────────────────────────
+
+widget FluentApp
+    required prop child: Widget
+    prop theme: FluentThemeData?
+    prop darkTheme: FluentThemeData?
+    prop themeMode: FluentWindowsTheme = FluentWindowsTheme.System
+    prop title: String = ""
+    prop routes: Map<String, Fn(BuildContext) -> Widget> = {}
+    prop locale: Locale?
+    prop micaBrush: FluentMicaBrush?
+    prop debugShowCheckedModeBanner: Bool = true
+    event onGenerateRoute: Fn(RouteSettings) -> Route<Dynamic>?
+
+// NavigationView (replaces Scaffold in Fluent)
+widget FluentNavigationView
+    prop pane: FluentNavigationPane?
+    prop appBar: FluentNavigationAppBar?
+    prop content: Widget?
+    prop paneDisplayMode: FluentNavigationPaneDisplayMode = FluentNavigationPaneDisplayMode.auto
+    prop openPaneLength: Float = 320.0
+    prop compactPaneLength: Float = 50.0
+    prop micaBackground: FluentMicaBrush?
+    prop acrylicPane: FluentAcrylicBrush?
+    prop useAcrylic: Bool = false
+    prop useMica: Bool = true
+
+widget FluentNavigationPane
+    prop items: List<FluentNavigationPaneItem> = []
+    prop footerItems: List<FluentNavigationPaneItem> = []
+    prop header: Widget?
+    prop autoSuggestBox: Widget?
+    prop autoSuggestBoxReplacement: Widget?
+    prop displayMode: FluentNavigationPaneDisplayMode = FluentNavigationPaneDisplayMode.auto
+    prop selected: Int?
+    event onChanged: Fn(Int) -> Void?
+
+widget FluentNavigationPaneItem
+    required prop icon: Widget
+    required prop title: Widget
+    prop infoBadge: Widget?
+    prop enabled: Bool = true
+    prop key: Key?
+
+widget FluentNavigationAppBar
+    prop title: Widget?
+    prop leading: Widget?
+    prop actions: List<Widget>?
+    prop automaticallyImplyLeading: Bool = true
+    prop backgroundColor: Color?
+    prop height: Float = 48.0
+
+// Fluent Button variants
+widget FluentButton
+    required prop child: Widget
+    prop style: FluentButtonStyle = FluentButtonStyle.standard
+    prop enabled: Bool = true
+    prop autofocus: Bool = false
+    prop focusNode: FocusNode?
+    event onPressed: Fn() -> Void?
+    event onLongPress: Fn() -> Void?
+
+enum FluentButtonStyle
+    Standard
+    Accent
+    Subtle
+    Hyperlink
+
+widget FluentIconButton
+    required prop icon: Widget
+    prop style: FluentButtonStyle = FluentButtonStyle.subtle
+    prop tooltip: String?
+    prop enabled: Bool = true
+    event onPressed: Fn() -> Void?
+
+// Fluent TextBox (WinUI TextField)
+widget FluentTextBox
+    prop controller: TextEditingController?
+    prop focusNode: FocusNode?
+    prop header: Widget?
+    prop placeholder: String?
+    prop prefix: Widget?
+    prop suffix: Widget?
+    prop enabled: Bool = true
+    prop readOnly: Bool = false
+    prop obscureText: Bool = false
+    prop keyboardType: TextInputType?
+    prop maxLines: Int? = 1
+    prop maxLength: Int?
+    prop style: TextStyle?
+    prop autofocus: Bool = false
+    prop revealPasswordButton: Bool = false
+    event onChanged: Fn(String) -> Void?
+    event onSubmitted: Fn(String) -> Void?
+
+// Fluent ComboBox (Dropdown)
+widget FluentComboBox<T>
+    required prop items: List<FluentComboBoxItem<T>>
+    prop value: T?
+    prop placeholder: String?
+    prop enabled: Bool = true
+    prop header: Widget?
+    prop isEditable: Bool = false
+    event onChanged: Fn(T) -> Void?
+
+widget FluentComboBoxItem<T>
+    required prop value: T
+    required prop child: Widget
+
+// Fluent ToggleSwitch
+widget FluentToggleSwitch
+    required prop checked: Bool
+    prop header: Widget?
+    prop onContent: Widget?
+    prop offContent: Widget?
+    prop enabled: Bool = true
+    prop autofocus: Bool = false
+    event onChanged: Fn(Bool) -> Void?
+
+// Fluent Slider
+widget FluentSlider
+    required prop value: Float
+    prop min: Float = 0.0
+    prop max: Float = 100.0
+    prop divisions: Int?
+    prop vertical: Bool = false
+    prop enabled: Bool = true
+    prop header: Widget?
+    prop label: String?
+    event onChanged: Fn(Float) -> Void?
+    event onChangeStart: Fn(Float) -> Void?
+    event onChangeEnd: Fn(Float) -> Void?
+
+// Fluent CheckBox
+widget FluentCheckBox
+    prop value: Bool?
+    prop tristate: Bool = false
+    prop content: Widget?
+    prop enabled: Bool = true
+    event onChanged: Fn(Bool) -> Void?
+
+// Fluent RadioButton
+widget FluentRadioButton<T>
+    required prop value: T
+    required prop groupValue: T?
+    prop content: Widget?
+    prop enabled: Bool = true
+    event onChanged: Fn(T) -> Void?
+
+// Fluent ContentDialog
+widget FluentContentDialog
+    prop title: Widget?
+    prop content: Widget?
+    prop primaryButton: Widget?
+    prop secondaryButton: Widget?
+    prop closeButton: Widget?
+    prop defaultButton: FluentContentDialogButton = FluentContentDialogButton.None
+    prop style: FluentContentDialogThemeData?
+    prop backgroundDismiss: Bool = true
+
+// Fluent TeachingTip (Callout)
+widget FluentTeachingTip
+    prop title: Widget?
+    prop content: Widget?
+    prop subtitle: Widget?
+    prop actionButton: Widget?
+    prop closeButton: Widget?
+    prop heroContent: Widget?
+    prop isOpen: Bool = false
+    prop isLightDismissEnabled: Bool = true
+    prop placement: FluentTeachingTipPlacementMode = FluentTeachingTipPlacementMode.auto
+    prop preferredPlacement: FluentTeachingTipPlacementMode?
+    prop target: GlobalKey?
+
+enum FluentTeachingTipPlacementMode
+    Auto
+    Top
+    Bottom
+    Left
+    Right
+    TopLeft
+    TopRight
+    BottomLeft
+    BottomRight
+    LeftTop
+    LeftBottom
+    RightTop
+    RightBottom
+    Center
+
+// Fluent Expander
+widget FluentExpander
+    prop header: Widget?
+    prop expanderContent: Widget?
+    prop isExpanded: Bool = false
+    prop headerBackground: Color?
+    prop expandDirection: FluentExpandDirection = FluentExpandDirection.down
+    event onExpandedChanged: Fn(Bool) -> Void?
+
+enum FluentExpandDirection
+    Down
+    Up
+
+// Fluent TabView (multi-document UI)
+widget FluentTabView
+    required prop tabs: List<FluentTab>
+    prop currentIndex: Int = 0
+    prop tabWidthBehavior: FluentTabWidthBehavior = FluentTabWidthBehavior.equal
+    prop newTabButton: Bool = true
+    prop closeButtons: Bool = true
+    prop scrollable: Bool = true
+    event onTabClosed: Fn(Int) -> Void?
+    event onNewTabRequested: Fn() -> Void?
+    event onCurrentIndexChanged: Fn(Int) -> Void?
+
+widget FluentTab
+    required prop content: Widget
+    prop header: Widget?
+    prop icon: Widget?
+    prop closable: Bool = true
+
+enum FluentTabWidthBehavior
+    Equal
+    SizeToContent
+    Compact
+
+// Fluent InfoBar (replacement for SnackBar)
+widget FluentInfoBar
+    required prop title: Widget
+    prop content: Widget?
+    prop severity: FluentInfoBarSeverity = FluentInfoBarSeverity.informational
+    prop isOpen: Bool = true
+    prop isClosable: Bool = true
+    prop action: Widget?
+    event onClosed: Fn() -> Void?
+
+enum FluentInfoBarSeverity
+    Informational
+    Success
+    Warning
+    Error
+
+// Fluent ProgressBar
+widget FluentProgressBar
+    prop value: Float?  // null = indeterminate
+    prop paused: Bool = false
+    prop error: Bool = false
+    prop backgroundColor: Color?
+    prop foregroundColor: Color?
+
+// Fluent ProgressRing
+widget FluentProgressRing
+    prop value: Float?  // null = indeterminate
+    prop backgroundColor: Color?
+    prop foregroundColor: Color?
+
+// Fluent NumberBox
+widget FluentNumberBox
+    required prop value: Float
+    prop minimum: Float?
+    prop maximum: Float?
+    prop smallChange: Float = 1.0
+    prop largeChange: Float = 10.0
+    prop header: Widget?
+    prop placeholder: String?
+    prop enabled: Bool = true
+    prop spinButtonPlacementMode: FluentSpinButtonPlacementMode = FluentSpinButtonPlacementMode.inline
+    event onValueChanged: Fn(Float) -> Void?
+
+enum FluentSpinButtonPlacementMode
+    Hidden
+    Inline
+    Compact
+
+// Fluent ColorPicker
+widget FluentColorPicker
+    required prop color: Color
+    prop showColorPreview: Bool = true
+    prop showAlphaSlider: Bool = true
+    prop showColorSpectrumColorBlocking: Bool = true
+    prop isMoreButtonVisible: Bool = true
+    prop colorSpectrumComponents: List<FluentColorSpectrumComponent> = [FluentColorSpectrumComponent.hue, FluentColorSpectrumComponent.saturation]
+    event onColorChanged: Fn(Color) -> Void?
+
+enum FluentColorSpectrumComponent
+    Hue
+    Saturation
+    Value
+
+// Acrylic blur background widget
+widget FluentAcrylic
+    required prop child: Widget
+    prop brush: FluentAcrylicBrush?
+    prop enabled: Bool = true
+
+// Mica (Windows 11 backdrop material)
+widget FluentMica
+    required prop child: Widget
+    prop brush: FluentMicaBrush?
+    prop enabled: Bool = true
+
+// Reveal highlight (pointer proximity glow)
+widget FluentReveal
+    required prop child: Widget
+    prop mode: FluentRevealMode = FluentRevealMode.Border
+    prop enabled: Bool = true
+
+pub fn windowsLightTheme() -> FluentThemeData
+pub fn windowsDarkTheme() -> FluentThemeData
+pub fn windowsHighContrastTheme() -> FluentThemeData
+pub fn windowsAccentColor() -> Future<Color>
