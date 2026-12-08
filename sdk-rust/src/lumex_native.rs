@@ -23,6 +23,9 @@ use crate::lumex_style::{self as kit, palette, Bounds, ClipRect, Rgb, Weight};
 use crate::lumex_ui_runtime::{ColorValue, PropValue};
 
 mod effects;
+mod picker;
+mod refresh;
+mod viewer;
 mod widgets;
 
 const PAD: f32 = 8.0;
@@ -1884,8 +1887,15 @@ fn paint_items(pixmap: &mut Pixmap, placed: &[Placed<'_>], state: &PaintState) {
             effects::paint_effect(pixmap, p, &placed[idx + 1..end], state);
             continue;
         }
+        if !p.thumb && is_variant(p.node, "refresh") {
+            let end = subtree_end(placed, idx);
+            skip_until = end;
+            paint_items(pixmap, &placed[idx + 1..end], state);
+            refresh::paint(pixmap, p);
+            continue;
+        }
         if !p.thumb && is_variant(p.node, "picker") {
-            paint_picker_band(pixmap, p);
+            picker::paint_band(pixmap, p);
         }
         if !p.thumb && is_variant(p.node, "backdropFilter") {
             effects::filter_backdrop(pixmap, p);
@@ -2374,6 +2384,69 @@ impl App {
 
     /// The scrolling container under a window point on the given axis, from a fresh layout.
     /// Lays the current screen out and runs `f` on it.
+    /// Notes the `RefreshIndicator` under `at`, if any, so a downward drag can pull it.
+    fn grab_refresh(&mut self, at: (f32, f32)) {
+        if has_variant(&self.template, "refresh") {
+            self.with_layout(|placed| refresh::grab(placed, at.0, at.1));
+        }
+    }
+
+    /// Grabs the `InteractiveViewer` under `at` for panning, if any.
+    fn grab_viewer(&mut self, at: (f32, f32)) -> bool {
+        if !has_variant(&self.template, "viewer") {
+            return false;
+        }
+        let Some((grabbed, event)) = self.with_layout(|placed| viewer::grab(placed, at.0, at.1)) else { return false };
+        if let Some((handler, payload)) = event {
+            self.dispatch(&handler, &payload);
+        }
+        grabbed
+    }
+
+    /// Pans a grabbed viewer: true when one took the motion.
+    fn drag_viewer(&mut self, dx: f32, dy: f32) -> bool {
+        let Some(event) = viewer::drag(dx, dy) else { return false };
+        if let Some((handler, payload)) = event {
+            self.dispatch(&handler, &payload);
+        }
+        if let Some(window) = self.window.as_ref() {
+            window.request_redraw();
+        }
+        true
+    }
+
+    fn release_viewer(&mut self) {
+        if let Some((handler, payload)) = viewer::release() {
+            self.dispatch(&handler, &payload);
+        }
+    }
+
+    /// Feeds a vertical drag to a pulled refresh indicator: true when it took the motion.
+    fn pull_refresh(&mut self, dy: f32, scroll: Option<&str>) -> bool {
+        let at_top = scroll.is_none_or(|id| scroll_offset(id) <= 0.0);
+        let took = refresh::drag(dy, at_top);
+        if took {
+            if let Some(window) = self.window.as_ref() {
+                window.request_redraw();
+            }
+        }
+        took
+    }
+
+    fn release_refresh(&mut self) {
+        if let Some((handler, payload)) = refresh::release() {
+            self.dispatch(&handler, &payload);
+        }
+        if let Some(window) = self.window.as_ref() {
+            window.request_redraw();
+        }
+    }
+
+    /// Grabs the `CupertinoPicker` under `at`, if the screen has one there.
+    fn grab_picker(&mut self, at: (f32, f32)) -> bool {
+        has_variant(&self.template, "picker") && self.with_layout(|placed| picker::grab(placed, at.0, at.1)).unwrap_or(false)
+    }
+
     fn with_layout<R>(&mut self, f: impl FnOnce(&[Placed<'_>]) -> R) -> Option<R> {
         let window = self.window.clone()?;
         let size = window.inner_size();
@@ -2648,7 +2721,8 @@ pub fn prepare(template: &UiNode, store: &BTreeMap<String, String>, view: &View)
     prune_for_width(&mut tree, view.width / view.scale.max(0.01));
     apply_margins(&mut tree);
     resolve_cross_fades(&mut tree);
-    stage_pickers(&mut tree);
+    picker::stage_pickers(&mut tree);
+    viewer::stage_viewers(&mut tree);
     stage_baselines(&mut tree);
     apply_scrollbars(&mut tree, None);
     stage_switchers(&mut tree);
@@ -2691,97 +2765,6 @@ fn stage_baselines(node: &mut UiNode) {
     let Some(own) = widgets::first_baseline(child, f32::MAX / 4.0) else { return };
     node.props.insert("padding".into(), PropValue::Str(format!("{} 0 0 0", (target - own).max(0.0))));
     node.props.insert("gap".into(), PropValue::Int(0));
-}
-
-/// A picker's default height (Flutter's `_kDefaultPickerHeight`-style 216) and item extent.
-const PICKER_H: f32 = 216.0;
-const PICKER_EXTENT: f32 = 32.0;
-/// iOS picker text size.
-const PICKER_TEXT: f32 = 21.0;
-
-/// The item a `CupertinoPicker` shows selected: `selectedIndex` (or `value`), else the
-/// `initialItem` of its `FixedExtentScrollController`, clamped to its items.
-fn picker_selected(node: &UiNode, count: usize) -> usize {
-    let initial = || match node.props.get("scrollController") {
-        Some(PropValue::Str(raw)) => raw.split("initialItem:").nth(1).and_then(|rest| {
-            let digits: String = rest.trim_start().chars().take_while(|c| c.is_ascii_digit()).collect();
-            digits.parse::<f32>().ok()
-        }),
-        _ => None,
-    };
-    let index = number(node.props.get("selectedIndex")).or_else(|| number(node.props.get("value"))).or_else(initial).unwrap_or(0.0);
-    (index.max(0.0) as usize).min(count.saturating_sub(1))
-}
-
-fn picker_extent(node: &UiNode) -> f32 {
-    number(node.props.get("itemExtent")).filter(|e| *e > 0.0).unwrap_or(PICKER_EXTENT)
-}
-
-/// Lays a `CupertinoPicker` out as a wheel: a clipped box (216 tall unless sized) whose items,
-/// each `itemExtent` tall and centred, slide so the selected one sits in the middle, fading with
-/// distance from it. The selection band is painted by `paint_items`; taps pick an item.
-fn stage_pickers(node: &mut UiNode) {
-    for child in &mut node.children {
-        stage_pickers(child);
-    }
-    if !is_variant(node, "picker") || node.children.is_empty() {
-        return;
-    }
-    let extent = picker_extent(node);
-    let height = number(node.props.get("height")).unwrap_or(PICKER_H);
-    let selected = picker_selected(node, node.children.len());
-    let id = node.id.clone();
-    let items: Vec<UiNode> = std::mem::take(&mut node.children)
-        .into_iter()
-        .enumerate()
-        .map(|(i, mut item)| {
-            if item.kind == "Text" && !item.props.contains_key("fontSize") && !item.props.contains_key("style") {
-                item.props.insert("fontSize".into(), PropValue::Float(PICKER_TEXT as f64));
-            }
-            let distance = (i as f32 - selected as f32).abs();
-            UiNode::new("AnimatedOpacity")
-                .with_id(format!("{id}~item{i}"))
-                .prop("opacity", PropValue::Float((1.0 - 0.3 * distance).max(0.25) as f64))
-                .prop("duration", PropValue::Int(150))
-                .prop("height", PropValue::Float(extent as f64))
-                .prop("gap", PropValue::Int(0))
-                .prop("mainAxisAlignment", PropValue::Str("center".into()))
-                .prop("crossAxisAlignment", PropValue::Str("center".into()))
-                .child(item)
-        })
-        .collect();
-    let shift = (height - extent) / 2.0 - selected as f32 * extent;
-    let mut track = UiNode::new("Transform").with_id(format!("{id}~track")).prop("translateY", PropValue::Float(shift as f64)).prop("gap", PropValue::Int(0));
-    track.children = items;
-    node.props.insert("height".into(), PropValue::Float(height as f64));
-    node.props.insert("overflow".into(), PropValue::Str("hidden".into()));
-    node.props.insert("gap".into(), PropValue::Int(0));
-    node.children = vec![track];
-}
-
-/// The selection band behind a picker's middle item (`CupertinoPickerDefaultSelectionOverlay`:
-/// 9px in from each side, radius 8).
-fn paint_picker_band(pixmap: &mut Pixmap, p: &Placed<'_>) {
-    if matches!(p.node.props.get("selectionOverlay"), Some(PropValue::Null)) {
-        return;
-    }
-    let f = p.frame;
-    let extent = picker_extent(p.node);
-    let band = Bounds { x: f.x + 9.0, y: f.y + (f.h - extent) / 2.0, w: (f.w - 18.0).max(0.0), h: extent };
-    kit::fill_rounded(pixmap, band, 8.0, kit::mix(palette::ON_SURFACE, palette::SURFACE, 0.88), 255, clip_rect(p.clip));
-}
-
-/// The item a tap at `y` in picker `p` lands on.
-pub(crate) fn picker_item_at(p: &Placed<'_>, y: f32) -> Option<usize> {
-    let count = p.node.children.first().map_or(0, |track| track.children.len());
-    if count == 0 {
-        return None;
-    }
-    let extent = picker_extent(p.node);
-    let selected = picker_selected(p.node, count) as f32;
-    let offset = ((y - (p.frame.y + p.frame.h / 2.0)) / extent).round();
-    let index = (selected + offset).clamp(0.0, count as f32 - 1.0);
-    Some(index as usize)
 }
 
 /// A `Scrollbar`'s look (`thickness`, `thumbColor`, `radius`) goes to the scroll views inside it,
@@ -3297,13 +3280,27 @@ impl ApplicationHandler<UserEvent> for App {
                 self.cursor = (position.x as f32, position.y as f32);
                 self.hover = Some(self.cursor);
                 self.pointer("Move", Some(self.cursor));
-                if self.mouse_held {
+                if self.mouse_held && picker::drag_to(self.cursor.1) {
+                    if let Some(last) = self.mouse_last {
+                        self.mouse_travel += (self.cursor.0 - last.0).abs() + (self.cursor.1 - last.1).abs();
+                    }
+                    self.mouse_last = Some(self.cursor);
+                } else if self.mouse_held {
                     if let Some(last) = self.mouse_last {
                         let (dx, dy) = (self.cursor.0 - last.0, self.cursor.1 - last.1);
                         self.mouse_travel += dx.abs() + dy.abs();
                         drag_dismissible(self.cursor.0);
                         for (handler, payload) in drag_move(self.cursor) {
                             self.dispatch(&handler, &payload);
+                        }
+                        let scroll = self.mouse_scroll.clone();
+                        if self.pull_refresh(dy, scroll.as_deref()) {
+                            self.mouse_last = Some(self.cursor);
+                            return;
+                        }
+                        if self.drag_viewer(dx, dy) {
+                            self.mouse_last = Some(self.cursor);
+                            return;
                         }
                         let across = self.mouse_scroll_x.clone().is_some_and(|id| scroll_by(&id, -dx));
                         let down = self.mouse_scroll.clone().is_some_and(|id| scroll_by(&id, -dy));
@@ -3333,12 +3330,28 @@ impl ApplicationHandler<UserEvent> for App {
                 self.mouse_scroll = self.scroll_id_at(self.cursor, false);
                 self.mouse_scroll_x = self.scroll_id_at(self.cursor, true);
                 self.pointer("Down", Some(self.cursor));
-                self.press();
+                self.grab_refresh(self.cursor);
+                // A press on a picker starts a drag or tap that resolves on release.
+                if !self.grab_picker(self.cursor) {
+                    self.grab_viewer(self.cursor);
+                    self.press();
+                }
             }
             WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
                 self.mouse_held = false;
                 self.pointer("Up", Some(self.cursor));
                 self.mouse_last = None;
+                self.release_refresh();
+                self.release_viewer();
+                if picker::grabbed() {
+                    if let Some((handler, payload)) = picker::release(self.cursor.1, self.mouse_travel) {
+                        self.dispatch(&handler, &payload);
+                    }
+                    if let Some(window) = self.window.as_ref() {
+                        window.request_redraw();
+                    }
+                    return;
+                }
                 let key = self.mouse_scroll_x.take();
                 for (handler, payload) in release_drag(self.cursor) {
                     self.dispatch(&handler, &payload);
@@ -3361,6 +3374,32 @@ impl ApplicationHandler<UserEvent> for App {
                     winit::event::MouseScrollDelta::LineDelta(x, y) => (-x * 40.0, -y * 40.0),
                     winit::event::MouseScrollDelta::PixelDelta(pos) => (-pos.x as f32, -pos.y as f32),
                 };
+                // An InteractiveViewer under the pointer pans, or zooms with Ctrl held.
+                if has_variant(&self.template, "viewer") {
+                    let (cursor, ctrl) = (self.cursor, MODIFIERS.with(|m| m.get().0));
+                    if let Some(Some(outcome)) = self.with_layout(|placed| viewer::wheel(placed, cursor.0, cursor.1, dx, dy, ctrl)) {
+                        if let Some((handler, payload)) = outcome {
+                            self.dispatch(&handler, &payload);
+                        }
+                        if let Some(window) = self.window.as_ref() {
+                            window.request_redraw();
+                        }
+                        return;
+                    }
+                }
+                // A picker under the pointer steps through its items.
+                if dy != 0.0 && has_variant(&self.template, "picker") {
+                    let cursor = self.cursor;
+                    if let Some(Some(outcome)) = self.with_layout(|placed| picker::wheel(placed, cursor.0, cursor.1, dy)) {
+                        if let Some((handler, payload)) = outcome {
+                            self.dispatch(&handler, &payload);
+                        }
+                        if let Some(window) = self.window.as_ref() {
+                            window.request_redraw();
+                        }
+                        return;
+                    }
+                }
                 // A scrolling container under the pointer takes the wheel; otherwise the view pans.
                 // Sideways containers take sideways motion, and vertical motion too when no
                 // vertical container is under the pointer (so a wheel can move a tab strip).
@@ -3389,6 +3428,10 @@ impl ApplicationHandler<UserEvent> for App {
                         self.touch_travel = 0.0;
                         self.touch_scroll = self.scroll_id_at(at, false);
                         self.touch_scroll_x = self.scroll_id_at(at, true);
+                        if !self.grab_picker(at) {
+                            self.grab_viewer(at);
+                        }
+                        self.grab_refresh(at);
                         // Holding a finger on a control shows its tooltip; lifting it taps.
                         self.hover = Some(at);
                         if let Some(window) = self.window.as_ref() {
@@ -3400,6 +3443,22 @@ impl ApplicationHandler<UserEvent> for App {
                         if let Some(last) = self.touch_last {
                             let (dx, dy) = (at.0 - last.0, at.1 - last.1);
                             self.touch_travel += dx.abs() + dy.abs();
+                            if picker::drag_to(at.1) {
+                                self.touch_last = Some(at);
+                                if let Some(window) = self.window.as_ref() {
+                                    window.request_redraw();
+                                }
+                                return;
+                            }
+                            let scroll = self.touch_scroll.clone();
+                            if self.pull_refresh(dy, scroll.as_deref()) {
+                                self.touch_last = Some(at);
+                                return;
+                            }
+                            if self.drag_viewer(dx, dy) {
+                                self.touch_last = Some(at);
+                                return;
+                            }
                             let across = self.touch_scroll_x.clone().is_some_and(|id| scroll_by(&id, -dx));
                             let down = self.touch_scroll.clone().is_some_and(|id| scroll_by(&id, -dy));
                             if across | down {
@@ -3412,8 +3471,23 @@ impl ApplicationHandler<UserEvent> for App {
                         }
                         self.touch_last = Some(at);
                     }
+                    TouchPhase::Ended if picker::grabbed() => {
+                        self.pointer("Up", Some(at));
+                        if let Some((handler, payload)) = picker::release(at.1, self.touch_travel) {
+                            self.dispatch(&handler, &payload);
+                        }
+                        self.touch_last = None;
+                        self.touch_scroll = None;
+                        self.touch_scroll_x = None;
+                        self.hover = None;
+                        if let Some(window) = self.window.as_ref() {
+                            window.request_redraw();
+                        }
+                    }
                     TouchPhase::Ended => {
                         self.pointer("Up", Some(at));
+                        self.release_refresh();
+                        self.release_viewer();
                         if self.touch_travel >= TAP_SLOP {
                             let key = self.touch_scroll_x.clone();
                             self.settle_pages(key);
@@ -3428,6 +3502,9 @@ impl ApplicationHandler<UserEvent> for App {
                         self.hover = None;
                     }
                     TouchPhase::Cancelled => {
+                        let _ = picker::release(at.1, f32::INFINITY);
+                        refresh::cancel();
+                        let _ = viewer::release();
                         self.touch_last = None;
                         self.touch_scroll = None;
                         self.touch_scroll_x = None;
@@ -6334,25 +6411,35 @@ mod interaction_and_transform_tests {
         UiNode::new("Column").prop("variant", PropValue::Str(kind_variant.into()))
     }
 
-    fn picker(selected: i64) -> UiNode {
-        let mut node = variant("picker").with_id("pk").prop("itemExtent", PropValue::Int(32)).prop("selectedIndex", PropValue::Int(selected)).event("onSelectedItemChanged", "pick");
+    fn picker(id: &str, selected: Option<i64>) -> UiNode {
+        picker::reset(id);
+        let mut node = variant("picker").with_id(id).prop("itemExtent", PropValue::Int(32)).event("onSelectedItemChanged", "pick");
+        node = match selected {
+            Some(i) => node.prop("selectedIndex", PropValue::Int(i)),
+            None => node.prop("scrollController", PropValue::Str("FixedExtentScrollController(initialItem: 2)".into())),
+        };
         for name in ["a", "b", "c", "d", "e"] {
             node = node.child(UiNode::new("Text").with_label(name));
         }
         node
     }
 
+    fn staged(node: &UiNode) -> UiNode {
+        let mut node = node.clone();
+        picker::stage_pickers(&mut node);
+        node
+    }
+
     #[test]
     fn a_picker_centres_its_selected_item_and_fades_the_rest() {
-        let mut root = picker(2);
-        stage_pickers(&mut root);
+        let root = staged(&picker("pk1", Some(2)));
         let placed = layout(&root, 300.0, 400.0);
-        let pk = placed.iter().find(|p| p.node.id == "pk").expect("picker").frame;
-        assert_eq!(pk.h, PICKER_H);
-        let item = |i: usize| placed.iter().position(|p| p.node.id == format!("pk~item{i}")).expect("item");
+        let pk = placed.iter().find(|p| p.node.id == "pk1").expect("picker").frame;
+        assert_eq!(pk.h, picker::PICKER_H);
+        let item = |i: usize| placed.iter().position(|p| p.node.id == format!("pk1~item{i}")).expect("item");
         let m = transforms_at(&transform_chain(&placed), item(2));
         let f = placed[item(2)].frame;
-        let centre = m.iter().fold(f.y + f.h / 2.0, |y, t| t.ky * (f.x) + t.sy * y + t.ty);
+        let centre = m.iter().fold(f.y + f.h / 2.0, |y, t| t.sy * y + t.ty);
         assert!((centre - (pk.y + pk.h / 2.0)).abs() < 0.5, "selected item centred, got {centre}");
         assert_eq!(placed[item(2)].node.props.get("opacity"), Some(&PropValue::Float(1.0)));
         assert!(matches!(placed[item(0)].node.props.get("opacity"), Some(PropValue::Float(o)) if *o < 0.5));
@@ -6360,12 +6447,96 @@ mod interaction_and_transform_tests {
 
     #[test]
     fn a_tap_above_the_band_picks_the_item_there() {
-        let mut root = picker(2);
-        stage_pickers(&mut root);
+        let root = staged(&picker("pk2", None));
         let placed = layout(&root, 300.0, 400.0);
-        let pk = placed.iter().find(|p| p.node.id == "pk").expect("picker").frame;
-        let (handler, payload) = widgets::value_event(&placed, pk.x + 50.0, pk.y + pk.h / 2.0 - 32.0).expect("pick");
+        let pk = placed.iter().find(|p| p.node.id == "pk2").expect("picker").frame;
+        let y = pk.y + pk.h / 2.0 - 32.0;
+        assert!(picker::grab(&placed, pk.x + 50.0, y));
+        let (handler, payload) = picker::release(y, 0.0).expect("pick");
         assert_eq!((handler.as_str(), payload["value"].as_str()), ("pick", "1"));
+        // The picker keeps its own position: it now shows item 1 without any binding.
+        assert_eq!(picker::selected(&root, 5), 1);
+    }
+
+    #[test]
+    fn a_drag_settles_on_the_nearest_item_and_a_wheel_notch_steps_one() {
+        let source = picker("pk3", None);
+        let root = staged(&source);
+        let placed = layout(&root, 300.0, 400.0);
+        let pk = placed.iter().find(|p| p.node.id == "pk3").expect("picker").frame;
+        let y = pk.y + pk.h / 2.0;
+        assert!(picker::grab(&placed, pk.x + 50.0, y));
+        // Dragging up by two items (and a bit) moves the wheel to item 4.
+        assert!(picker::drag_to(y - 70.0));
+        let (_, payload) = picker::release(y - 70.0, 70.0).expect("moved");
+        assert_eq!(payload["value"], "4");
+        let root = staged(&source);
+        let placed = layout(&root, 300.0, 400.0);
+        let outcome = picker::wheel(&placed, pk.x + 50.0, y, -40.0).expect("over the picker");
+        assert_eq!(outcome.map(|(_, p)| p["value"].clone()), Some("3".to_string()));
+        assert_eq!(picker::wheel(&placed, pk.x + 50.0, pk.y + pk.h + 50.0, 40.0), None, "not over the picker");
+    }
+
+    #[test]
+    fn pulling_past_a_quarter_of_the_height_at_the_top_refreshes() {
+        refresh::reset();
+        let root = variant("refresh").with_id("rf").prop("height", PropValue::Int(400)).event("onRefresh", "reload").child(UiNode::new("Text").with_label("row"));
+        let placed = layout(&root, 300.0, 400.0);
+        refresh::grab(&placed, 100.0, 50.0);
+        assert!(!refresh::drag(-30.0, true), "an upward drag at rest is the content's");
+        assert!(refresh::drag(150.0, true), "a downward drag at the top pulls");
+        assert!(refresh::drag(-20.0, false), "while out, the indicator keeps the motion");
+        // 150 - 20 at half speed is 65px, short of 100 (a quarter of 400).
+        assert_eq!(refresh::release(), None);
+        refresh::grab(&placed, 100.0, 50.0);
+        assert!(!refresh::drag(150.0, false), "not at the top: the content scrolls instead");
+        assert!(refresh::drag(220.0, true));
+        assert_eq!(refresh::release().map(|(h, _)| h), Some("reload".to_string()));
+        refresh::reset();
+    }
+
+    #[test]
+    fn interactive_viewer_pans_within_bounds_and_zooms_about_the_pointer() {
+        viewer::reset("iv");
+        let source = variant("viewer").with_id("iv").prop("height", PropValue::Int(200)).prop("width", PropValue::Int(200)).child(UiNode::new("Text").with_label("map"));
+        let staged = |n: &UiNode| {
+            let mut n = n.clone();
+            viewer::stage_viewers(&mut n);
+            n
+        };
+        let root = staged(&source);
+        let placed = layout(&root, 300.0, 300.0);
+        // At scale 1 with no margin there is nowhere to pan.
+        assert!(viewer::grab(&placed, 50.0, 50.0).0);
+        assert!(viewer::drag(-40.0, 0.0).is_some());
+        assert_eq!(viewer::current("iv"), (0.0, 0.0, 1.0));
+        let _ = viewer::release();
+        // Ctrl+wheel up zooms in, keeping the point under the pointer still.
+        let root = staged(&source);
+        let placed = layout(&root, 300.0, 300.0);
+        viewer::wheel(&placed, 100.0, 100.0, 0.0, -100.0, true).expect("over the viewer");
+        let (tx, ty, scale) = viewer::current("iv");
+        assert!(scale > 1.5 && scale <= 2.5, "{scale}");
+        assert!(((100.0 - tx) / scale - 100.0).abs() < 0.01 && ((100.0 - ty) / scale - 100.0).abs() < 0.01);
+        // Zoomed in, a drag pans, but not past the content's edge.
+        let root = staged(&source);
+        let placed = layout(&root, 300.0, 300.0);
+        viewer::grab(&placed, 50.0, 50.0);
+        let _ = viewer::drag(-1000.0, 0.0);
+        let (tx, _, scale) = viewer::current("iv");
+        assert!((tx - (200.0 - 200.0 * scale)).abs() < 0.01, "stops at the right edge, got {tx}");
+        let _ = viewer::release();
+        let inner = staged(&source);
+        assert_eq!(inner.children[0].props.get("scale"), Some(&PropValue::Float(scale as f64)));
+        viewer::reset("iv");
+    }
+
+    #[test]
+    fn baseline_moves_its_child_down_to_the_baseline() {
+        let mut root = variant("baseline").prop("baseline", PropValue::Int(40)).child(UiNode::new("Text").with_label("x"));
+        let own = widgets::first_baseline(&root.children[0], 1000.0).expect("text baseline");
+        stage_baselines(&mut root);
+        assert_eq!(root.props.get("padding"), Some(&PropValue::Str(format!("{} 0 0 0", 40.0 - own))));
     }
 
     #[test]
@@ -6378,14 +6549,6 @@ mod interaction_and_transform_tests {
         assert_eq!((d.x, d.y, d.w, d.h), (20.0, 7.0, 170.0, 2.0));
         let after = placed.iter().find(|p| p.node.label == "after").expect("text").frame;
         assert_eq!(after.y, 16.0, "the divider takes its full height");
-    }
-
-    #[test]
-    fn baseline_moves_its_child_down_to_the_baseline() {
-        let mut root = variant("baseline").prop("baseline", PropValue::Int(40)).child(UiNode::new("Text").with_label("x"));
-        let own = widgets::first_baseline(&root.children[0], 1000.0).expect("text baseline");
-        stage_baselines(&mut root);
-        assert_eq!(root.props.get("padding"), Some(&PropValue::Str(format!("{} 0 0 0", 40.0 - own))));
     }
 
     #[test]

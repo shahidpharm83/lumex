@@ -11,8 +11,8 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | Tier | Widgets |
 |---|---|
 | Full | 134 |
-| Partial | 362 |
-| Not implemented | 43 |
+| Partial | 365 |
+| Not implemented | 40 |
 | **Total** | **539** |
 
 ## By category
@@ -24,7 +24,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | buttons_selection_controls | 0 | 25 | 0 |
 | cards_lists_chips_data_display | 2 | 19 | 1 |
 | cupertino | 1 | 55 | 2 |
-| dialogs_sheets_progress_ink | 0 | 14 | 2 |
+| dialogs_sheets_progress_ink | 0 | 16 | 0 |
 | gestures_focus_drag_drop | 2 | 10 | 4 |
 | implicit_explicit_animations | 1 | 14 | 1 |
 | input | 3 | 0 | 0 |
@@ -32,7 +32,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | material | 86 | 29 | 0 |
 | navigation | 1 | 0 | 0 |
 | new_notable_in_flutter_3_47 | 0 | 1 | 3 |
-| scrolling_lists_grids_slivers | 0 | 11 | 8 |
+| scrolling_lists_grids_slivers | 0 | 12 | 7 |
 | text_inputs_forms | 0 | 6 | 1 |
 | text_typography_images_visual_effects | 4 | 16 | 1 |
 | widgets | 24 | 131 | 0 |
@@ -185,7 +185,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | VerticalDivider | cards_lists_chips_data_display | native (alias) | Divider | 0/0 | 7/7 | 0/0 | - |
 | YearPicker | material | native (alias) | DatePicker | 0/0 | 1/1 | 0/0 | - |
 
-## Partial (362)
+## Partial (365)
 
 | Widget | Category | Ledger status | Native kind | Required | Optional | Events | Missing (first 8) |
 |---|---|---|---|---|---|---|---|
@@ -381,6 +381,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | InkWell | dialogs_sheets_progress_ink | native (alias) | GestureDetector | 0/0 | 6/18 | 3/10 | focusColor, highlightColor, splashColor, splashFactory, customBorder, enableFeedback, excludeFromSemantics, focusNode (+11) |
 | InputChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 19/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, surfaceTintColor, iconTheme, avatarBorder |
 | InputDecorator | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
+| InteractiveViewer | scrolling_lists_grids_slivers | native (alias) | Column | 1/1 | 8/10 | 3/3 | constrained, transformationController |
 | KeepAlive | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | KeyboardListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | KeyedSubtree | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -442,6 +443,8 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | RawGestureDetector | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | RawKeyboardListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | RawMagnifier | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
+| RefreshIndicator | dialogs_sheets_progress_ink | native (alias) | Column | 1/1 | 7/9 | 1/2 | semanticsValue, triggerMode, notificationPredicate |
+| RefreshIndicatorAdaptive | dialogs_sheets_progress_ink | native (alias) | Column | 1/1 | 7/9 | 1/2 | semanticsValue, triggerMode, notificationPredicate |
 | RelativePositionedTransition | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | RenderObjectToWidgetAdapter | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | ReorderableDelayedDragStartListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -552,14 +555,14 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | WillPopScope | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Wrap | layout_sizing_positioning | native | Wrap | 0/0 | 9/11 | 0/0 | runAlignment, runSpacing |
 
-## Not implemented (43)
+## Not implemented (40)
 
 | Widget | Category | Ledger status | Native kind | Required | Optional | Events | Missing (first 8) |
 |---|---|---|---|---|---|---|---|
 | AnimatedBuilder | async_state_navigation_accessibility | mapped (layout only) | Column | 0/1 | 2/2 | 0/1 | listenable, builder |
 | AnimatedPadding | implicit_explicit_animations | mapped (layout only) | Column | 2/2 | 3/3 | 0/1 | onEnd |
 | CupertinoApp | cupertino | mapped (Material styling) | Column | 0/0 | 3/14 | 0/5 | navigatorKey, home, theme, routes, initialRoute, observers, locale, localizationsDelegates (+8) |
-| CupertinoSliverRefreshControl | cupertino | mapped (Material styling) | Column | 0/0 | 1/4 | 0/1 | refreshTriggerPullDistance, refreshIndicatorExtent, builder, onRefresh |
+| CupertinoSliverRefreshControl | cupertino | mapped (Material styling) | Column | 0/0 | 1/4 | 1/1 | refreshTriggerPullDistance, refreshIndicatorExtent, builder |
 | CustomMultiChildLayout | layout_sizing_positioning | native (alias) | Column | 0/1 | 3/3 | 0/0 | delegate |
 | CustomPaint | text_typography_images_visual_effects | native (alias) | Column | 0/0 | 3/7 | 0/0 | painter, foregroundPainter, isComplex, willChange |
 | CustomSingleChildLayout | layout_sizing_positioning | native (alias) | Column | 0/1 | 3/3 | 0/0 | delegate |
@@ -573,7 +576,6 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | FocusTraversalOrder | gestures_focus_drag_drop | mapped (layout only) | Column | 1/2 | 1/4 | 0/0 | order, policy, descendantsAreFocusable, descendantsAreTraversable |
 | Form | text_inputs_forms | native (alias) | Column | 1/1 | 1/3 | 1/2 | canPop, autovalidateMode, onPopInvokedWithResult |
 | FutureBuilder | async_state_navigation_accessibility | mapped (layout only) | Column | 0/0 | 1/3 | 0/1 | future, initialData, builder |
-| InteractiveViewer | scrolling_lists_grids_slivers | native (alias) | Column | 1/1 | 2/10 | 0/3 | panAxis, boundaryMargin, constrained, maxScale, minScale, panEnabled, scaleEnabled, transformationController (+3) |
 | IntrinsicHeight | layout_sizing_positioning | native (alias) | Column | 0/0 | 2/4 | 0/0 | stepWidth, stepHeight |
 | IntrinsicWidth | layout_sizing_positioning | native (alias) | Column | 0/0 | 2/4 | 0/0 | stepWidth, stepHeight |
 | LayoutBuilder | layout_sizing_positioning | native (alias) | Column | 0/0 | 1/1 | 0/1 | builder |
@@ -587,8 +589,6 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | OverlayPortal | async_state_navigation_accessibility | mapped (layout only) | Column | 0/1 | 3/4 | 0/1 | controller, initialEntries, overlayChildBuilder |
 | PopScope | async_state_navigation_accessibility | native (alias) | Column | 1/1 | 1/2 | 0/1 | canPop, onPopInvokedWithResult |
 | Preview | new_notable_in_flutter_3_47 | native (alias) | Column | 0/0 | 3/7 | 0/0 | name, theme, wrapper, brightness |
-| RefreshIndicator | dialogs_sheets_progress_ink | native (alias) | Column | 1/1 | 5/9 | 0/2 | displacement, edgeOffset, semanticsValue, triggerMode, onRefresh, notificationPredicate |
-| RefreshIndicatorAdaptive | dialogs_sheets_progress_ink | native (alias) | Column | 1/1 | 5/9 | 0/2 | displacement, edgeOffset, semanticsValue, triggerMode, onRefresh, notificationPredicate |
 | SelectableRegion | new_notable_in_flutter_3_47 | native (alias) | Column | 1/3 | 1/3 | 0/1 | focusNode, selectionControls, contextMenuBuilder, magnifierConfiguration, onSelectionChanged |
 | Semantics | async_state_navigation_accessibility | mapped (layout only) | Column | 0/0 | 10/16 | 2/8 | toggled, obscured, readOnly, focusable, focused, excluding, onScrollLeft, onScrollRight (+4) |
 | SliverFillRemaining | scrolling_lists_grids_slivers | mapped (layout only) | Column | 0/1 | 2/5 | 0/0 | delegate, hasScrollBody, fillOverscroll, viewportFraction |
