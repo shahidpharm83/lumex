@@ -523,11 +523,31 @@ fn is_vertical_divider(node: &UiNode) -> bool {
 }
 
 /// A horizontal divider spans the width it is given; a vertical one spans the height its row gives it.
+/// The space a Divider takes: Flutter's `height` (or `width` for a vertical one) when set, else
+/// just its line (`thickness`, default 1).
 fn divider_size(node: &UiNode, fill: (Option<f32>, Option<f32>), available: (f32, f32)) -> (f32, f32) {
+    let thickness = divider_thickness(node);
     if is_vertical_divider(node) {
-        (DIVIDER_THICKNESS, fill.1.unwrap_or(0.0))
+        (number(node.props.get("width")).unwrap_or(thickness).max(thickness), fill.1.unwrap_or(0.0))
     } else {
-        (fill.0.unwrap_or(available.0), DIVIDER_THICKNESS)
+        (fill.0.unwrap_or(available.0), number(node.props.get("height")).unwrap_or(thickness).max(thickness))
+    }
+}
+
+fn divider_thickness(node: &UiNode) -> f32 {
+    number(node.props.get("thickness")).filter(|t| *t >= 0.0).unwrap_or(DIVIDER_THICKNESS)
+}
+
+/// The line a Divider draws in the space it takes: `thickness` thick and centred across, and
+/// inset by `indent` and `endIndent` along.
+fn divider_line(node: &UiNode, f: Frame) -> Frame {
+    let t = divider_thickness(node);
+    let indent = number(node.props.get("indent")).unwrap_or(0.0).max(0.0);
+    let end = number(node.props.get("endIndent")).unwrap_or(0.0).max(0.0);
+    if is_vertical_divider(node) {
+        Frame { x: f.x + (f.w - t) / 2.0, y: f.y + indent, w: t, h: (f.h - indent - end).max(0.0), depth: f.depth }
+    } else {
+        Frame { x: f.x + indent, y: f.y + (f.h - t) / 2.0, w: (f.w - indent - end).max(0.0), h: t, depth: f.depth }
     }
 }
 
@@ -650,7 +670,8 @@ fn measure(node: &UiNode, avail_w: f32) -> (f32, f32) {
         (240.0, 160.0)
     } else if node.kind == "Divider" {
         // A vertical divider has no height of its own: it takes its row's height, and is empty in a Column.
-        (DIVIDER_THICKNESS, if is_vertical_divider(node) { 0.0 } else { DIVIDER_THICKNESS })
+        let (w, h) = divider_size(node, (Some(0.0), Some(0.0)), (0.0, 0.0));
+        if is_vertical_divider(node) { (w, 0.0) } else { (divider_thickness(node), h) }
     } else if node.kind == "Spacer" {
         (0.0, 0.0)
     } else if widgets::is_widget(&node.kind) {
@@ -827,34 +848,61 @@ fn scroll_target(placed: &[Placed<'_>], x: f32, y: f32, horizontal: bool) -> Opt
     })
 }
 
-/// The `title` of the topmost node under a point, shown as a tooltip.
-fn tooltip_at(placed: &[Placed<'_>], x: f32, y: f32) -> Option<String> {
-    placed.iter().rev().filter(|p| !p.thumb).find_map(|p| {
+/// The topmost node under a point that has a `title`, shown as a tooltip.
+fn tooltip_at<'p, 'a>(placed: &'p [Placed<'a>], x: f32, y: f32) -> Option<&'p Placed<'a>> {
+    placed.iter().rev().filter(|p| !p.thumb).find(|p| {
         let f = p.frame;
         let inside = x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h;
         let visible = x >= p.clip.x0 && x < p.clip.x1 && y >= p.clip.y0 && y < p.clip.y1;
-        if !(inside && visible) {
-            return None;
-        }
-        match p.node.props.get("title") {
-            Some(PropValue::Str(text)) if !text.is_empty() => Some(text.clone()),
-            _ => None,
-        }
+        inside && visible && matches!(p.node.props.get("title"), Some(PropValue::Str(text)) if !text.is_empty())
     })
 }
 
-/// Draws a tooltip just below the pointer (above it near the bottom edge), kept inside the window.
-fn paint_tooltip(pixmap: &mut Pixmap, text: &str, at: (f32, f32), window: (f32, f32)) {
-    let Some(font) = font() else { return };
-    let text_w = text_width(font, text, TOOLTIP_TEXT_SIZE);
-    let (pad, h) = (TOOLTIP_PAD, TOOLTIP_TEXT_SIZE + TOOLTIP_PAD * 2.0);
-    let w = text_w + pad * 2.0;
-    let x = at.0.min(window.0 - w).max(0.0);
-    let y = if at.1 + 24.0 + h <= window.1 { at.1 + 24.0 } else { (at.1 - h - 6.0).max(0.0) };
+/// Draws the tooltip of `p`. A `Tooltip` widget's bubble is centred on the widget, `verticalOffset`
+/// (24) below its centre, or above when `preferBelow: false` or there is no room, and takes its
+/// `tooltipPadding`, `tooltipMargin` (from the window edges), `tooltipHeight` (minimum),
+/// `tooltipBackground`, `tooltipBorderRadius`, `tooltipFontSize`, `tooltipFontWeight` and
+/// `tooltipColor`. Any other node's `title` is drawn just below the pointer, as a desktop hint.
+fn paint_tooltip(pixmap: &mut Pixmap, p: &Placed<'_>, at: (f32, f32), window: (f32, f32)) {
+    let Some(base) = font() else { return };
+    let node = p.node;
+    let Some(PropValue::Str(text)) = node.props.get("title") else { return };
+    let prop = |key: &str| node.props.get(key);
+    let size = number(prop("tooltipFontSize")).unwrap_or(TOOLTIP_TEXT_SIZE);
+    let weight = weight_prop(prop("tooltipFontWeight")).unwrap_or(Weight::Regular);
+    let font = kit::font_for(weight).unwrap_or(base);
+    let pad = edges(prop("tooltipPadding"), Edges { top: TOOLTIP_PAD, right: TOOLTIP_PAD, bottom: TOOLTIP_PAD, left: TOOLTIP_PAD });
+    let margin = edges(prop("tooltipMargin"), Edges::uniform(0.0));
+    let text_w = text_width(font, text, size);
+    let w = text_w + pad.horizontal();
+    let h = (size + pad.vertical()).max(number(prop("tooltipHeight")).unwrap_or(0.0));
+    let (x, y) = if is_variant(node, "tooltip") {
+        let f = p.frame;
+        let offset = number(prop("verticalOffset")).unwrap_or(24.0);
+        let centre_y = f.y + f.h / 2.0;
+        let below = centre_y + offset;
+        let above = centre_y - offset - h;
+        let prefer_below = !matches!(prop("preferBelow"), Some(PropValue::Bool(false)));
+        let fits_below = below + h <= window.1 - margin.bottom;
+        let fits_above = above >= margin.top;
+        let y = if (prefer_below && fits_below) || (!prefer_below && !fits_above && fits_below) { below } else { above.max(margin.top) };
+        let x = (f.x + f.w / 2.0 - w / 2.0).min(window.0 - margin.right - w).max(margin.left);
+        (x, y)
+    } else {
+        let x = at.0.min(window.0 - w).max(0.0);
+        let y = if at.1 + 24.0 + h <= window.1 { at.1 + 24.0 } else { (at.1 - h - 6.0).max(0.0) };
+        (x, y)
+    };
     let clip = Clip { x0: 0.0, y0: 0.0, x1: window.0, y1: window.1, rx: f32::INFINITY, ry: f32::INFINITY };
-    fill(pixmap, Rect::from_xywh(x, y, w, h), TOOLTIP_FILL, clip);
-    let frame = Frame { x: x + pad, y, w: text_w, h, depth: 0 };
-    draw_text(pixmap, font, text, frame, clip, TEXT_COLOR, TOOLTIP_TEXT_SIZE);
+    let (fill_rgb, alpha) = match prop("tooltipBackground") {
+        Some(PropValue::Color(c)) => ((c.r, c.g, c.b), c.a),
+        other => (rgb(other).unwrap_or(TOOLTIP_FILL), 255),
+    };
+    let radius = length(prop("tooltipBorderRadius")).unwrap_or(4.0);
+    kit::fill_rounded(pixmap, Bounds { x, y, w, h }, radius, fill_rgb, alpha, clip_rect(clip));
+    let color = rgb(prop("tooltipColor")).unwrap_or(TEXT_COLOR);
+    let frame = Frame { x: x + pad.left, y: y + pad.top, w: text_w, h: h - pad.vertical(), depth: 0 };
+    draw_text(pixmap, font, text, frame, clip, color, size);
 }
 
 /// Tooltips are drawn larger than body text so they stay readable on a phone screen.
@@ -1130,7 +1178,9 @@ fn place_content<'a>(
     let h = if node.kind == "AppBar" { h + top_inset_at(y) } else { h };
     let frame = Frame { x, y, w, h, depth };
     let clip = parent_clip.intersect(Clip::of(frame));
-    out.push(Placed { node, frame, clip, thumb: false });
+    // A Divider takes its whole slot but is placed (and so painted) as its line.
+    let placed_frame = if node.kind == "Divider" { divider_line(node, frame) } else { frame };
+    out.push(Placed { node, frame: placed_frame, clip, thumb: false });
     // Children of a container that clips overflow cannot push the window's pan limit past its edge.
     let clip = if clips_overflow(node) {
         Clip { rx: clip.rx.min(frame.x + frame.w), ry: clip.ry.min(frame.y + frame.h), ..clip }
@@ -1834,6 +1884,9 @@ fn paint_items(pixmap: &mut Pixmap, placed: &[Placed<'_>], state: &PaintState) {
             effects::paint_effect(pixmap, p, &placed[idx + 1..end], state);
             continue;
         }
+        if !p.thumb && is_variant(p.node, "picker") {
+            paint_picker_band(pixmap, p);
+        }
         if !p.thumb && is_variant(p.node, "backdropFilter") {
             effects::filter_backdrop(pixmap, p);
         }
@@ -1874,13 +1927,16 @@ fn paint_items(pixmap: &mut Pixmap, placed: &[Placed<'_>], state: &PaintState) {
         let bounds = Bounds { x: p.frame.x, y: p.frame.y, w: p.frame.w, h: p.frame.h };
         // Buttons keep their default look and label even when they hold an icon child.
         let is_leaf = p.node.children.is_empty() || is_labelled_control(kind);
-        let fill_color = style.background.or_else(|| default_fill(kind, &style.variant, is_leaf));
+        // A Divider's line is its fill; Flutter names it `color`.
+        let own = if kind == "Divider" { style.background.or(style.color) } else { style.background };
+        let fill_color = own.or_else(|| default_fill(kind, &style.variant, is_leaf));
         let hovered = !style.disabled
             && is_labelled_control(kind)
             && state.hover.is_some_and(|(x, y)| inside(p.frame, p.clip, x, y));
 
         if fill_color.is_some() && style.elevation > 0.0 {
-            kit::shadow(pixmap, bounds, style.radius, style.elevation, clip);
+            let tint = rgb(p.node.props.get("shadowColor")).unwrap_or((0, 0, 0));
+            kit::shadow_tinted(pixmap, bounds, style.radius, style.elevation, tint, clip);
         }
         if let Some((colors, start, end)) = gradient_of(p.node) {
             kit::fill_gradient(pixmap, bounds, style.radius, &colors, start, end, clip);
@@ -2592,6 +2648,8 @@ pub fn prepare(template: &UiNode, store: &BTreeMap<String, String>, view: &View)
     prune_for_width(&mut tree, view.width / view.scale.max(0.01));
     apply_margins(&mut tree);
     resolve_cross_fades(&mut tree);
+    stage_pickers(&mut tree);
+    stage_baselines(&mut tree);
     apply_scrollbars(&mut tree, None);
     stage_switchers(&mut tree);
     tree
@@ -2617,6 +2675,113 @@ fn resolve_cross_fades(node: &mut UiNode) {
     let chosen: Vec<UiNode> = pick.map(|i| node.children.swap_remove(i)).into_iter().collect();
     node.children = chosen;
     node.kind = "AnimatedSwitcher".to_string();
+}
+
+/// `Baseline(baseline: 40)`: the child moves down so its first baseline sits `baseline` px below
+/// the box's top (Flutter's `RenderBaseline`; a child taller than that is not moved up).
+fn stage_baselines(node: &mut UiNode) {
+    for child in &mut node.children {
+        stage_baselines(child);
+    }
+    if !is_variant(node, "baseline") {
+        return;
+    }
+    let Some(target) = number(node.props.get("baseline")) else { return };
+    let Some(child) = node.children.first() else { return };
+    let Some(own) = widgets::first_baseline(child, f32::MAX / 4.0) else { return };
+    node.props.insert("padding".into(), PropValue::Str(format!("{} 0 0 0", (target - own).max(0.0))));
+    node.props.insert("gap".into(), PropValue::Int(0));
+}
+
+/// A picker's default height (Flutter's `_kDefaultPickerHeight`-style 216) and item extent.
+const PICKER_H: f32 = 216.0;
+const PICKER_EXTENT: f32 = 32.0;
+/// iOS picker text size.
+const PICKER_TEXT: f32 = 21.0;
+
+/// The item a `CupertinoPicker` shows selected: `selectedIndex` (or `value`), else the
+/// `initialItem` of its `FixedExtentScrollController`, clamped to its items.
+fn picker_selected(node: &UiNode, count: usize) -> usize {
+    let initial = || match node.props.get("scrollController") {
+        Some(PropValue::Str(raw)) => raw.split("initialItem:").nth(1).and_then(|rest| {
+            let digits: String = rest.trim_start().chars().take_while(|c| c.is_ascii_digit()).collect();
+            digits.parse::<f32>().ok()
+        }),
+        _ => None,
+    };
+    let index = number(node.props.get("selectedIndex")).or_else(|| number(node.props.get("value"))).or_else(initial).unwrap_or(0.0);
+    (index.max(0.0) as usize).min(count.saturating_sub(1))
+}
+
+fn picker_extent(node: &UiNode) -> f32 {
+    number(node.props.get("itemExtent")).filter(|e| *e > 0.0).unwrap_or(PICKER_EXTENT)
+}
+
+/// Lays a `CupertinoPicker` out as a wheel: a clipped box (216 tall unless sized) whose items,
+/// each `itemExtent` tall and centred, slide so the selected one sits in the middle, fading with
+/// distance from it. The selection band is painted by `paint_items`; taps pick an item.
+fn stage_pickers(node: &mut UiNode) {
+    for child in &mut node.children {
+        stage_pickers(child);
+    }
+    if !is_variant(node, "picker") || node.children.is_empty() {
+        return;
+    }
+    let extent = picker_extent(node);
+    let height = number(node.props.get("height")).unwrap_or(PICKER_H);
+    let selected = picker_selected(node, node.children.len());
+    let id = node.id.clone();
+    let items: Vec<UiNode> = std::mem::take(&mut node.children)
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut item)| {
+            if item.kind == "Text" && !item.props.contains_key("fontSize") && !item.props.contains_key("style") {
+                item.props.insert("fontSize".into(), PropValue::Float(PICKER_TEXT as f64));
+            }
+            let distance = (i as f32 - selected as f32).abs();
+            UiNode::new("AnimatedOpacity")
+                .with_id(format!("{id}~item{i}"))
+                .prop("opacity", PropValue::Float((1.0 - 0.3 * distance).max(0.25) as f64))
+                .prop("duration", PropValue::Int(150))
+                .prop("height", PropValue::Float(extent as f64))
+                .prop("gap", PropValue::Int(0))
+                .prop("mainAxisAlignment", PropValue::Str("center".into()))
+                .prop("crossAxisAlignment", PropValue::Str("center".into()))
+                .child(item)
+        })
+        .collect();
+    let shift = (height - extent) / 2.0 - selected as f32 * extent;
+    let mut track = UiNode::new("Transform").with_id(format!("{id}~track")).prop("translateY", PropValue::Float(shift as f64)).prop("gap", PropValue::Int(0));
+    track.children = items;
+    node.props.insert("height".into(), PropValue::Float(height as f64));
+    node.props.insert("overflow".into(), PropValue::Str("hidden".into()));
+    node.props.insert("gap".into(), PropValue::Int(0));
+    node.children = vec![track];
+}
+
+/// The selection band behind a picker's middle item (`CupertinoPickerDefaultSelectionOverlay`:
+/// 9px in from each side, radius 8).
+fn paint_picker_band(pixmap: &mut Pixmap, p: &Placed<'_>) {
+    if matches!(p.node.props.get("selectionOverlay"), Some(PropValue::Null)) {
+        return;
+    }
+    let f = p.frame;
+    let extent = picker_extent(p.node);
+    let band = Bounds { x: f.x + 9.0, y: f.y + (f.h - extent) / 2.0, w: (f.w - 18.0).max(0.0), h: extent };
+    kit::fill_rounded(pixmap, band, 8.0, kit::mix(palette::ON_SURFACE, palette::SURFACE, 0.88), 255, clip_rect(p.clip));
+}
+
+/// The item a tap at `y` in picker `p` lands on.
+pub(crate) fn picker_item_at(p: &Placed<'_>, y: f32) -> Option<usize> {
+    let count = p.node.children.first().map_or(0, |track| track.children.len());
+    if count == 0 {
+        return None;
+    }
+    let extent = picker_extent(p.node);
+    let selected = picker_selected(p.node, count) as f32;
+    let offset = ((y - (p.frame.y + p.frame.h / 2.0)) / extent).round();
+    let index = (selected + offset).clamp(0.0, count as f32 - 1.0);
+    Some(index as usize)
 }
 
 /// A `Scrollbar`'s look (`thickness`, `thumbColor`, `radius`) goes to the scroll views inside it,
@@ -3376,8 +3541,8 @@ impl ApplicationHandler<UserEvent> for App {
                     window.request_redraw();
                 }
                 if let Some(at) = hover {
-                    if let Some(text) = tooltip_at(&placed, at.0, at.1) {
-                        paint_tooltip(&mut pixmap, &text, at, (w as f32, h as f32));
+                    if let Some(p) = tooltip_at(&placed, at.0, at.1) {
+                        paint_tooltip(&mut pixmap, p, at, (w as f32, h as f32));
                     }
                 }
                 let Ok(mut buffer) = surface.buffer_mut() else { return };
@@ -6167,6 +6332,60 @@ mod interaction_and_transform_tests {
 
     fn variant(kind_variant: &str) -> UiNode {
         UiNode::new("Column").prop("variant", PropValue::Str(kind_variant.into()))
+    }
+
+    fn picker(selected: i64) -> UiNode {
+        let mut node = variant("picker").with_id("pk").prop("itemExtent", PropValue::Int(32)).prop("selectedIndex", PropValue::Int(selected)).event("onSelectedItemChanged", "pick");
+        for name in ["a", "b", "c", "d", "e"] {
+            node = node.child(UiNode::new("Text").with_label(name));
+        }
+        node
+    }
+
+    #[test]
+    fn a_picker_centres_its_selected_item_and_fades_the_rest() {
+        let mut root = picker(2);
+        stage_pickers(&mut root);
+        let placed = layout(&root, 300.0, 400.0);
+        let pk = placed.iter().find(|p| p.node.id == "pk").expect("picker").frame;
+        assert_eq!(pk.h, PICKER_H);
+        let item = |i: usize| placed.iter().position(|p| p.node.id == format!("pk~item{i}")).expect("item");
+        let m = transforms_at(&transform_chain(&placed), item(2));
+        let f = placed[item(2)].frame;
+        let centre = m.iter().fold(f.y + f.h / 2.0, |y, t| t.ky * (f.x) + t.sy * y + t.ty);
+        assert!((centre - (pk.y + pk.h / 2.0)).abs() < 0.5, "selected item centred, got {centre}");
+        assert_eq!(placed[item(2)].node.props.get("opacity"), Some(&PropValue::Float(1.0)));
+        assert!(matches!(placed[item(0)].node.props.get("opacity"), Some(PropValue::Float(o)) if *o < 0.5));
+    }
+
+    #[test]
+    fn a_tap_above_the_band_picks_the_item_there() {
+        let mut root = picker(2);
+        stage_pickers(&mut root);
+        let placed = layout(&root, 300.0, 400.0);
+        let pk = placed.iter().find(|p| p.node.id == "pk").expect("picker").frame;
+        let (handler, payload) = widgets::value_event(&placed, pk.x + 50.0, pk.y + pk.h / 2.0 - 32.0).expect("pick");
+        assert_eq!((handler.as_str(), payload["value"].as_str()), ("pick", "1"));
+    }
+
+    #[test]
+    fn a_divider_draws_its_line_inset_and_centred_in_its_height() {
+        let root = UiNode::new("Column").prop("gap", PropValue::Int(0)).child(
+            UiNode::new("Divider").prop("height", PropValue::Int(16)).prop("thickness", PropValue::Int(2)).prop("indent", PropValue::Int(20)).prop("endIndent", PropValue::Int(10)),
+        ).child(UiNode::new("Text").with_label("after"));
+        let placed = layout(&root, 200.0, 100.0);
+        let d = placed.iter().find(|p| p.node.kind == "Divider").expect("divider").frame;
+        assert_eq!((d.x, d.y, d.w, d.h), (20.0, 7.0, 170.0, 2.0));
+        let after = placed.iter().find(|p| p.node.label == "after").expect("text").frame;
+        assert_eq!(after.y, 16.0, "the divider takes its full height");
+    }
+
+    #[test]
+    fn baseline_moves_its_child_down_to_the_baseline() {
+        let mut root = variant("baseline").prop("baseline", PropValue::Int(40)).child(UiNode::new("Text").with_label("x"));
+        let own = widgets::first_baseline(&root.children[0], 1000.0).expect("text baseline");
+        stage_baselines(&mut root);
+        assert_eq!(root.props.get("padding"), Some(&PropValue::Str(format!("{} 0 0 0", 40.0 - own))));
     }
 
     #[test]

@@ -10,25 +10,25 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 
 | Tier | Widgets |
 |---|---|
-| Full | 131 |
-| Partial | 358 |
-| Not implemented | 50 |
+| Full | 134 |
+| Partial | 362 |
+| Not implemented | 43 |
 | **Total** | **539** |
 
 ## By category
 
 | Category | Full | Partial | Not implemented |
 |---|---|---|---|
-| app_structure_navigation | 0 | 10 | 2 |
+| app_structure_navigation | 0 | 11 | 1 |
 | async_state_navigation_accessibility | 0 | 1 | 12 |
 | buttons_selection_controls | 0 | 25 | 0 |
-| cards_lists_chips_data_display | 0 | 20 | 2 |
-| cupertino | 1 | 52 | 5 |
-| dialogs_sheets_progress_ink | 0 | 13 | 3 |
+| cards_lists_chips_data_display | 2 | 19 | 1 |
+| cupertino | 1 | 55 | 2 |
+| dialogs_sheets_progress_ink | 0 | 14 | 2 |
 | gestures_focus_drag_drop | 2 | 10 | 4 |
 | implicit_explicit_animations | 1 | 14 | 1 |
 | input | 3 | 0 | 0 |
-| layout_sizing_positioning | 9 | 19 | 8 |
+| layout_sizing_positioning | 10 | 19 | 7 |
 | material | 86 | 29 | 0 |
 | navigation | 1 | 0 | 0 |
 | new_notable_in_flutter_3_47 | 0 | 1 | 3 |
@@ -46,7 +46,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 - Flutter-style values (`EdgeInsets.*`, `BoxDecoration`, `BoxConstraints`, `TextStyle`, `ButtonStyle`/`styleFrom`, `InputDecoration`, shapes, `Color(...)`, enums, `Icon(Icons.x)`, `Duration`) are lowered once in `sdk-rust/src/lumex_ir/flutter.rs`; the props they carry count as handled.
 - Android rendering is not verified in this environment (no NDK).
 
-## Full (131)
+## Full (134)
 
 | Widget | Category | Ledger status | Native kind | Required | Optional | Events | Missing (first 8) |
 |---|---|---|---|---|---|---|---|
@@ -65,6 +65,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | BackButtonIcon | material | native (alias) | Icon | 0/0 | 1/1 | 0/0 | - |
 | BackdropFilter | text_typography_images_visual_effects | native (alias) | Column | 1/1 | 3/3 | 0/0 | - |
 | BadgeTheme | material | native (theme default) | BadgeTheme | 0/0 | 1/1 | 0/0 | - |
+| Baseline | layout_sizing_positioning | native (alias) | Column | 2/2 | 2/2 | 0/0 | - |
 | BottomNavigationBarTheme | material | native (theme default) | BottomNavigationBarTheme | 0/0 | 1/1 | 0/0 | - |
 | Button | input | native | Button | 1/1 | 2/2 | 1/1 | - |
 | ButtonBarTheme | material | native (theme default) | ButtonBarTheme | 0/0 | 1/1 | 0/0 | - |
@@ -85,6 +86,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | DatePickerTheme | material | native (theme default) | DatePickerTheme | 0/0 | 1/1 | 0/0 | - |
 | DateRangePickerDialog | material | native (alias) | DatePicker | 0/0 | 1/1 | 0/0 | - |
 | Directionality | widgets | native (theme default) | Column | 0/0 | 1/1 | 0/0 | - |
+| Divider | cards_lists_chips_data_display | native | Divider | 0/0 | 7/7 | 0/0 | - |
 | DividerTheme | material | native (theme default) | DividerTheme | 0/0 | 1/1 | 0/0 | - |
 | DrawerButton | material | native (alias) | IconButton | 0/0 | 1/1 | 0/0 | - |
 | DrawerButtonIcon | material | native (alias) | Icon | 0/0 | 1/1 | 0/0 | - |
@@ -180,18 +182,19 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | ToggleButtons | material | native | ToggleButtons | 0/0 | 1/1 | 0/0 | - |
 | ToggleButtonsTheme | material | native (theme default) | ToggleButtonsTheme | 0/0 | 1/1 | 0/0 | - |
 | TooltipTheme | material | native (theme default) | TooltipTheme | 0/0 | 1/1 | 0/0 | - |
+| VerticalDivider | cards_lists_chips_data_display | native (alias) | Divider | 0/0 | 7/7 | 0/0 | - |
 | YearPicker | material | native (alias) | DatePicker | 0/0 | 1/1 | 0/0 | - |
 
-## Partial (358)
+## Partial (362)
 
 | Widget | Category | Ledger status | Native kind | Required | Optional | Events | Missing (first 8) |
 |---|---|---|---|---|---|---|---|
-| ActionChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
+| ActionChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 19/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, surfaceTintColor, iconTheme, avatarBorder |
 | ActionListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Actions | gestures_focus_drag_drop | native | Actions | 4/4 | 1/3 | 0/0 | dispatcher, debugLabel |
 | AdaptiveTextSelectionToolbar | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| AlertDialog | dialogs_sheets_progress_ink | native | AlertDialog | 0/0 | 17/27 | 0/0 | iconPadding, contentTextStyle, actionsAlignment, actionsOverflowAlignment, actionsOverflowDirection, actionsOverflowButtonSpacing, shadowColor, surfaceTintColor (+2) |
-| AlertDialogAdaptive | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 17/27 | 0/0 | iconPadding, contentTextStyle, actionsAlignment, actionsOverflowAlignment, actionsOverflowDirection, actionsOverflowButtonSpacing, shadowColor, surfaceTintColor (+2) |
+| AlertDialog | dialogs_sheets_progress_ink | native | AlertDialog | 0/0 | 18/27 | 0/0 | iconPadding, contentTextStyle, actionsAlignment, actionsOverflowAlignment, actionsOverflowDirection, actionsOverflowButtonSpacing, surfaceTintColor, semanticLabel (+1) |
+| AlertDialogAdaptive | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 18/27 | 0/0 | iconPadding, contentTextStyle, actionsAlignment, actionsOverflowAlignment, actionsOverflowDirection, actionsOverflowButtonSpacing, surfaceTintColor, semanticLabel (+1) |
 | Align | layout_sizing_positioning | native (alias) | Align | 0/0 | 4/5 | 0/0 | heightFactor |
 | AndroidView | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | AndroidViewSurface | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -209,7 +212,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | AnimatedSlide | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | AnimatedSwitcher | implicit_explicit_animations | native (animation clock) | AnimatedSwitcher | 1/1 | 5/5 | 0/2 | transitionBuilder, layoutBuilder |
 | AnnotatedRegion | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
-| AppBar | app_structure_navigation | native | AppBar | 0/0 | 12/18 | 0/1 | automaticallyImplyLeading, flexibleSpace, scrolledUnderElevation, shadowColor, surfaceTintColor, iconTheme, notificationPredicate |
+| AppBar | app_structure_navigation | native | AppBar | 0/0 | 13/18 | 0/1 | automaticallyImplyLeading, flexibleSpace, scrolledUnderElevation, surfaceTintColor, iconTheme, notificationPredicate |
 | AppKitView | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | AspectRatio | layout_sizing_positioning | native (alias) | AspectRatio | 0/1 | 2/2 | 0/0 | aspectRatio |
 | Autocomplete | text_inputs_forms | native | Autocomplete | 0/1 | 1/7 | 1/1 | optionsBuilder, displayStringForOption, fieldViewBuilder, optionsViewBuilder, optionsMaxHeight, optionsViewOpenDirection, initialValue |
@@ -221,20 +224,21 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | BadgeCount | cards_lists_chips_data_display | native (alias) | Badge | 1/1 | 10/12 | 0/0 | smallSize, largeSize |
 | Banner | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | BlockSemantics | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
+| BottomAppBar | app_structure_navigation | native (alias) | Row | 0/0 | 9/11 | 0/0 | notchMargin, surfaceTintColor |
 | BottomNavigationBar | app_structure_navigation | native (alias) | NavigationBar | 0/1 | 5/13 | 1/1 | items, currentIndex, fixedColor, selectedItemColor, unselectedItemColor, selectedFontSize, unselectedFontSize, showSelectedLabels (+1) |
-| BottomSheet | dialogs_sheets_progress_ink | native | BottomSheet | 0/0 | 7/12 | 0/4 | animationController, enableDrag, dragHandleColor, dragHandleSize, shadowColor, onClosing, builder, onDragStart (+1) |
+| BottomSheet | dialogs_sheets_progress_ink | native | BottomSheet | 0/0 | 8/12 | 0/4 | animationController, enableDrag, dragHandleColor, dragHandleSize, onClosing, builder, onDragStart, onDragEnd |
 | Builder | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | ButtonBar | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | CallbackShortcuts | gestures_focus_drag_drop | mapped (layout only) | Column | 4/4 | 1/3 | 0/0 | dispatcher, debugLabel |
-| Card | cards_lists_chips_data_display | native | Card | 0/0 | 7/11 | 0/0 | shadowColor, surfaceTintColor, borderOnForeground, semanticContainer |
-| CardFilled | cards_lists_chips_data_display | native (alias) | Card | 0/0 | 7/11 | 0/0 | shadowColor, surfaceTintColor, borderOnForeground, semanticContainer |
-| CardOutlined | cards_lists_chips_data_display | native (alias) | Card | 0/0 | 7/11 | 0/0 | shadowColor, surfaceTintColor, borderOnForeground, semanticContainer |
+| Card | cards_lists_chips_data_display | native | Card | 0/0 | 8/11 | 0/0 | surfaceTintColor, borderOnForeground, semanticContainer |
+| CardFilled | cards_lists_chips_data_display | native (alias) | Card | 0/0 | 8/11 | 0/0 | surfaceTintColor, borderOnForeground, semanticContainer |
+| CardOutlined | cards_lists_chips_data_display | native (alias) | Card | 0/0 | 8/11 | 0/0 | surfaceTintColor, borderOnForeground, semanticContainer |
 | Center | layout_sizing_positioning | native (alias) | Center | 0/0 | 4/5 | 0/0 | heightFactor |
 | Checkbox | buttons_selection_controls | native | Checkbox | 1/1 | 14/20 | 1/2 | focusColor, splashRadius, materialTapTargetSize, focusNode, autofocus, controlAffinity, onFocusChange |
 | CheckboxListTile | buttons_selection_controls | native (composed) | CheckboxListTile | 1/1 | 14/20 | 1/2 | focusColor, splashRadius, materialTapTargetSize, focusNode, autofocus, controlAffinity, onFocusChange |
 | CheckedModeBanner | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| Chip | cards_lists_chips_data_display | native | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
-| ChoiceChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
+| Chip | cards_lists_chips_data_display | native | Chip | 1/1 | 19/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, surfaceTintColor, iconTheme, avatarBorder |
+| ChoiceChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 19/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, surfaceTintColor, iconTheme, avatarBorder |
 | CircleAvatar | cards_lists_chips_data_display | native | CircleAvatar | 0/0 | 5/9 | 0/2 | backgroundImage, foregroundImage, minRadius, maxRadius, onBackgroundImageError, onForegroundImageError |
 | CircularProgressIndicator | dialogs_sheets_progress_ink | native | CircularProgressIndicator | 0/0 | 7/10 | 0/0 | strokeAlign, semanticsValue, strokeCap |
 | CircularProgressIndicatorAdaptive | dialogs_sheets_progress_ink | native (alias) | CircularProgressIndicator | 0/0 | 7/10 | 0/0 | strokeAlign, semanticsValue, strokeCap |
@@ -253,13 +257,13 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | CupertinoActionSheetAction | cupertino | mapped (Material styling) | Button | 0/0 | 1/1 | 0/0 | - |
 | CupertinoActivityIndicator | cupertino | mapped (Material styling) | CircularProgressIndicator | 0/0 | 3/4 | 0/0 | animating |
 | CupertinoAdaptiveTextSelectionToolbar | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
-| CupertinoAlertDialog | cupertino | mapped (Material styling) | AlertDialog | 0/0 | 4/8 | 0/0 | scrollController, actionScrollController, insetAnimationDuration, insetAnimationCurve |
+| CupertinoAlertDialog | cupertino | mapped (Material styling) | AlertDialog | 0/0 | 5/8 | 0/0 | actionScrollController, insetAnimationDuration, insetAnimationCurve |
 | CupertinoButton | cupertino | mapped (Material styling) | Button | 1/1 | 6/8 | 1/1 | minSize, pressedOpacity |
 | CupertinoButtonFilled | cupertino | mapped (Material styling) | Button | 1/1 | 6/8 | 1/1 | minSize, pressedOpacity |
 | CupertinoCheckbox | cupertino | mapped (Material styling) | Checkbox | 0/0 | 1/1 | 0/0 | - |
 | CupertinoContextMenu | cupertino | mapped (Material styling) | MenuAnchor | 2/2 | 1/2 | 0/0 | enableHapticFeedback |
 | CupertinoContextMenuAction | cupertino | mapped (Material styling) | Button | 0/0 | 1/1 | 0/0 | - |
-| CupertinoDatePicker | cupertino | mapped (Material styling) | DatePicker | 0/0 | 3/14 | 0/1 | mode, initialDateTime, minimumDate, maximumDate, minimumYear, maximumYear, minuteInterval, use24hFormat (+4) |
+| CupertinoDatePicker | cupertino | mapped (Material styling) | DatePicker | 0/0 | 4/14 | 0/1 | mode, initialDateTime, minimumDate, maximumDate, minimumYear, maximumYear, minuteInterval, use24hFormat (+3) |
 | CupertinoDesktopTextSelectionToolbar | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoDesktopTextSelectionToolbarButton | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoDialogAction | cupertino | mapped (Material styling) | Button | 0/0 | 1/1 | 0/0 | - |
@@ -269,6 +273,8 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | CupertinoFormSection | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoFullscreenDialogTransition | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoLinearActivityIndicator | cupertino | mapped (Material styling) | LinearProgressIndicator | 0/0 | 1/1 | 0/0 | - |
+| CupertinoListSection | cupertino | mapped (Material styling) | Column | 0/0 | 12/13 | 0/0 | hasLeading |
+| CupertinoListSectionInsetGrouped | cupertino | mapped (Material styling) | Column | 0/0 | 12/13 | 0/0 | hasLeading |
 | CupertinoListTile | cupertino | mapped (Material styling) | ListTile | 1/1 | 6/10 | 1/1 | additionalInfo, backgroundColorActivated, leadingSize, leadingToTitle |
 | CupertinoListTileChevron | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoListTileNotched | cupertino | mapped (Material styling) | ListTile | 1/1 | 6/10 | 1/1 | additionalInfo, backgroundColorActivated, leadingSize, leadingToTitle |
@@ -279,6 +285,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | CupertinoNavigationBarBackButton | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoPageScaffold | cupertino | mapped (Material styling) | Scaffold | 1/1 | 3/4 | 0/0 | resizeToAvoidBottomInset |
 | CupertinoPageTransition | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
+| CupertinoPicker | cupertino | mapped (Material styling) | Column | 2/2 | 4/10 | 1/1 | diameterRatio, offAxisFraction, useMagnifier, magnification, squeeze, looping |
 | CupertinoPickerDefaultSelectionOverlay | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoPopupSurface | cupertino | mapped (Material styling) | Card | 0/0 | 1/1 | 0/0 | - |
 | CupertinoRadio | cupertino | mapped (Material styling) | Radio | 0/0 | 1/1 | 0/0 | - |
@@ -299,7 +306,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | CupertinoTextMagnifier | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoTextSelectionToolbar | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CupertinoTextSelectionToolbarButton | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
-| CupertinoTimerPicker | cupertino | mapped (Material styling) | TimePicker | 0/0 | 4/9 | 0/1 | mode, initialTimerDuration, minuteInterval, secondInterval, selectionOverlay, onTimerDurationChanged |
+| CupertinoTimerPicker | cupertino | mapped (Material styling) | TimePicker | 0/0 | 5/9 | 0/1 | mode, initialTimerDuration, minuteInterval, secondInterval, onTimerDurationChanged |
 | CupertinoUserInterfaceLevel | cupertino | mapped (Material styling) | Column | 0/0 | 1/1 | 0/0 | - |
 | CustomScrollView | scrolling_lists_grids_slivers | mapped (layout only) | ListView | 0/0 | 5/11 | 0/0 | controller, primary, physics, shrinkWrap, anchor, cacheExtent |
 | DataTable | cards_lists_chips_data_display | native | DataTable | 1/2 | 15/19 | 1/1 | rows, dataRowMaxHeight, dataTextStyle, headingTextStyle, checkboxHorizontalMargin |
@@ -316,16 +323,15 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | DesktopTextSelectionToolbar | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | DesktopTextSelectionToolbarButton | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | DeviceOrientationBuilder | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| Dialog | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 8/12 | 0/0 | shadowColor, surfaceTintColor, insetAnimationDuration, insetAnimationCurve |
-| DialogFullscreen | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 8/12 | 0/0 | shadowColor, surfaceTintColor, insetAnimationDuration, insetAnimationCurve |
+| Dialog | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 9/12 | 0/0 | surfaceTintColor, insetAnimationDuration, insetAnimationCurve |
+| DialogFullscreen | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 9/12 | 0/0 | surfaceTintColor, insetAnimationDuration, insetAnimationCurve |
 | Dismissible | gestures_focus_drag_drop | native (gesture) | Dismissible | 2/2 | 2/8 | 0/4 | secondaryBackground, resizeDuration, dismissThresholds, movementDuration, crossAxisEndOffset, behavior, onDismissed, confirmDismiss (+2) |
 | DisplayFeatureSubScreen | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| Divider | cards_lists_chips_data_display | native | Divider | 0/0 | 6/7 | 0/0 | endIndent |
 | DragTarget | gestures_focus_drag_drop | native (gesture) | DragTarget | 0/0 | 1/2 | 0/5 | hitTestBehavior, builder, onWillAcceptWithDetails, onAcceptWithDetails, onLeave, onMove |
 | Draggable | gestures_focus_drag_drop | native (gesture) | Draggable | 2/2 | 2/8 | 0/5 | axis, childWhenDragging, feedbackOffset, dragAnchorStrategy, maxSimultaneousDrags, hitTestBehavior, onDragStarted, onDragUpdate (+3) |
 | DraggableScrollableActuator | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | DraggableScrollableSheet | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| Drawer | app_structure_navigation | native | Drawer | 0/0 | 7/10 | 0/0 | shadowColor, surfaceTintColor, semanticLabel |
+| Drawer | app_structure_navigation | native | Drawer | 0/0 | 8/10 | 0/0 | surfaceTintColor, semanticLabel |
 | DrawerController | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | DrawerHeader | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | DropdownButton | buttons_selection_controls | native | DropdownButton | 0/1 | 10/23 | 2/2 | items, selectedItemBuilder, disabledHint, iconDisabledColor, iconEnabledColor, isDense, isExpanded, itemHeight (+6) |
@@ -340,7 +346,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | FadeTransition | implicit_explicit_animations | native (alias) | AnimatedOpacity | 4/5 | 4/7 | 0/0 | sizeFactor, axis, axisAlignment, filterQuality |
 | FilledButton | buttons_selection_controls | native (alias) | Button | 1/1 | 3/6 | 3/4 | focusNode, autofocus, statesController, onFocusChange |
 | FilledButtonTonal | buttons_selection_controls | native (alias) | Button | 1/1 | 3/6 | 3/4 | focusNode, autofocus, statesController, onFocusChange |
-| FilterChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
+| FilterChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 19/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, surfaceTintColor, iconTheme, avatarBorder |
 | Flex | layout_sizing_positioning | native (alias) | Column | 1/1 | 10/10 | 0/0 | - |
 | FlexibleSpaceBar | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | FlexibleSpaceBarSettings | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -373,7 +379,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | IndexedStack | layout_sizing_positioning | native (alias) | IndexedStack | 0/0 | 5/6 | 0/0 | sizing |
 | InkResponse | dialogs_sheets_progress_ink | native (alias) | GestureDetector | 0/0 | 6/18 | 3/10 | focusColor, highlightColor, splashColor, splashFactory, customBorder, enableFeedback, excludeFromSemantics, focusNode (+11) |
 | InkWell | dialogs_sheets_progress_ink | native (alias) | GestureDetector | 0/0 | 6/18 | 3/10 | focusColor, highlightColor, splashColor, splashFactory, customBorder, enableFeedback, excludeFromSemantics, focusNode (+11) |
-| InputChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
+| InputChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 19/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, surfaceTintColor, iconTheme, avatarBorder |
 | InputDecorator | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | KeepAlive | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | KeyboardListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -385,13 +391,14 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | ListBody | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
 | ListTile | cards_lists_chips_data_display | native | ListTile | 0/0 | 22/31 | 2/3 | focusColor, splashColor, focusNode, autofocus, enableFeedback, horizontalTitleGap, minVerticalPadding, minLeadingWidth (+2) |
 | ListView | scrolling_lists_grids_slivers | native | ListView | 0/0 | 6/15 | 0/2 | itemCount, controller, primary, physics, shrinkWrap, prototypeItem, cacheExtent, semanticChildCount (+3) |
-| ListWheelScrollView | scrolling_lists_grids_slivers | native (alias) | ListView | 2/2 | 1/10 | 0/1 | controller, physics, diameterRatio, perspective, offAxisFraction, useMagnifier, magnification, overAndUnderCenterOpacity (+2) |
+| ListWheelScrollView | scrolling_lists_grids_slivers | native (alias) | ListView | 2/2 | 1/10 | 1/1 | controller, physics, diameterRatio, perspective, offAxisFraction, useMagnifier, magnification, overAndUnderCenterOpacity (+1) |
 | Listener | gestures_focus_drag_drop | mapped (layout only) | Column | 0/0 | 2/3 | 3/9 | behavior, onPointerHover, onPointerCancel, onPointerPanZoomStart, onPointerPanZoomUpdate, onPointerPanZoomEnd, onPointerSignal |
 | Localizations | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | LongPressDraggable | gestures_focus_drag_drop | native (gesture) | LongPressDraggable | 2/2 | 2/8 | 0/5 | axis, childWhenDragging, feedbackOffset, dragAnchorStrategy, maxSimultaneousDrags, hitTestBehavior, onDragStarted, onDragUpdate (+3) |
 | LookupBoundary | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Magnifier | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| MaterialBanner | dialogs_sheets_progress_ink | native (alias) | Card | 2/2 | 6/14 | 0/1 | contentTextStyle, surfaceTintColor, shadowColor, leadingPadding, forceActionsBelow, overflowAlignment, animation, dividerColor (+1) |
+| Material | dialogs_sheets_progress_ink | native (alias) | Column | 0/0 | 11/13 | 0/0 | surfaceTintColor, borderOnForeground |
+| MaterialBanner | dialogs_sheets_progress_ink | native (alias) | Card | 2/2 | 7/14 | 0/1 | contentTextStyle, surfaceTintColor, leadingPadding, forceActionsBelow, overflowAlignment, animation, dividerColor, onVisible |
 | MaterialUiCompatibilityBridge | new_notable_in_flutter_3_47 | native (alias) | Column | 1/1 | 1/1 | 0/0 | - |
 | MatrixTransition | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | MediaQuery | layout_sizing_positioning | native (alias) | Column | 2/2 | 1/1 | 0/0 | - |
@@ -401,8 +408,8 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | MetaData | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
 | ModalBarrier | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | MouseRegion | gestures_focus_drag_drop | mapped (layout only) | Column | 0/0 | 3/5 | 3/3 | opaque, hitTestBehavior |
-| NavigationBar | app_structure_navigation | native | NavigationBar | 1/1 | 7/11 | 1/1 | shadowColor, surfaceTintColor, indicatorShape, labelBehavior |
-| NavigationDrawer | app_structure_navigation | native (alias) | Drawer | 1/1 | 4/9 | 1/1 | selectedIndex, shadowColor, surfaceTintColor, indicatorColor, indicatorShape |
+| NavigationBar | app_structure_navigation | native | NavigationBar | 1/1 | 8/11 | 1/1 | surfaceTintColor, indicatorShape, labelBehavior |
+| NavigationDrawer | app_structure_navigation | native (alias) | Drawer | 1/1 | 6/9 | 1/1 | surfaceTintColor, indicatorColor, indicatorShape |
 | NavigationIndicator | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | NavigationRail | app_structure_navigation | native | NavigationRail | 2/2 | 6/13 | 1/1 | extended, groupAlignment, labelType, indicatorColor, indicatorShape, minExtendedWidth, useIndicator |
 | NavigatorPopHandler | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -424,7 +431,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | PlatformSelectableRegionContextMenu | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | PlatformViewLink | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | PlatformViewSurface | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| PopupMenuButton | buttons_selection_controls | native (alias) | MenuAnchor | 0/0 | 13/18 | 1/4 | initialValue, shadowColor, surfaceTintColor, splashRadius, useRootNavigator, itemBuilder, onOpened, onCanceled |
+| PopupMenuButton | buttons_selection_controls | native (alias) | MenuAnchor | 0/0 | 14/18 | 1/4 | initialValue, surfaceTintColor, splashRadius, useRootNavigator, itemBuilder, onOpened, onCanceled |
 | PositionedTransition | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | PreferredSize | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | PrimaryScrollController | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -439,8 +446,8 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | RenderObjectToWidgetAdapter | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | ReorderableDelayedDragStartListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | ReorderableDragStartListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| ReorderableListView | cards_lists_chips_data_display | native (alias) | ListView | 1/2 | 7/14 | 0/4 | itemCount, scrollController, primary, physics, shrinkWrap, prototypeItem, buildDefaultDragHandles, proxyDecorator (+4) |
-| ReorderableListViewBuilder | cards_lists_chips_data_display | native (alias) | ListView | 1/2 | 7/14 | 0/4 | itemCount, scrollController, primary, physics, shrinkWrap, prototypeItem, buildDefaultDragHandles, proxyDecorator (+4) |
+| ReorderableListView | cards_lists_chips_data_display | native (alias) | ListView | 1/2 | 8/14 | 0/4 | itemCount, primary, physics, shrinkWrap, prototypeItem, buildDefaultDragHandles, proxyDecorator, onReorder (+3) |
+| ReorderableListViewBuilder | cards_lists_chips_data_display | native (alias) | ListView | 1/2 | 8/14 | 0/4 | itemCount, primary, physics, shrinkWrap, prototypeItem, buildDefaultDragHandles, proxyDecorator, onReorder (+3) |
 | RepaintBoundary | async_state_navigation_accessibility | mapped (layout only) | Column | 0/0 | 2/2 | 0/0 | - |
 | RepeatingAnimationBuilder | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | RestorationScope | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -457,8 +464,8 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | ScrollConfiguration | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | ScrollNotificationObserver | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Scrollbar | scrolling_lists_grids_slivers | mapped (layout only) | Column | 1/1 | 3/8 | 0/1 | controller, thumbVisibility, trackVisibility, interactive, scrollbarOrientation, notificationPredicate |
-| SearchAnchor | text_inputs_forms | native (alias) | SearchBar | 0/2 | 13/17 | 3/4 | builder, suggestionsBuilder, controller, focusNode, shadowColor, surfaceTintColor, onTapOutside |
-| SearchBar | text_inputs_forms | native | SearchBar | 0/2 | 13/17 | 3/4 | builder, suggestionsBuilder, controller, focusNode, shadowColor, surfaceTintColor, onTapOutside |
+| SearchAnchor | text_inputs_forms | native (alias) | SearchBar | 0/2 | 14/17 | 3/4 | builder, suggestionsBuilder, controller, focusNode, surfaceTintColor, onTapOutside |
+| SearchBar | text_inputs_forms | native | SearchBar | 0/2 | 14/17 | 3/4 | builder, suggestionsBuilder, controller, focusNode, surfaceTintColor, onTapOutside |
 | SegmentedButton | buttons_selection_controls | native | SegmentedButton | 2/2 | 3/6 | 1/1 | multiSelectionEnabled, emptySelectionAllowed, showSelectedIcon |
 | SelectionArea | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | SelectionContainer | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -469,7 +476,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | ShortcutRegistrar | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Shortcuts | gestures_focus_drag_drop | mapped (layout only) | Column | 4/4 | 1/3 | 0/0 | dispatcher, debugLabel |
 | ShrinkWrappingViewport | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
-| SimpleDialog | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 12/15 | 0/0 | shadowColor, surfaceTintColor, semanticLabel |
+| SimpleDialog | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 13/15 | 0/0 | surfaceTintColor, semanticLabel |
 | SingleChildScrollView | scrolling_lists_grids_slivers | mapped (layout only) | ListView | 0/0 | 6/11 | 0/0 | primary, physics, controller, dragStartBehavior, keyboardDismissBehavior |
 | SizeChangedLayoutNotifier | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
 | SizeTransition | implicit_explicit_animations | native (alias) | AnimatedSize | 4/5 | 4/7 | 0/0 | sizeFactor, axis, axisAlignment, filterQuality |
@@ -513,9 +520,9 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | TapRegionSurface | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
 | Text | text_typography_images_visual_effects | native | Text | 1/1 | 9/14 | 0/0 | strutStyle, locale, textWidthBasis, textHeightBehavior, selectionColor |
 | TextButton | buttons_selection_controls | native (alias) | Button | 1/1 | 3/6 | 3/4 | focusNode, autofocus, statesController, onFocusChange |
-| TextField | text_inputs_forms | native | TextField | 0/0 | 10/48 | 3/7 | controller, focusNode, undoController, keyboardType, textInputAction, textCapitalization, strutStyle, textAlignVertical (+34) |
+| TextField | text_inputs_forms | native | TextField | 0/0 | 11/48 | 3/7 | controller, focusNode, undoController, keyboardType, textInputAction, textCapitalization, strutStyle, textAlignVertical (+33) |
 | TextFieldTapRegion | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| TextFormField | text_inputs_forms | native | TextFormField | 0/0 | 11/51 | 3/8 | controller, focusNode, undoController, keyboardType, textInputAction, textCapitalization, strutStyle, textAlignVertical (+37) |
+| TextFormField | text_inputs_forms | native | TextFormField | 0/0 | 12/51 | 3/8 | controller, focusNode, undoController, keyboardType, textInputAction, textCapitalization, strutStyle, textAlignVertical (+36) |
 | TextMagnifier | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | TextSelectionGestureDetector | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | TextSelectionToolbar | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -523,6 +530,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | Texture | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | TickerMode | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Title | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
+| Tooltip | cards_lists_chips_data_display | native (alias) | Column | 0/0 | 13/19 | 0/1 | richMessage, excludeFromSemantics, exitDuration, enableTapToDismiss, triggerMode, enableFeedback, onTriggered |
 | TooltipVisibility | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Transform | text_typography_images_visual_effects | native (alias) | Transform | 1/1 | 3/6 | 0/0 | origin, transformHitTests, filterQuality |
 | TreeSliver | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -533,7 +541,6 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | UndoHistory | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | UnmanagedRestorationScope | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | UserAccountsDrawerHeader | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| VerticalDivider | cards_lists_chips_data_display | native (alias) | Divider | 0/0 | 6/7 | 0/0 | endIndent |
 | View | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | ViewAnchor | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | ViewCollection | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -545,18 +552,13 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | WillPopScope | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Wrap | layout_sizing_positioning | native | Wrap | 0/0 | 9/11 | 0/0 | runAlignment, runSpacing |
 
-## Not implemented (50)
+## Not implemented (43)
 
 | Widget | Category | Ledger status | Native kind | Required | Optional | Events | Missing (first 8) |
 |---|---|---|---|---|---|---|---|
 | AnimatedBuilder | async_state_navigation_accessibility | mapped (layout only) | Column | 0/1 | 2/2 | 0/1 | listenable, builder |
 | AnimatedPadding | implicit_explicit_animations | mapped (layout only) | Column | 2/2 | 3/3 | 0/1 | onEnd |
-| Baseline | layout_sizing_positioning | native (alias) | Column | 0/2 | 2/2 | 0/0 | baseline, baselineType |
-| BottomAppBar | app_structure_navigation | native (alias) | Row | 0/0 | 8/11 | 0/0 | notchMargin, surfaceTintColor, shadowColor |
 | CupertinoApp | cupertino | mapped (Material styling) | Column | 0/0 | 3/14 | 0/5 | navigatorKey, home, theme, routes, initialRoute, observers, locale, localizationsDelegates (+8) |
-| CupertinoListSection | cupertino | mapped (Material styling) | Column | 0/0 | 8/13 | 0/0 | dividerMargin, additionalDividerMargin, topMargin, hasLeading, separatorColor |
-| CupertinoListSectionInsetGrouped | cupertino | mapped (Material styling) | Column | 0/0 | 8/13 | 0/0 | dividerMargin, additionalDividerMargin, topMargin, hasLeading, separatorColor |
-| CupertinoPicker | cupertino | mapped (Material styling) | Column | 2/2 | 2/10 | 0/1 | diameterRatio, offAxisFraction, useMagnifier, magnification, scrollController, squeeze, selectionOverlay, looping (+1) |
 | CupertinoSliverRefreshControl | cupertino | mapped (Material styling) | Column | 0/0 | 1/4 | 0/1 | refreshTriggerPullDistance, refreshIndicatorExtent, builder, onRefresh |
 | CustomMultiChildLayout | layout_sizing_positioning | native (alias) | Column | 0/1 | 3/3 | 0/0 | delegate |
 | CustomPaint | text_typography_images_visual_effects | native (alias) | Column | 0/0 | 3/7 | 0/0 | painter, foregroundPainter, isComplex, willChange |
@@ -576,7 +578,6 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | IntrinsicWidth | layout_sizing_positioning | native (alias) | Column | 0/0 | 2/4 | 0/0 | stepWidth, stepHeight |
 | LayoutBuilder | layout_sizing_positioning | native (alias) | Column | 0/0 | 1/1 | 0/1 | builder |
 | ListenableBuilder | async_state_navigation_accessibility | mapped (layout only) | Column | 0/1 | 2/2 | 0/1 | listenable, builder |
-| Material | dialogs_sheets_progress_ink | native (alias) | Column | 0/0 | 10/13 | 0/0 | shadowColor, surfaceTintColor, borderOnForeground |
 | MaterialApp | app_structure_navigation | native (alias) | Column | 0/0 | 3/18 | 0/6 | navigatorKey, home, routes, initialRoute, observers, theme, darkTheme, highContrastTheme (+13) |
 | MergeSemantics | async_state_navigation_accessibility | mapped (layout only) | Column | 0/0 | 10/16 | 2/8 | toggled, obscured, readOnly, focusable, focused, excluding, onScrollLeft, onScrollRight (+4) |
 | Navigator | async_state_navigation_accessibility | native (alias) | Column | 0/0 | 1/7 | 0/4 | pages, initialRoute, observers, requestFocus, restorationScopeId, routeDirectional, onGenerateRoute, onGenerateInitialRoutes (+2) |
@@ -597,6 +598,5 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | SliverPersistentHeader | scrolling_lists_grids_slivers | mapped (layout only) | Column | 0/1 | 1/3 | 0/0 | delegate, pinned, floating |
 | SliverPrototypeExtentList | scrolling_lists_grids_slivers | mapped (layout only) | Column | 1/3 | 1/1 | 0/0 | delegate, prototypeItem |
 | StreamBuilder | async_state_navigation_accessibility | mapped (layout only) | Column | 0/0 | 1/3 | 0/1 | stream, initialData, builder |
-| Tooltip | cards_lists_chips_data_display | native (alias) | Column | 0/0 | 11/19 | 0/1 | richMessage, verticalOffset, preferBelow, excludeFromSemantics, exitDuration, enableTapToDismiss, triggerMode, enableFeedback (+1) |
 | ValueListenableBuilder | async_state_navigation_accessibility | mapped (layout only) | Column | 0/1 | 2/2 | 0/1 | valueListenable, builder |
 

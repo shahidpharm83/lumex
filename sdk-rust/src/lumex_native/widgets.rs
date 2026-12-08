@@ -554,6 +554,16 @@ fn arc_point(cx: f32, cy: f32, r: f32, deg: f32) -> (f32, f32) {
 /// The event a tap on a value control produces, as `(handler, payload)`. Returns `None` when the
 /// topmost node is not a value control, or it has no change handler for the tap.
 pub fn value_event(placed: &[Placed<'_>], x: f32, y: f32) -> Option<(String, BTreeMap<String, String>)> {
+    // A tap inside a `CupertinoPicker` selects the item it lands on.
+    let picker = placed.iter().rev().find(|p| {
+        let f = p.frame;
+        !p.thumb && is_variant(p.node, "picker") && x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h
+    });
+    if let Some(p) = picker {
+        let index = picker_item_at(p, y)?;
+        let handler = handler_of(p.node, "onSelectedItemChanged")?;
+        return Some((handler, BTreeMap::from([("value".to_string(), index.to_string())])));
+    }
     let p = topmost_at(placed, x, y)?;
     if p.thumb || !is_value_control(&p.node.kind) {
         return None;

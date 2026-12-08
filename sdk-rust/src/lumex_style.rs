@@ -273,6 +273,11 @@ pub fn stroke_rounded(pixmap: &mut Pixmap, b: Bounds, radius: f32, width: f32, c
 /// Soft drop shadow for a raised surface. Higher elevations are larger, further offset and darker.
 /// Drawn as a stack of slightly larger translucent rounded rectangles, which reads as a blur.
 pub fn shadow(pixmap: &mut Pixmap, b: Bounds, radius: f32, elevation: f32, clip: ClipRect) {
+    shadow_tinted(pixmap, b, radius, elevation, (0, 0, 0), clip);
+}
+
+/// [`shadow`] in a given colour (Flutter's `shadowColor`).
+pub fn shadow_tinted(pixmap: &mut Pixmap, b: Bounds, radius: f32, elevation: f32, color: Rgb, clip: ClipRect) {
     if elevation <= 0.0 {
         return;
     }
@@ -289,7 +294,7 @@ pub fn shadow(pixmap: &mut Pixmap, b: Bounds, radius: f32, elevation: f32, clip:
             w: b.w + 2.0 * grow,
             h: b.h + 2.0 * grow,
         };
-        fill_rounded(pixmap, expanded, radius + grow, (0, 0, 0), alpha, clip);
+        fill_rounded(pixmap, expanded, radius + grow, color, alpha, clip);
     }
 }
 

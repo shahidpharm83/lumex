@@ -242,6 +242,34 @@ impl UiNode {
                 props.insert("title".to_string(), message);
             }
         }
+        // Material 3 BottomAppBar: 80 tall, 16/12 padding, a raised surface fill, elevation 3.
+        if w.kind == "BottomAppBar" {
+            if let Some(color) = props.remove("color") {
+                props.entry("background".to_string()).or_insert(color);
+            }
+            for (key, value) in [
+                ("height", PropValue::Int(80)),
+                ("padding", PropValue::Str("12 16 12 16".into())),
+                ("background", PropValue::Color(ColorValue { r: 46, g: 48, b: 58, a: 255 })),
+                ("elevation", PropValue::Int(3)),
+                ("borderRadius", PropValue::Int(0)),
+                ("crossAxisAlignment", PropValue::Str("center".into())),
+            ] {
+                props.entry(key.to_string()).or_insert(value);
+            }
+        }
+        // A Tooltip's own box and text props style its bubble, not the wrapped child's layout:
+        // `padding`, `margin`, `height`, `decoration` (lowered to `background`/`borderRadius`) and
+        // `textStyle` (lowered to `fontSize`/`fontWeight`/`color`) move under a `tooltip` prefix.
+        if w.kind == "Tooltip" {
+            for key in ["padding", "margin", "height", "background", "borderRadius", "fontSize", "fontWeight", "color"] {
+                if let Some(value) = props.remove(key) {
+                    let mut chars = key.chars();
+                    let name: String = chars.next().map(|c| c.to_ascii_uppercase()).into_iter().chain(chars).collect();
+                    props.insert(format!("tooltip{name}"), value);
+                }
+            }
+        }
         let id = prop_as_string(&props, "widgetId")
             .or_else(|| prop_as_string(&props, "id"))
             .unwrap_or_else(|| format!("{}-{}", w.kind.to_ascii_lowercase(), path));
@@ -836,7 +864,7 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
         "Dialog" | "SimpleDialog" => ("AlertDialog", "default"),
         "NavigationDrawer" => ("Drawer", "default"),
         // A tooltip's message is not shown natively yet (no hover); its child is laid out as is.
-        "Tooltip" => ("Column", "default"),
+        "Tooltip" => ("Column", "tooltip"),
         // Layout primitives: Padding, SizedBox and Container use the generic padding and size props.
         "Padding" | "SizedBox" | "Container" | "ConstrainedBox" => ("Column", "default"),
         "Center" => ("Center", "default"),
@@ -875,7 +903,7 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
         "VerticalDivider" => ("Divider", "vertical"),
         // Approximations: each maps onto the closest native widget, with the props that widget reads.
         "BottomNavigationBar" => ("NavigationBar", "default"),
-        "BottomAppBar" => ("Row", "default"),
+        "BottomAppBar" => ("Row", "bottomAppBar"),
         "SliverAppBar" => ("AppBar", "default"),
         "FlexibleSpaceBar" => ("Column", "default"),
         "MaterialBanner" => ("Card", "default"),
@@ -888,7 +916,9 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
         "MenuBar" => ("Row", "default"),
         "TabBarView" | "CarouselView" => ("PageView", "default"),
         "TabPageSelector" => ("Row", "default"),
-        "GridTile" | "DrawerHeader" | "UserAccountsDrawerHeader" | "ExpansionPanelList" | "CupertinoPicker" | "Baseline" => ("Column", "default"),
+        "GridTile" | "DrawerHeader" | "UserAccountsDrawerHeader" | "ExpansionPanelList" => ("Column", "default"),
+        "Baseline" => ("Column", "baseline"),
+        "CupertinoPicker" => ("Column", "picker"),
         "FlutterLogo" => ("Icon", "default"),
         "SelectableText" => ("Text", "default"),
         "SelectionArea" => ("Column", "default"),
@@ -1019,11 +1049,27 @@ fn list_section(written: &str, id: &str, props: &mut BTreeMap<String, PropValue>
     if inset {
         group = group.prop("borderRadius", PropValue::Int(10)).prop("margin", PropValue::Str("0 16 0 16".into())).prop("overflow", PropValue::Str("hidden".into()));
     }
+    // Separators start `dividerMargin` (16) plus `additionalDividerMargin` in from the leading
+    // edge, in `separatorColor` when set.
+    let num = |props: &BTreeMap<String, PropValue>, key: &str| match props.get(key) {
+        Some(PropValue::Int(v)) => Some(*v as f64),
+        Some(PropValue::Float(v)) => Some(*v),
+        _ => None,
+    };
+    let indent = num(props, "dividerMargin").unwrap_or(16.0) + num(props, "additionalDividerMargin").unwrap_or(0.0);
+    let separator = props.remove("separatorColor");
+    if let Some(top) = num(props, "topMargin") {
+        props.entry("padding".to_string()).or_insert(PropValue::Str(format!("{top} 0 0 0")));
+    }
     let count = rows.len();
     for (i, row) in rows.into_iter().enumerate() {
         group = group.child(row);
         if i + 1 < count {
-            group = group.child(UiNode::new("Divider").with_id(format!("{id}~divider{i}")).prop("indent", PropValue::Int(16)));
+            let mut divider = UiNode::new("Divider").with_id(format!("{id}~divider{i}")).prop("indent", PropValue::Float(indent));
+            if let Some(color) = &separator {
+                divider = divider.prop("color", color.clone());
+            }
+            group = group.child(divider);
         }
     }
     let mut out = Vec::new();
@@ -1210,6 +1256,49 @@ mod flutter_widget_lowering_tests {
 
     fn widget(kind: &str, label: &str, props: &[(&str, &str)], children: Vec<LxWidget>) -> LxWidget {
         LxWidget { kind: kind.into(), label: label.into(), props: props.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), children }
+    }
+
+    #[test]
+    fn tooltip_box_and_text_props_style_the_bubble_not_the_child() {
+        let t = UiNode::from_lx_widget(&widget(
+            "Tooltip",
+            "",
+            &[("message", "'Save'"), ("padding", "EdgeInsets.all(8)"), ("height", "32"), ("decoration", "BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(6))"), ("textStyle", "TextStyle(fontSize: 12, color: Colors.white)")],
+            vec![widget("Icon", "save", &[], vec![])],
+        ));
+        assert_eq!(t.props.get("variant"), Some(&PropValue::Str("tooltip".into())));
+        for moved in ["padding", "height", "background", "borderRadius", "fontSize", "color"] {
+            assert!(!t.props.contains_key(moved), "{moved} stays off the layout box");
+        }
+        for kept in ["tooltipPadding", "tooltipHeight", "tooltipBackground", "tooltipBorderRadius", "tooltipFontSize", "tooltipColor"] {
+            assert!(t.props.contains_key(kept), "{kept}");
+        }
+    }
+
+    #[test]
+    fn bottom_app_bar_takes_material_3_defaults_and_its_color() {
+        let bar = UiNode::from_lx_widget(&widget("BottomAppBar", "", &[("color", "Colors.indigo")], vec![]));
+        assert_eq!((bar.kind.as_str(), bar.props.get("height")), ("Row", Some(&PropValue::Int(80))));
+        assert!(matches!(bar.props.get("background"), Some(PropValue::Color(c)) if (c.r, c.g, c.b) != (46, 48, 58)));
+    }
+
+    #[test]
+    fn list_section_separators_take_their_margin_and_colour() {
+        let section = UiNode::from_lx_widget(&widget(
+            "CupertinoListSection",
+            "",
+            &[("dividerMargin", "20"), ("additionalDividerMargin", "10"), ("separatorColor", "Colors.red")],
+            vec![widget("CupertinoListTile", "", &[("title", "Text('a')")], vec![]), widget("CupertinoListTile", "", &[("title", "Text('b')")], vec![])],
+        ));
+        fn find<'a>(n: &'a UiNode, kind: &str) -> Option<&'a UiNode> {
+            if n.kind == kind {
+                return Some(n);
+            }
+            n.children.iter().find_map(|c| find(c, kind))
+        }
+        let divider = find(&section, "Divider").expect("divider");
+        assert_eq!(divider.props.get("indent"), Some(&PropValue::Float(30.0)));
+        assert!(matches!(divider.props.get("color"), Some(PropValue::Color(_))));
     }
 
     #[test]
