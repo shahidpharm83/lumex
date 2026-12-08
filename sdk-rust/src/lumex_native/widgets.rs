@@ -190,12 +190,15 @@ pub fn measure(node: &UiNode, style: &Style, avail_w: f32) -> (f32, f32) {
         "Chip" => {
             let checkmark = on(node, "selected") && text_prop(node.props.get("variant")) == Some("filter") && flag(node, "showCheckmark", true);
             let icon_w = if text_of(node, "icon").is_some() || checkmark { CHIP_ICON + ICON_GAP * 2.0 } else { 0.0 };
-            (text_w + icon_w + CHIP_PAD * 2.0, CHIP_H)
+            let delete_w = if chip_deletable(node) { CHIP_ICON + ICON_GAP * 2.0 } else { 0.0 };
+            let (size, _, _) = slot_text(node, "label", style.font_size, style.weight, None);
+            let text_w = text_size(label_of(node), size).0;
+            (text_w + icon_w + delete_w + CHIP_PAD * 2.0, CHIP_H)
         }
         "Slider" => (SLIDER_W, SLIDER_H),
         "LinearProgressIndicator" => (LINEAR_W, LINEAR_H),
         "ListTile" => (avail_w, tile_height(node)),
-        "AppBar" => (avail_w, APP_BAR_H),
+        "AppBar" => (avail_w, num(node.props.get("toolbarHeight")).filter(|h| *h > 0.0).unwrap_or(APP_BAR_H)),
         "IconButton" => (ICON_BUTTON, ICON_BUTTON),
         "Badge" => {
             let text = count_text(node);
@@ -238,10 +241,16 @@ fn label(pixmap: &mut Pixmap, font: &fontdue::Font, text: &str, x: f32, cy: f32,
 }
 
 /// The first of `keys` that the node sets to a colour (Flutter's per-control colour props).
+/// A chip with a delete button: an `onDeleted` handler (or an explicit `deleteIcon`).
+fn chip_deletable(node: &UiNode) -> bool {
+    handler_of(node, "onDeleted").is_some() || text_of(node, "deleteIcon").is_some()
+}
+
 /// ListTile height: Material 3 one/two/three-line heights, 8px shorter when `dense`.
 pub(crate) fn tile_height(node: &UiNode) -> f32 {
     let base = if on(node, "isThreeLine") { 88.0 } else if text_of(node, "subtitle").is_some() { TILE_SUBTITLE_H } else { TILE_H };
-    if on(node, "dense") { base - 8.0 } else { base }
+    let base = if on(node, "dense") { base - 8.0 } else { base };
+    (base + density(node).1).max(0.0)
 }
 
 pub(crate) fn color_of(node: &UiNode, keys: &[&str]) -> Option<Rgb> {
@@ -357,7 +366,15 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
                 draw_glyph(pixmap, icon, icon_frame, text_color, p.clip);
                 x += CHIP_ICON + ICON_GAP * 2.0;
             }
-            label(pixmap, font, label_of(node), x, cy, style.font_size, style.weight, p.clip, text_color);
+            let (size, weight, label_rgb) = slot_text(node, "label", style.font_size, style.weight, None);
+            let label_color = label_rgb.map(|c| tone(c, d)).unwrap_or(text_color);
+            label(pixmap, font, label_of(node), x, cy, size, weight, p.clip, label_color);
+            if chip_deletable(node) {
+                let icon = text_of(node, "deleteIcon").unwrap_or("cancel");
+                let icon_frame = Frame { x: f.x + f.w - CHIP_PAD - CHIP_ICON, y: cy - CHIP_ICON / 2.0, w: CHIP_ICON, h: CHIP_ICON, depth: f.depth };
+                let color = color_of(node, &["deleteIconColor"]).map(|c| tone(c, d)).unwrap_or(text_color);
+                draw_glyph(pixmap, icon, icon_frame, color, p.clip);
+            }
         }
         "Slider" => {
             let (min, max, value) = slider_range(node);
@@ -412,7 +429,9 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
             let text_color = selected_color.or(color_of(node, &["textColor"])).map(|c| tone(c, d)).unwrap_or(text_color);
             let icon_color = selected_color.or(color_of(node, &["iconColor"])).map(|c| tone(c, d)).unwrap_or(text_color);
             let dense = on(node, "dense");
-            let title_size = if dense { style.font_size.min(13.0) } else { style.font_size };
+            let (title_size, title_weight, title_rgb) = slot_text(node, "title", if dense { style.font_size.min(13.0) } else { style.font_size }, style.weight, None);
+            let title_color = title_rgb.filter(|_| selected_color.is_none()).map(|c| tone(c, d)).unwrap_or(text_color);
+            let (sub_size, sub_weight, sub_rgb) = slot_text(node, "subtitle", if dense { 11.0 } else { 12.0 }, Weight::Regular, None);
             let mut x = f.x + TILE_PAD;
             if let Some(icon) = text_of(node, "leading") {
                 let icon_frame = Frame { x, y: cy - TILE_ICON / 2.0, w: TILE_ICON, h: TILE_ICON, depth: f.depth };
@@ -422,11 +441,11 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
             match text_of(node, "subtitle") {
                 Some(subtitle) => {
                     let gap = if on(node, "isThreeLine") { 14.0 } else { 10.0 };
-                    let sub_color = color_of(node, &["textColor"]).map(|c| tone(c, d)).unwrap_or(tone(palette::ON_SURFACE_MUTED, d));
-                    label(pixmap, font, label_of(node), x, cy - gap + 1.0, title_size, style.weight, p.clip, text_color);
-                    label(pixmap, font, subtitle, x, cy + gap + 1.0, if dense { 11.0 } else { 12.0 }, Weight::Regular, p.clip, sub_color);
+                    let sub_color = sub_rgb.or(color_of(node, &["textColor"])).map(|c| tone(c, d)).unwrap_or(tone(palette::ON_SURFACE_MUTED, d));
+                    label(pixmap, font, label_of(node), x, cy - gap + 1.0, title_size, title_weight, p.clip, title_color);
+                    label(pixmap, font, subtitle, x, cy + gap + 1.0, sub_size, sub_weight, p.clip, sub_color);
                 }
-                None => label(pixmap, font, label_of(node), x, cy, title_size, style.weight, p.clip, text_color),
+                None => label(pixmap, font, label_of(node), x, cy, title_size, title_weight, p.clip, title_color),
             }
             if let Some(icon) = text_of(node, "trailing") {
                 let icon_frame = Frame { x: f.x + f.w - TILE_PAD - TILE_ICON, y: cy - TILE_ICON / 2.0, w: TILE_ICON, h: TILE_ICON, depth: f.depth };
@@ -438,16 +457,24 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
             let top = top_inset_at(f.y);
             let cy = f.y + top + (f.h - top) / 2.0;
             let title = label_of(node);
-            let title_w = text_width(font, title, APP_BAR_TITLE_SIZE);
-            let mut x = f.x + APP_BAR_PAD;
+            let fg = color_of(node, &["foregroundColor"]).map(|c| tone(c, d));
+            let icon_color = fg.unwrap_or(text_color);
+            let (size, weight, title_rgb) = slot_text(node, "title", APP_BAR_TITLE_SIZE, Weight::Medium, None);
+            let title_color = title_rgb.map(|c| tone(c, d)).or(fg).unwrap_or(text_color);
+            let title_w = text_width(font, title, size);
+            // Flutter: the leading widget gets a `leadingWidth` (56) box with its icon centred, and the
+            // title starts `titleSpacing` (16) after it, or from the edge without one.
+            let spacing = num(node.props.get("titleSpacing")).unwrap_or(APP_BAR_PAD);
+            let mut x = f.x + spacing;
             if let Some(icon) = text_of(node, "leading") {
-                let icon_frame = Frame { x, y: cy - TILE_ICON / 2.0, w: TILE_ICON, h: TILE_ICON, depth: f.depth };
-                draw_glyph(pixmap, icon, icon_frame, text_color, p.clip);
-                x += TILE_ICON + TILE_PAD;
+                let lead_w = num(node.props.get("leadingWidth")).unwrap_or(APP_BAR_H);
+                let icon_frame = Frame { x: f.x + (lead_w - TILE_ICON) / 2.0, y: cy - TILE_ICON / 2.0, w: TILE_ICON, h: TILE_ICON, depth: f.depth };
+                draw_glyph(pixmap, icon, icon_frame, icon_color, p.clip);
+                x = f.x + lead_w + spacing;
             }
             // `centerTitle: true` centres the title; otherwise it follows the leading icon.
             let title_x = if on(node, "centerTitle") { f.x + (f.w - title_w) / 2.0 } else { x };
-            label(pixmap, font, title, title_x, cy, APP_BAR_TITLE_SIZE, Weight::Medium, p.clip, text_color);
+            label(pixmap, font, title, title_x, cy, size, weight, p.clip, title_color);
         }
         "IconButton" => {
             let name = if on(node, "isSelected") { text_of(node, "selectedIcon").or(text_of(node, "icon")) } else { text_of(node, "icon") };
@@ -558,6 +585,9 @@ pub fn value_event(placed: &[Placed<'_>], x: f32, y: f32) -> Option<(String, BTr
     }
     let (handler, next) = match node.kind.as_str() {
         "Switch" => (handler_of(node, "onChanged")?, (!on(node, "value")).to_string()),
+        "Chip" if chip_deletable(node) && x >= p.frame.x + p.frame.w - CHIP_PAD - CHIP_ICON - ICON_GAP => {
+            return Some((handler_of(node, "onDeleted")?, BTreeMap::new()));
+        }
         "Chip" => (
             handler_of(node, "onSelected").or_else(|| handler_of(node, "onChanged"))?,
             (!on(node, "selected")).to_string(),
@@ -639,6 +669,27 @@ mod tests {
     }
 
     #[test]
+    fn a_tap_on_a_chips_delete_icon_fires_on_deleted() {
+        let chip = UiNode::new("Chip").with_label("Tag").event("onSelected", "pick").event("onDeleted", "remove");
+        let placed = layout(&chip, 400.0, 300.0);
+        let f = placed.iter().find(|p| p.node.kind == "Chip").expect("chip").frame;
+        let near_end = value_event(&placed, f.x + f.w - 4.0, f.y + f.h / 2.0).map(|(h, _)| h);
+        let on_label = value_event(&placed, f.x + 8.0, f.y + f.h / 2.0).map(|(h, _)| h);
+        assert_eq!((near_end.as_deref(), on_label.as_deref()), (Some("remove"), Some("pick")));
+    }
+
+    #[test]
+    fn scrollable_tabs_are_label_sized_from_the_start_offset() {
+        let tabs = UiNode::new("TabBar").prop("labels", PropValue::Str("One,Two,Three".into())).prop("isScrollable", PropValue::Bool(true));
+        let frame = Frame { x: 0.0, y: 0.0, w: 600.0, h: 48.0, depth: 0 };
+        let cells = navigation::tab_cells(&tabs, frame);
+        assert_eq!(cells[0].0, 52.0);
+        assert!(cells[0].1 < 200.0 && (cells[1].0 - (cells[0].0 + cells[0].1)).abs() < 0.01);
+        let fixed = UiNode::new("TabBar").prop("labels", PropValue::Str("One,Two,Three".into()));
+        assert_eq!(navigation::tab_cells(&fixed, frame)[1], (200.0, 200.0));
+    }
+
+    #[test]
     fn chip_uses_on_selected_and_flips_selection() {
         let chip = UiNode::new("Chip").with_label("Filter").prop("selected", PropValue::Bool(false)).event("onSelected", "toggleFilter");
         assert_eq!(tap_kind(&chip, "Chip", 0.5), Some(("toggleFilter".to_string(), "true".to_string())));
@@ -707,5 +758,7 @@ mod list_tile_tests {
         let three = two.clone().prop("isThreeLine", PropValue::Bool(true));
         let dense = one.clone().prop("dense", PropValue::Bool(true));
         assert_eq!([tile_height(&one), tile_height(&two), tile_height(&three), tile_height(&dense)], [TILE_H, TILE_SUBTITLE_H, 88.0, TILE_H - 8.0]);
+        let compact = one.clone().prop("densityY", PropValue::Float(-2.0));
+        assert_eq!(tile_height(&compact), TILE_H - 8.0);
     }
 }

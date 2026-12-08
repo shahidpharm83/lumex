@@ -186,12 +186,12 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 
 | Widget | Category | Ledger status | Native kind | Required | Optional | Events | Missing (first 8) |
 |---|---|---|---|---|---|---|---|
-| ActionChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 15/26 | 2/3 | labelStyle, deleteIconColor, deleteButtonTooltipMessage, focusNode, autofocus, visualDensity, materialTapTargetSize, shadowColor (+4) |
+| ActionChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
 | ActionListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Actions | gestures_focus_drag_drop | native | Actions | 4/4 | 1/3 | 0/0 | dispatcher, debugLabel |
 | AdaptiveTextSelectionToolbar | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| AlertDialog | dialogs_sheets_progress_ink | native | AlertDialog | 0/0 | 16/27 | 0/0 | iconPadding, titleTextStyle, contentTextStyle, actionsAlignment, actionsOverflowAlignment, actionsOverflowDirection, actionsOverflowButtonSpacing, shadowColor (+3) |
-| AlertDialogAdaptive | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 16/27 | 0/0 | iconPadding, titleTextStyle, contentTextStyle, actionsAlignment, actionsOverflowAlignment, actionsOverflowDirection, actionsOverflowButtonSpacing, shadowColor (+3) |
+| AlertDialog | dialogs_sheets_progress_ink | native | AlertDialog | 0/0 | 17/27 | 0/0 | iconPadding, contentTextStyle, actionsAlignment, actionsOverflowAlignment, actionsOverflowDirection, actionsOverflowButtonSpacing, shadowColor, surfaceTintColor (+2) |
+| AlertDialogAdaptive | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 17/27 | 0/0 | iconPadding, contentTextStyle, actionsAlignment, actionsOverflowAlignment, actionsOverflowDirection, actionsOverflowButtonSpacing, shadowColor, surfaceTintColor (+2) |
 | Align | layout_sizing_positioning | native (alias) | Align | 0/0 | 4/5 | 0/0 | heightFactor |
 | AndroidView | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | AndroidViewSurface | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -209,7 +209,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | AnimatedSlide | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | AnimatedSwitcher | implicit_explicit_animations | native (animation clock) | AnimatedSwitcher | 1/1 | 5/5 | 0/2 | transitionBuilder, layoutBuilder |
 | AnnotatedRegion | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
-| AppBar | app_structure_navigation | native | AppBar | 0/0 | 10/18 | 0/1 | automaticallyImplyLeading, flexibleSpace, scrolledUnderElevation, shadowColor, surfaceTintColor, iconTheme, titleSpacing, toolbarHeight (+1) |
+| AppBar | app_structure_navigation | native | AppBar | 0/0 | 12/18 | 0/1 | automaticallyImplyLeading, flexibleSpace, scrolledUnderElevation, shadowColor, surfaceTintColor, iconTheme, notificationPredicate |
 | AppKitView | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | AspectRatio | layout_sizing_positioning | native (alias) | AspectRatio | 0/1 | 2/2 | 0/0 | aspectRatio |
 | Autocomplete | text_inputs_forms | native | Autocomplete | 0/1 | 1/7 | 1/1 | optionsBuilder, displayStringForOption, fieldViewBuilder, optionsViewBuilder, optionsMaxHeight, optionsViewOpenDirection, initialValue |
@@ -230,11 +230,11 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | CardFilled | cards_lists_chips_data_display | native (alias) | Card | 0/0 | 7/11 | 0/0 | shadowColor, surfaceTintColor, borderOnForeground, semanticContainer |
 | CardOutlined | cards_lists_chips_data_display | native (alias) | Card | 0/0 | 7/11 | 0/0 | shadowColor, surfaceTintColor, borderOnForeground, semanticContainer |
 | Center | layout_sizing_positioning | native (alias) | Center | 0/0 | 4/5 | 0/0 | heightFactor |
-| Checkbox | buttons_selection_controls | native | Checkbox | 1/1 | 11/20 | 1/2 | focusColor, hoverColor, overlayColor, splashRadius, materialTapTargetSize, visualDensity, focusNode, autofocus (+2) |
-| CheckboxListTile | buttons_selection_controls | native (composed) | CheckboxListTile | 1/1 | 11/20 | 1/2 | focusColor, hoverColor, overlayColor, splashRadius, materialTapTargetSize, visualDensity, focusNode, autofocus (+2) |
+| Checkbox | buttons_selection_controls | native | Checkbox | 1/1 | 14/20 | 1/2 | focusColor, splashRadius, materialTapTargetSize, focusNode, autofocus, controlAffinity, onFocusChange |
+| CheckboxListTile | buttons_selection_controls | native (composed) | CheckboxListTile | 1/1 | 14/20 | 1/2 | focusColor, splashRadius, materialTapTargetSize, focusNode, autofocus, controlAffinity, onFocusChange |
 | CheckedModeBanner | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| Chip | cards_lists_chips_data_display | native | Chip | 1/1 | 15/26 | 2/3 | labelStyle, deleteIconColor, deleteButtonTooltipMessage, focusNode, autofocus, visualDensity, materialTapTargetSize, shadowColor (+4) |
-| ChoiceChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 15/26 | 2/3 | labelStyle, deleteIconColor, deleteButtonTooltipMessage, focusNode, autofocus, visualDensity, materialTapTargetSize, shadowColor (+4) |
+| Chip | cards_lists_chips_data_display | native | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
+| ChoiceChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
 | CircleAvatar | cards_lists_chips_data_display | native | CircleAvatar | 0/0 | 5/9 | 0/2 | backgroundImage, foregroundImage, minRadius, maxRadius, onBackgroundImageError, onForegroundImageError |
 | CircularProgressIndicator | dialogs_sheets_progress_ink | native | CircularProgressIndicator | 0/0 | 7/10 | 0/0 | strokeAlign, semanticsValue, strokeCap |
 | CircularProgressIndicatorAdaptive | dialogs_sheets_progress_ink | native (alias) | CircularProgressIndicator | 0/0 | 7/10 | 0/0 | strokeAlign, semanticsValue, strokeCap |
@@ -340,14 +340,14 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | FadeTransition | implicit_explicit_animations | native (alias) | AnimatedOpacity | 4/5 | 4/7 | 0/0 | sizeFactor, axis, axisAlignment, filterQuality |
 | FilledButton | buttons_selection_controls | native (alias) | Button | 1/1 | 3/6 | 3/4 | focusNode, autofocus, statesController, onFocusChange |
 | FilledButtonTonal | buttons_selection_controls | native (alias) | Button | 1/1 | 3/6 | 3/4 | focusNode, autofocus, statesController, onFocusChange |
-| FilterChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 15/26 | 2/3 | labelStyle, deleteIconColor, deleteButtonTooltipMessage, focusNode, autofocus, visualDensity, materialTapTargetSize, shadowColor (+4) |
+| FilterChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
 | Flex | layout_sizing_positioning | native (alias) | Column | 1/1 | 10/10 | 0/0 | - |
 | FlexibleSpaceBar | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | FlexibleSpaceBarSettings | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| FloatingActionButton | buttons_selection_controls | native (alias) | Button | 1/1 | 9/20 | 1/1 | focusColor, hoverColor, splashColor, heroTag, focusElevation, hoverElevation, highlightElevation, disabledElevation (+3) |
-| FloatingActionButtonExtended | buttons_selection_controls | native (alias) | Button | 1/1 | 9/20 | 1/1 | focusColor, hoverColor, splashColor, heroTag, focusElevation, hoverElevation, highlightElevation, disabledElevation (+3) |
-| FloatingActionButtonLarge | buttons_selection_controls | native (alias) | Button | 1/1 | 9/20 | 1/1 | focusColor, hoverColor, splashColor, heroTag, focusElevation, hoverElevation, highlightElevation, disabledElevation (+3) |
-| FloatingActionButtonSmall | buttons_selection_controls | native (alias) | Button | 1/1 | 9/20 | 1/1 | focusColor, hoverColor, splashColor, heroTag, focusElevation, hoverElevation, highlightElevation, disabledElevation (+3) |
+| FloatingActionButton | buttons_selection_controls | native (alias) | Button | 1/1 | 12/20 | 1/1 | focusColor, splashColor, heroTag, focusElevation, hoverElevation, highlightElevation, disabledElevation, autofocus |
+| FloatingActionButtonExtended | buttons_selection_controls | native (alias) | Button | 1/1 | 12/20 | 1/1 | focusColor, splashColor, heroTag, focusElevation, hoverElevation, highlightElevation, disabledElevation, autofocus |
+| FloatingActionButtonLarge | buttons_selection_controls | native (alias) | Button | 1/1 | 12/20 | 1/1 | focusColor, splashColor, heroTag, focusElevation, hoverElevation, highlightElevation, disabledElevation, autofocus |
+| FloatingActionButtonSmall | buttons_selection_controls | native (alias) | Button | 1/1 | 12/20 | 1/1 | focusColor, splashColor, heroTag, focusElevation, hoverElevation, highlightElevation, disabledElevation, autofocus |
 | FocusableActionDetector | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | FormField | text_inputs_forms | native (alias) | TextFormField | 0/0 | 2/5 | 0/3 | initialValue, autovalidateMode, restorationId, builder, onSaved, validator |
 | FractionallySizedBox | layout_sizing_positioning | native (alias) | FractionallySizedBox | 0/0 | 4/5 | 0/0 | heightFactor |
@@ -362,18 +362,18 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | HeroMode | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | HtmlElementView | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Icon | text_typography_images_visual_effects | native | Icon | 1/1 | 5/11 | 0/0 | fill, weight, grade, opticalSize, semanticLabel, applyTextScaling |
-| IconButton | buttons_selection_controls | native | IconButton | 1/1 | 11/20 | 3/4 | visualDensity, splashRadius, focusColor, hoverColor, highlightColor, splashColor, focusNode, autofocus (+2) |
-| IconButtonFilled | buttons_selection_controls | native (alias) | IconButton | 1/1 | 11/20 | 3/4 | visualDensity, splashRadius, focusColor, hoverColor, highlightColor, splashColor, focusNode, autofocus (+2) |
-| IconButtonFilledTonal | buttons_selection_controls | native (alias) | IconButton | 1/1 | 11/20 | 3/4 | visualDensity, splashRadius, focusColor, hoverColor, highlightColor, splashColor, focusNode, autofocus (+2) |
-| IconButtonOutlined | buttons_selection_controls | native (alias) | IconButton | 1/1 | 11/20 | 3/4 | visualDensity, splashRadius, focusColor, hoverColor, highlightColor, splashColor, focusNode, autofocus (+2) |
+| IconButton | buttons_selection_controls | native | IconButton | 1/1 | 13/20 | 3/4 | splashRadius, focusColor, highlightColor, splashColor, focusNode, autofocus, enableFeedback, onFocusChange |
+| IconButtonFilled | buttons_selection_controls | native (alias) | IconButton | 1/1 | 13/20 | 3/4 | splashRadius, focusColor, highlightColor, splashColor, focusNode, autofocus, enableFeedback, onFocusChange |
+| IconButtonFilledTonal | buttons_selection_controls | native (alias) | IconButton | 1/1 | 13/20 | 3/4 | splashRadius, focusColor, highlightColor, splashColor, focusNode, autofocus, enableFeedback, onFocusChange |
+| IconButtonOutlined | buttons_selection_controls | native (alias) | IconButton | 1/1 | 13/20 | 3/4 | splashRadius, focusColor, highlightColor, splashColor, focusNode, autofocus, enableFeedback, onFocusChange |
 | IgnoreBaseline | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
 | Image | text_typography_images_visual_effects | native | Image | 0/1 | 7/16 | 0/3 | image, colorBlendMode, repeat, centerSlice, matchTextDirection, gaplessPlayback, isAntiAlias, filterQuality (+5) |
 | ImageFilter | text_typography_images_visual_effects | native (alias) | Column | 1/1 | 3/3 | 0/0 | - |
 | IndexedSemantics | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
 | IndexedStack | layout_sizing_positioning | native (alias) | IndexedStack | 0/0 | 5/6 | 0/0 | sizing |
-| InkResponse | dialogs_sheets_progress_ink | native (alias) | GestureDetector | 0/0 | 4/18 | 3/10 | focusColor, hoverColor, highlightColor, overlayColor, splashColor, splashFactory, customBorder, enableFeedback (+13) |
-| InkWell | dialogs_sheets_progress_ink | native (alias) | GestureDetector | 0/0 | 4/18 | 3/10 | focusColor, hoverColor, highlightColor, overlayColor, splashColor, splashFactory, customBorder, enableFeedback (+13) |
-| InputChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 15/26 | 2/3 | labelStyle, deleteIconColor, deleteButtonTooltipMessage, focusNode, autofocus, visualDensity, materialTapTargetSize, shadowColor (+4) |
+| InkResponse | dialogs_sheets_progress_ink | native (alias) | GestureDetector | 0/0 | 6/18 | 3/10 | focusColor, highlightColor, splashColor, splashFactory, customBorder, enableFeedback, excludeFromSemantics, focusNode (+11) |
+| InkWell | dialogs_sheets_progress_ink | native (alias) | GestureDetector | 0/0 | 6/18 | 3/10 | focusColor, highlightColor, splashColor, splashFactory, customBorder, enableFeedback, excludeFromSemantics, focusNode (+11) |
+| InputChip | cards_lists_chips_data_display | native (alias) | Chip | 1/1 | 18/26 | 3/3 | deleteButtonTooltipMessage, focusNode, autofocus, materialTapTargetSize, shadowColor, surfaceTintColor, iconTheme, avatarBorder |
 | InputDecorator | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | KeepAlive | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | KeyboardListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -383,7 +383,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | LimitedBox | layout_sizing_positioning | native (alias) | Column | 0/0 | 4/4 | 0/0 | - |
 | LinearProgressIndicator | dialogs_sheets_progress_ink | native | LinearProgressIndicator | 0/0 | 8/9 | 0/0 | semanticsValue |
 | ListBody | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
-| ListTile | cards_lists_chips_data_display | native | ListTile | 0/0 | 17/31 | 2/3 | visualDensity, titleTextStyle, subtitleTextStyle, leadingAndTrailingTextStyle, focusColor, hoverColor, splashColor, focusNode (+7) |
+| ListTile | cards_lists_chips_data_display | native | ListTile | 0/0 | 22/31 | 2/3 | focusColor, splashColor, focusNode, autofocus, enableFeedback, horizontalTitleGap, minVerticalPadding, minLeadingWidth (+2) |
 | ListView | scrolling_lists_grids_slivers | native | ListView | 0/0 | 6/15 | 0/2 | itemCount, controller, primary, physics, shrinkWrap, prototypeItem, cacheExtent, semanticChildCount (+3) |
 | ListWheelScrollView | scrolling_lists_grids_slivers | native (alias) | ListView | 2/2 | 1/10 | 0/1 | controller, physics, diameterRatio, perspective, offAxisFraction, useMagnifier, magnification, overAndUnderCenterOpacity (+2) |
 | Listener | gestures_focus_drag_drop | mapped (layout only) | Column | 0/0 | 2/3 | 3/9 | behavior, onPointerHover, onPointerCancel, onPointerPanZoomStart, onPointerPanZoomUpdate, onPointerPanZoomEnd, onPointerSignal |
@@ -428,10 +428,10 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | PositionedTransition | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | PreferredSize | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | PrimaryScrollController | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| Radio | buttons_selection_controls | native | Radio | 2/2 | 6/15 | 1/2 | toggleable, focusColor, hoverColor, overlayColor, splashRadius, materialTapTargetSize, visualDensity, focusNode (+2) |
+| Radio | buttons_selection_controls | native | Radio | 2/2 | 9/15 | 1/2 | toggleable, focusColor, splashRadius, materialTapTargetSize, focusNode, autofocus, onFocusChange |
 | RadioGroup | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
-| RadioListTile | buttons_selection_controls | native (composed) | RadioListTile | 2/2 | 6/15 | 1/2 | toggleable, focusColor, hoverColor, overlayColor, splashRadius, materialTapTargetSize, visualDensity, focusNode (+2) |
-| RangeSlider | buttons_selection_controls | native | RangeSlider | 0/1 | 6/8 | 1/3 | values, labels, overlayColor, onChangeStart, onChangeEnd |
+| RadioListTile | buttons_selection_controls | native (composed) | RadioListTile | 2/2 | 9/15 | 1/2 | toggleable, focusColor, splashRadius, materialTapTargetSize, focusNode, autofocus, onFocusChange |
+| RangeSlider | buttons_selection_controls | native | RangeSlider | 0/1 | 8/8 | 1/3 | values, onChangeStart, onChangeEnd |
 | RawGestureDetector | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | RawKeyboardListener | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | RawMagnifier | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -457,8 +457,8 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | ScrollConfiguration | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | ScrollNotificationObserver | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Scrollbar | scrolling_lists_grids_slivers | mapped (layout only) | Column | 1/1 | 3/8 | 0/1 | controller, thumbVisibility, trackVisibility, interactive, scrollbarOrientation, notificationPredicate |
-| SearchAnchor | text_inputs_forms | native (alias) | SearchBar | 0/2 | 11/17 | 3/4 | builder, suggestionsBuilder, controller, focusNode, shadowColor, surfaceTintColor, overlayColor, hintStyle (+1) |
-| SearchBar | text_inputs_forms | native | SearchBar | 0/2 | 11/17 | 3/4 | builder, suggestionsBuilder, controller, focusNode, shadowColor, surfaceTintColor, overlayColor, hintStyle (+1) |
+| SearchAnchor | text_inputs_forms | native (alias) | SearchBar | 0/2 | 13/17 | 3/4 | builder, suggestionsBuilder, controller, focusNode, shadowColor, surfaceTintColor, onTapOutside |
+| SearchBar | text_inputs_forms | native | SearchBar | 0/2 | 13/17 | 3/4 | builder, suggestionsBuilder, controller, focusNode, shadowColor, surfaceTintColor, onTapOutside |
 | SegmentedButton | buttons_selection_controls | native | SegmentedButton | 2/2 | 3/6 | 1/1 | multiSelectionEnabled, emptySelectionAllowed, showSelectedIcon |
 | SelectionArea | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | SelectionContainer | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -469,14 +469,14 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | ShortcutRegistrar | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Shortcuts | gestures_focus_drag_drop | mapped (layout only) | Column | 4/4 | 1/3 | 0/0 | dispatcher, debugLabel |
 | ShrinkWrappingViewport | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
-| SimpleDialog | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 11/15 | 0/0 | titleTextStyle, shadowColor, surfaceTintColor, semanticLabel |
+| SimpleDialog | dialogs_sheets_progress_ink | native (alias) | AlertDialog | 0/0 | 12/15 | 0/0 | shadowColor, surfaceTintColor, semanticLabel |
 | SingleChildScrollView | scrolling_lists_grids_slivers | mapped (layout only) | ListView | 0/0 | 6/11 | 0/0 | primary, physics, controller, dragStartBehavior, keyboardDismissBehavior |
 | SizeChangedLayoutNotifier | widgets | native (alias) | Column | 0/0 | 2/2 | 0/0 | - |
 | SizeTransition | implicit_explicit_animations | native (alias) | AnimatedSize | 4/5 | 4/7 | 0/0 | sizeFactor, axis, axisAlignment, filterQuality |
 | SizedBox | layout_sizing_positioning | native (alias) | Column | 0/0 | 4/4 | 0/0 | - |
 | SizedOverflowBox | layout_sizing_positioning | native (alias) | Column | 1/1 | 7/8 | 0/0 | constrainedAxis |
 | SlideTransition | implicit_explicit_animations | native (alias) | Transform | 4/5 | 4/7 | 0/0 | sizeFactor, axis, axisAlignment, filterQuality |
-| Slider | buttons_selection_controls | native | Slider | 1/1 | 10/14 | 1/3 | overlayColor, focusNode, autofocus, allowedInteraction, onChangeStart, onChangeEnd |
+| Slider | buttons_selection_controls | native | Slider | 1/1 | 11/14 | 1/3 | focusNode, autofocus, allowedInteraction, onChangeStart, onChangeEnd |
 | SliverAnimatedOpacity | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | SliverAppBar | app_structure_navigation | native (alias) | AppBar | 0/0 | 7/13 | 0/1 | flexibleSpace, expandedHeight, floating, pinned, snap, stretch, onStretchTrigger |
 | SliverConstrainedCrossAxis | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
@@ -503,7 +503,7 @@ Generated from `public/widget-catalog.json` (Flutter 3.47 API: non-abstract widg
 | StretchingOverscrollIndicator | widgets | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |
 | Switch | buttons_selection_controls | native | Switch | 1/1 | 12/19 | 1/4 | activeThumbImage, inactiveThumbImage, materialTapTargetSize, dragStartBehavior, focusNode, autofocus, controlAffinity, onActiveThumbImageError (+2) |
 | SwitchListTile | buttons_selection_controls | native (composed) | SwitchListTile | 1/1 | 12/19 | 1/4 | activeThumbImage, inactiveThumbImage, materialTapTargetSize, dragStartBehavior, focusNode, autofocus, controlAffinity, onActiveThumbImageError (+2) |
-| TabBar | app_structure_navigation | native | TabBar | 1/1 | 9/16 | 1/1 | controller, isScrollable, indicatorPadding, indicator, labelStyle, unselectedLabelStyle, tabAlignment |
+| TabBar | app_structure_navigation | native | TabBar | 1/1 | 14/16 | 1/1 | controller, indicator |
 | TabBarView | app_structure_navigation | native (alias) | PageView | 1/1 | 2/6 | 0/0 | controller, physics, dragStartBehavior, viewportFraction |
 | TabPageSelector | material | native (alias) | Row | 0/0 | 1/1 | 0/0 | - |
 | TabPageSelectorIndicator | material | native (alias) | Column | 0/0 | 1/1 | 0/0 | - |

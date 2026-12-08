@@ -261,7 +261,7 @@ fn style_of(node: &UiNode) -> Style {
             * number(prop("textScaler")).or_else(|| number(prop("textScaleFactor"))).filter(|s| *s > 0.0).unwrap_or(1.0),
         weight: weight_prop(prop("fontWeight")).unwrap_or(text.map_or(base.weight, |t| t.weight)),
         muted: text.map_or(base.muted, |t| t.muted),
-        radius: length(prop("borderRadius")).unwrap_or_else(|| default_radius(kind, &variant)),
+        radius: length(prop("borderRadius")).unwrap_or_else(|| if variant == "fab" && is_labelled_control(kind) { fab_metrics(node).1 } else { default_radius(kind, &variant) }),
         elevation: length(prop("elevation")).unwrap_or_else(|| default_elevation(kind)),
         border: border_of(node, &variant),
         disabled: matches!(prop("disabled"), Some(PropValue::Bool(true))),
@@ -269,6 +269,17 @@ fn style_of(node: &UiNode) -> Style {
         word_spacing: number(prop("wordSpacing")).unwrap_or(0.0),
         variant,
     }
+}
+
+/// The text style of one text slot (`title`, `subtitle`, `label`, ...): a lowered
+/// `titleTextStyle` gives `titleStyle` (a type-scale name), `titleFontSize`, `titleFontWeight`
+/// and `titleColor`. Unset parts keep `size`, `weight` and `color`.
+pub(crate) fn slot_text(node: &UiNode, slot: &str, size: f32, weight: Weight, color: Option<Rgb>) -> (f32, Weight, Option<Rgb>) {
+    let prop = |part: &str| node.props.get(&format!("{slot}{part}"));
+    let scale = text_prop(prop("Style")).and_then(kit::text_style);
+    let size = number(prop("FontSize")).or(scale.map(|t| t.size)).unwrap_or(size);
+    let weight = weight_prop(prop("FontWeight")).or(scale.map(|t| t.weight)).unwrap_or(weight);
+    (size, weight, rgb(prop("Color")).or(color))
 }
 
 fn text_prop(value: Option<&PropValue>) -> Option<&str> {
@@ -565,11 +576,50 @@ fn wrap_positions(sizes: &[(f32, f32)], max_w: f32, gap: f32) -> (Vec<(f32, f32)
 
 /// Comfortable minimum sizes: buttons are at least a control height tall, icon buttons are square,
 /// and text fields are a little taller than their text.
+/// Material 3 FAB sizes: `regular` 56 (radius 16, icon 24), `small` 40 (12, 24), `large` 96
+/// (28, 36), and `extended`, 56 tall with a label (16, 24).
+const FAB_EXTENDED_MIN_W: f32 = 80.0;
+
+fn fab_size(node: &UiNode) -> &str {
+    text_prop(node.props.get("fabSize")).unwrap_or("regular")
+}
+
+/// (side, corner radius, icon size) of a FAB.
+fn fab_metrics(node: &UiNode) -> (f32, f32, f32) {
+    match fab_size(node) {
+        "small" => (40.0, 12.0, 24.0),
+        "large" => (96.0, 28.0, 36.0),
+        _ => (FAB_H, 16.0, 24.0),
+    }
+}
+
+/// The glyph size of a button's `icon`.
+fn button_glyph(node: &UiNode, variant: &str) -> f32 {
+    match variant {
+        "icon" => 18.0,
+        "fab" => fab_metrics(node).2,
+        _ => ICON_SIZE,
+    }
+}
+
+/// `visualDensity` as Flutter's base size adjustment in px (4 per density unit): (dx, dy).
+pub(crate) fn density(node: &UiNode) -> (f32, f32) {
+    let unit = |key: &str| number(node.props.get(key)).unwrap_or(0.0).clamp(-4.0, 4.0) * 4.0;
+    (unit("densityX"), unit("densityY"))
+}
+
 fn control_min(node: &UiNode, style: &Style, w: f32, h: f32) -> (f32, f32) {
     match node.kind.as_str() {
         "Button" | "DropdownButton" if style.variant == "icon" => (BUTTON_H, BUTTON_H),
-        "Button" | "DropdownButton" if style.variant == "fab" => (w.max(FAB_H), h.max(FAB_H)),
-        "Button" | "DropdownButton" => (w, h.max(BUTTON_H)),
+        "Button" | "DropdownButton" if style.variant == "fab" => {
+            let (side, _, _) = fab_metrics(node);
+            if fab_size(node) == "extended" {
+                (w.max(FAB_EXTENDED_MIN_W), h.max(side))
+            } else {
+                (w.max(side), h.max(side))
+            }
+        }
+        "Button" | "DropdownButton" => (w, (h.max(BUTTON_H) + density(node).1).max(0.0)),
         "TextField" => (w, h.max(FIELD_H)),
         _ => (w, h),
     }
@@ -621,7 +671,7 @@ fn measure(node: &UiNode, avail_w: f32) -> (f32, f32) {
         // An `icon` prop draws its glyph before the label, with a gap of two icon gaps.
         let (prop_w, prop_h) = match text_prop(node.props.get("icon")) {
             Some(_) => {
-                let glyph = if style.variant == "icon" { 18.0 } else { ICON_SIZE };
+                let glyph = button_glyph(node, style.variant.as_str());
                 (glyph + ICON_GAP * 2.0, glyph)
             }
             None => (0.0, 0.0),
@@ -1348,7 +1398,12 @@ fn cross_alignment(parent: &UiNode, child: &UiNode) -> CrossAlign {
         .filter(|v| *v != "auto")
         .or_else(|| text_prop(parent.props.get("crossAxisAlignment")))
         .or_else(|| text_prop(parent.props.get("alignItems")));
-    let Some(raw) = raw else { return CrossAlign::Stretch };
+    let Some(raw) = raw else {
+        // A FAB is a fixed-size control: under the Lumex stretch default it keeps its size and sits
+        // centred, as it would under Flutter's own default.
+        let fab = child.kind == "Button" && text_prop(child.props.get("variant")) == Some("fab");
+        return if fab { CrossAlign::Center } else { CrossAlign::Stretch };
+    };
     match raw.rsplit('.').next().unwrap_or(raw).to_ascii_lowercase().as_str() {
         "start" | "flex-start" | "self-start" | "left" | "top" => CrossAlign::Start,
         "end" | "flex-end" | "self-end" | "right" | "bottom" => CrossAlign::End,
@@ -1834,7 +1889,12 @@ fn paint_items(pixmap: &mut Pixmap, placed: &[Placed<'_>], state: &PaintState) {
             kit::fill_rounded(pixmap, bounds, style.radius, color, 255, clip);
         }
         if hovered {
-            kit::fill_rounded(pixmap, bounds, style.radius, (255, 255, 255), HOVER_ALPHA, clip);
+            // `hoverColor` (with its own alpha) replaces the default white wash.
+            let (tint, alpha) = match p.node.props.get("hoverColor").or(p.node.props.get("overlayColor")) {
+                Some(PropValue::Color(c)) => ((c.r, c.g, c.b), c.a),
+                other => rgb(other).map_or(((255, 255, 255), HOVER_ALPHA), |c| (c, HOVER_ALPHA)),
+            };
+            kit::fill_rounded(pixmap, bounds, style.radius, tint, alpha, clip);
         }
         if let Some((color, width)) = style.border {
             kit::stroke_rounded(pixmap, bounds, style.radius, width, color, clip);
@@ -1999,7 +2059,7 @@ fn paint_leaf_content(pixmap: &mut Pixmap, font: &fontdue::Font, p: &Placed<'_>)
             // Icons from child nodes take their own space before the label.
             let children_w: f32 = p.node.children.iter().map(|_| ICON_SIZE + ICON_GAP).sum();
             let glyph = text_prop(p.node.props.get("icon"));
-            let glyph_px = if style.variant == "icon" { 18.0 } else { ICON_SIZE };
+            let glyph_px = button_glyph(p.node, style.variant.as_str());
             let glyph_w = if glyph.is_some() { glyph_px } else { 0.0 };
             let gap = if glyph.is_some() && !text.is_empty() { ICON_GAP * 2.0 } else { 0.0 };
             let text_w = if text.is_empty() { 0.0 } else { text_width(font, text, style.font_size) };
@@ -5898,6 +5958,15 @@ mod flex_alignment_tests {
         let natural = measure(&text("APP"), 200.0).1;
         assert!((badge.h - natural).abs() < 0.01, "not stretched");
         assert!((badge.y - (60.0 - natural) / 2.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_fab_keeps_its_size_under_the_stretch_default() {
+        let fab = UiNode::new("Button").prop("variant", str("fab")).prop("icon", str("add")).with_label("");
+        let root = flex("Row").prop("height", PropValue::Int(120)).child(fab);
+        let placed = layout(&root, 300.0, 120.0);
+        let f = placed.iter().find(|p| p.node.kind == "Button").expect("fab").frame;
+        assert!((f.h - FAB_H).abs() < 0.01 && (f.y - (120.0 - FAB_H) / 2.0).abs() < 0.01, "{f:?}");
     }
 
     #[test]

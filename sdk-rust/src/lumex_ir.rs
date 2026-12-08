@@ -201,6 +201,17 @@ impl UiNode {
                 }
             }
         }
+        // A FAB's size: the named constructor (`.small`, `.large`, `.extended`) or `mini: true`.
+        if written.starts_with("FloatingActionButton") {
+            let size = match written.as_str() {
+                "FloatingActionButtonSmall" => "small",
+                "FloatingActionButtonLarge" => "large",
+                "FloatingActionButtonExtended" => "extended",
+                _ if matches!(props.get("mini"), Some(PropValue::Bool(true))) => "small",
+                _ => "regular",
+            };
+            props.entry("fabSize".to_string()).or_insert(PropValue::Str(size.into()));
+        }
         // A FAB's lone icon child is its icon, drawn in the button's foreground colour.
         if written.starts_with("FloatingActionButton") {
             if let [only] = lx_children.as_mut_slice() {
@@ -210,6 +221,11 @@ impl UiNode {
             }
         }
         flutter::lift_label(&kind, &mut label, &mut props, &mut lx_children);
+        // `FloatingActionButton.extended(isExtended: false)` shows only its icon.
+        if written == "FloatingActionButtonExtended" && matches!(props.get("isExtended"), Some(PropValue::Bool(false))) {
+            label.clear();
+            props.insert("fabSize".to_string(), PropValue::Str("regular".into()));
+        }
         // A TextField with Flutter's InputDecoration parts (label, helper or error text, icons,
         // masking, a counter) is drawn by the field that has them.
         let decorated = ["labelText", "helperText", "errorText", "prefixIcon", "suffixIcon", "obscureText", "maxLength"].iter().any(|k| props.contains_key(*k));
@@ -1194,6 +1210,16 @@ mod flutter_widget_lowering_tests {
 
     fn widget(kind: &str, label: &str, props: &[(&str, &str)], children: Vec<LxWidget>) -> LxWidget {
         LxWidget { kind: kind.into(), label: label.into(), props: props.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), children }
+    }
+
+    #[test]
+    fn fab_constructors_and_mini_set_the_fab_size() {
+        let size = |kind: &str, props: &[(&str, &str)]| UiNode::from_lx_widget(&widget(kind, "", props, vec![])).props.get("fabSize").cloned();
+        assert_eq!(size("FloatingActionButton.small", &[]), Some(PropValue::Str("small".into())));
+        assert_eq!(size("FloatingActionButton.large", &[]), Some(PropValue::Str("large".into())));
+        assert_eq!(size("FloatingActionButton", &[("mini", "true")]), Some(PropValue::Str("small".into())));
+        let ext = UiNode::from_lx_widget(&widget("FloatingActionButton.extended", "", &[("label", "Text('New')"), ("isExtended", "false")], vec![]));
+        assert_eq!((ext.label.as_str(), ext.props.get("fabSize")), ("", Some(&PropValue::Str("regular".into()))));
     }
 
     #[test]

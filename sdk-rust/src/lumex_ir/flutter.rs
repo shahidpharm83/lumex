@@ -665,6 +665,21 @@ pub(super) fn normalize(kind: &str, props: &mut BTreeMap<String, PropValue>) {
                     }
                 }
             }
+            "visualDensity" => {
+                let (x, y) = match enum_member(&raw) {
+                    Some("compact") => (-2.0, -2.0),
+                    Some("comfortable") => (-1.0, -1.0),
+                    Some("standard") => (0.0, 0.0),
+                    Some("adaptivePlatformDensity") => (0.0, 0.0),
+                    _ => match call(&raw) {
+                        Some(c) if c.name == "VisualDensity" => (c.num("horizontal").unwrap_or(0.0), c.num("vertical").unwrap_or(0.0)),
+                        _ => continue,
+                    },
+                };
+                set(props, "densityX", PropValue::Float(x));
+                set(props, "densityY", PropValue::Float(y));
+                props.remove(&key);
+            }
             "colorFilter" => {
                 if color_filter(&raw, props) {
                     props.remove(&key);
@@ -693,6 +708,13 @@ pub(super) fn normalize(kind: &str, props: &mut BTreeMap<String, PropValue>) {
                     }
                 } else if call(&raw).is_some() && styled(&raw, props) {
                     props.remove(&key);
+                }
+            }
+            _ if slot_style_prefix(&key).is_some() => {
+                if let Some(prefix) = slot_style_prefix(&key) {
+                    if slot_style(prefix, &raw, props) {
+                        props.remove(&key);
+                    }
                 }
             }
             "shape" => {
@@ -1102,6 +1124,43 @@ fn styled(raw: &str, props: &mut BTreeMap<String, PropValue>) -> bool {
     false
 }
 
+/// Props holding the text style of one text slot of a widget, and the prefix their lowered
+/// values take: `titleTextStyle: TextStyle(fontSize: 18)` becomes `titleFontSize: 18`.
+fn slot_style_prefix(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "titleTextStyle" => "title",
+        "subtitleTextStyle" => "subtitle",
+        "leadingAndTrailingTextStyle" => "leadingAndTrailing",
+        "labelStyle" => "label",
+        "unselectedLabelStyle" => "unselectedLabel",
+        "toolbarTextStyle" => "toolbar",
+        "hintStyle" => "hint",
+        "helperStyle" => "helper",
+        "errorStyle" => "error",
+        "counterStyle" => "counter",
+        "floatingLabelStyle" => "floatingLabel",
+        "selectedLabelStyle" => "selectedLabel",
+        "headerStyle" => "header",
+        "dayStyle" => "day",
+        _ => return None,
+    })
+}
+
+/// Lowers a slot's `TextStyle(...)` (or `textTheme.x`) under `prefix`: `{prefix}FontSize`,
+/// `{prefix}FontWeight`, `{prefix}Color`, `{prefix}Style` (a type-scale name), and so on.
+fn slot_style(prefix: &str, raw: &str, props: &mut BTreeMap<String, PropValue>) -> bool {
+    let mut inner = BTreeMap::new();
+    if !styled(raw, &mut inner) {
+        return false;
+    }
+    for (key, value) in inner {
+        let mut chars = key.chars();
+        let Some(first) = chars.next() else { continue };
+        set(props, &format!("{prefix}{}{}", first.to_ascii_uppercase(), chars.as_str()), value);
+    }
+    true
+}
+
 fn text_style(c: &Call, props: &mut BTreeMap<String, PropValue>) {
     for (key, value) in &c.named {
         let value = value.trim();
@@ -1376,6 +1435,24 @@ mod tests {
         assert!(rgb(props.get("borderColor")).is_some());
         assert_eq!(props.get("elevation"), Some(&PropValue::Float(4.0)));
         assert!(!props.contains_key("decoration"));
+    }
+
+    #[test]
+    fn slot_text_styles_lower_under_their_slot_prefix() {
+        let props = normalized("ListTile", &[("titleTextStyle", "TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.red)"), ("subtitleTextStyle", "Theme.of(context).textTheme.bodySmall")]);
+        assert!(matches!(props.get("titleFontSize"), Some(PropValue::Float(v)) if *v == 18.0) || props.get("titleFontSize") == Some(&PropValue::Int(18)));
+        assert!(matches!(props.get("titleColor"), Some(PropValue::Color(_))));
+        assert_eq!(props.get("titleFontWeight"), Some(&PropValue::Str("w600".into())));
+        assert_eq!(props.get("subtitleStyle"), Some(&PropValue::Str("bodySmall".into())));
+        assert!(!props.contains_key("titleTextStyle") && !props.contains_key("subtitleTextStyle"));
+    }
+
+    #[test]
+    fn visual_density_lowers_to_density_units() {
+        let compact = normalized("ListTile", &[("visualDensity", "VisualDensity.compact")]);
+        assert_eq!((compact.get("densityX"), compact.get("densityY")), (Some(&PropValue::Float(-2.0)), Some(&PropValue::Float(-2.0))));
+        let custom = normalized("ListTile", &[("visualDensity", "VisualDensity(horizontal: 0, vertical: -4)")]);
+        assert_eq!(custom.get("densityY"), Some(&PropValue::Float(-4.0)));
     }
 
     #[test]
