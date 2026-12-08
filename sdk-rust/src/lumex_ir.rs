@@ -153,11 +153,19 @@ impl UiNode {
     }
 
     fn from_lx_at(w: &LxWidget, path: &str) -> UiNode {
+        // Flutter-style inline widgets (`appBar: AppBar(...)`, `child: Text('x')`) become children.
+        let inlined = flutter::inline_slots(w);
+        let w = inlined.as_ref().unwrap_or(w);
         let mut props: BTreeMap<String, PropValue> = BTreeMap::new();
         let mut events: BTreeMap<String, EventBinding> = BTreeMap::new();
         for (key, raw) in &w.props {
             if is_event_key(key) {
                 events.insert(key.clone(), EventBinding::new(raw.clone()));
+            } else if matches!(key.as_str(), "bindings" | "shortcuts") && raw.trim().starts_with('{') {
+                // Keyboard shortcuts: `{SingleActivator(LogicalKeyboardKey.keyS, control: true): save}`.
+                if let Some(map) = flutter::shortcut_map(raw) {
+                    props.insert(key.clone(), map);
+                }
             } else {
                 let value = match parse_prop_value(raw) {
                     PropValue::Str(s) => PropValue::Str(unescape_string_literal(&s)),
@@ -180,6 +188,27 @@ impl UiNode {
         // node's label and icon, which is where the native widgets draw them from.
         let mut label = w.label.clone();
         let mut lx_children = w.children.clone();
+        // Slots whose Cupertino names differ from the Material scaffold's.
+        let renames: &[(&str, &str)] = match written.as_str() {
+            "CupertinoTabScaffold" => &[("tabBar", "bottomNavigationBar")],
+            "CupertinoPageScaffold" => &[("navigationBar", "appBar"), ("child", "body")],
+            _ => &[],
+        };
+        for child in &mut lx_children {
+            if let Some(slot) = child.props.get("slot").cloned() {
+                if let Some((_, to)) = renames.iter().find(|(from, _)| *from == slot) {
+                    child.props.insert("slot".to_string(), to.to_string());
+                }
+            }
+        }
+        // A FAB's lone icon child is its icon, drawn in the button's foreground colour.
+        if written.starts_with("FloatingActionButton") {
+            if let [only] = lx_children.as_mut_slice() {
+                if only.kind == "Icon" && !only.props.contains_key("slot") {
+                    only.props.insert("slot".to_string(), "icon".to_string());
+                }
+            }
+        }
         flutter::lift_label(&kind, &mut label, &mut props, &mut lx_children);
         // A TextField with Flutter's InputDecoration parts (label, helper or error text, icons,
         // masking, a counter) is drawn by the field that has them.
@@ -209,7 +238,7 @@ impl UiNode {
             .map(|(i, c)| UiNode::from_lx_at(c, &format!("{path}.{i}")))
             .collect();
         // A ListView's `itemExtent` gives every item that length along the scroll direction.
-        if kind == "ListView" {
+        if kind == "ListView" || written == "SliverFixedExtentList" {
             if let Some(extent) = props.get("itemExtent").filter(|v| matches!(v, PropValue::Int(_) | PropValue::Float(_))).cloned() {
                 let horizontal = matches!(props.get("scrollDirection"), Some(PropValue::Str(d)) if d == "horizontal");
                 let axis = if horizontal { "width" } else { "height" };
@@ -217,6 +246,35 @@ impl UiNode {
                     child.props.entry(axis.to_string()).or_insert_with(|| extent.clone());
                 }
             }
+        }
+        // A SliverFillRemaining takes the rest of its scroll view.
+        if written == "SliverFillRemaining" {
+            props.entry("expand".to_string()).or_insert(PropValue::Bool(true));
+        }
+        if matches!(written.as_str(), "CupertinoListSection" | "CupertinoListSectionInsetGrouped" | "CupertinoFormSection" | "CupertinoFormSectionInsetGrouped") {
+            children = list_section(&written, &id, &mut props, children);
+        }
+        // A Container's `transform` turns the whole box (decoration included) but not its margin, so
+        // the box goes inside a `Transform` that takes over its place in the parent.
+        let transformed = ["angle", "translateX", "translateY", "scaleX", "scaleY"].iter().any(|k| props.contains_key(*k));
+        if transformed && matches!(written.as_str(), "Container" | "AnimatedContainer") {
+            let mut outer: BTreeMap<String, PropValue> = BTreeMap::new();
+            for key in ["angle", "translateX", "translateY", "scaleX", "scaleY"] {
+                if let Some(v) = props.remove(key) {
+                    outer.insert(key.to_string(), v);
+                }
+            }
+            if let Some(origin) = props.remove("transformAlignment") {
+                outer.insert("alignment".to_string(), origin);
+            }
+            for key in ["margin", "slot", "flex", "fit", "expand", "visible", "showAbove", "showBelow"] {
+                if let Some(v) = props.remove(key) {
+                    outer.insert(key.to_string(), v);
+                }
+            }
+            outer.insert("variant".to_string(), PropValue::Str("default".into()));
+            let inner = UiNode { kind, id: format!("{id}~box"), label, props, events, children, child_slots: BTreeMap::new(), platform_overrides: BTreeMap::new() };
+            return UiNode { kind: "Transform".to_string(), id, label: String::new(), props: outer, events: BTreeMap::new(), children: vec![inner], child_slots: BTreeMap::new(), platform_overrides: BTreeMap::new() };
         }
         UiNode {
             kind,
@@ -735,6 +793,16 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
         // A plain column whose `textDirection` its descendants inherit (see `apply_themes`).
         "Directionality" => ("Column", "directionality"),
         "ElevatedButton" => ("Button", "default"),
+        // Transitions with a fixed value transform their child like `Transform` does.
+        "ScaleTransition" | "RotationTransition" | "SlideTransition" => ("Transform", "default"),
+        // Columns with behaviour the native renderer adds on top (see `lumex_native`): the chosen
+        // child of a cross-fade, pointer and hover callbacks, keyboard shortcuts, scrollbar looks.
+        "AnimatedCrossFade" => ("Column", "crossFade"),
+        "Listener" => ("Column", "listener"),
+        "MouseRegion" => ("Column", "mouseRegion"),
+        "Shortcuts" | "CallbackShortcuts" => ("Column", "shortcuts"),
+        "Scrollbar" | "CupertinoScrollbar" | "RawScrollbar" => ("Column", "scrollbar"),
+        "CupertinoTabScaffold" => ("Scaffold", "default"),
         // Lumex's own input widgets: a search field is a search bar, a rich editor a multi-line field.
         "SearchField" => ("SearchBar", "default"),
         "RichEditor" => ("TextArea", "default"),
@@ -762,12 +830,12 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
         "SingleChildScrollView" | "CustomScrollView" | "NestedScrollView" => ("ListView", "default"),
         "SliverList" | "SliverFixedExtentList" | "SliverPrototypeExtentList" | "SliverToBoxAdapter" | "SliverPadding" => ("Column", "default"),
         "SliverPersistentHeader" | "SliverFillRemaining" | "SliverFillViewport" => ("Column", "default"),
-        "Scrollbar" | "NotificationListener" | "Listener" | "MouseRegion" => ("Column", "default"),
+        "NotificationListener" => ("Column", "default"),
         "GestureDetector" => ("GestureDetector", "default"),
         "IgnorePointer" => ("IgnorePointer", "default"),
         "AbsorbPointer" => ("AbsorbPointer", "default"),
         "Focus" | "FocusTraversalGroup" | "FocusTraversalOrder" => ("Column", "default"),
-        "Shortcuts" | "CallbackShortcuts" | "Semantics" | "MergeSemantics" | "ExcludeSemantics" | "RepaintBoundary" => ("Column", "default"),
+        "Semantics" | "MergeSemantics" | "ExcludeSemantics" | "RepaintBoundary" => ("Column", "default"),
         "FutureBuilder" | "StreamBuilder" | "ValueListenableBuilder" | "ListenableBuilder" | "AnimatedBuilder" => ("Column", "default"),
         "Overlay" | "OverlayPortal" => ("Column", "default"),
         // Animated widgets show their end state at once; no tween runs yet.
@@ -814,13 +882,13 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
         "CupertinoActionSheetAction" | "CupertinoContextMenuAction" | "CupertinoDialogAction" | "SnackBarAction" => ("Button", "text"),
         // Scopes, controllers and transitions with no input of their own show their children in a Column.
         "FocusScope" | "PopScope" | "WillPopScope" | "MetaData" | "PhysicalShape" | "DefaultTabController" | "DrawerController" | "HeroControllerScope" | "Localizations" | "PrimaryScrollController" | "RestorationScope" | "RootRestorationScope" | "UnmanagedRestorationScope" | "SelectionRegistrarScope" | "SharedAppData" | "FlexibleSpaceBarSettings" | "MenuAcceleratorCallbackBinding" | "DefaultSelectionStyle" => ("Column", "default"),
-        "ScaleTransition" | "RotationTransition" | "SlideTransition" | "MatrixTransition" | "PositionedTransition" | "RelativePositionedTransition" | "DefaultTextStyleTransition" | "CupertinoPageTransition" | "CupertinoFullscreenDialogTransition" | "CupertinoSheetTransition" | "SliverFadeTransition" | "DecoratedBoxTransition" => ("Column", "default"),
+        "MatrixTransition" | "PositionedTransition" | "RelativePositionedTransition" | "DefaultTextStyleTransition" | "CupertinoPageTransition" | "CupertinoFullscreenDialogTransition" | "CupertinoSheetTransition" | "SliverFadeTransition" | "DecoratedBoxTransition" => ("Column", "default"),
         // Transitions drive their child from an animated value; here that value is the matching native animated widget.
         "FadeTransition" => ("AnimatedOpacity", "default"),
         "SizeTransition" => ("AnimatedSize", "default"),
         "AlignTransition" => ("AnimatedAlign", "default"),
         // Pass-through wrappers: their children show in a Column, with no behaviour of their own.
-        "Preview" | "MaterialUiCompatibilityBridge" | "FlViewRenderer" | "ActionListener" | "AdaptiveTextSelectionToolbar" | "AndroidViewSurface" | "AnimatedModalBarrier" | "AnimatedPhysicalModel" | "AnimatedPositionedDirectional" | "AnimatedRotation" | "AnimatedScale" | "AnimatedSlide" | "AnnotatedRegion" | "AppKitView" | "AutofillGroup" | "AutomaticKeepAlive" | "BackButtonListener" | "BlockSemantics" | "CompositedTransformFollower" | "CompositedTransformTarget" | "ConstraintsTransformBox" | "CupertinoAdaptiveTextSelectionToolbar" | "CupertinoDesktopTextSelectionToolbar" | "CupertinoDesktopTextSelectionToolbarButton" | "CupertinoListTileChevron" | "CupertinoMagnifier" | "CupertinoNavigationBarBackButton" | "CupertinoPickerDefaultSelectionOverlay" | "CupertinoSpellCheckSuggestionsToolbar" | "CupertinoTextMagnifier" | "CupertinoTextSelectionToolbar" | "CupertinoTextSelectionToolbarButton" | "CupertinoUserInterfaceLevel" | "DecoratedSliver" | "DefaultAssetBundle" | "DefaultTextEditingShortcuts" | "DefaultTextHeightBehavior" | "DesktopTextSelectionToolbar" | "DesktopTextSelectionToolbarButton" | "DisplayFeatureSubScreen" | "DraggableScrollableActuator" | "DraggableScrollableSheet" | "DualTransitionBuilder" | "ExcludeFocus" | "ExcludeFocusTraversal" | "FocusableActionDetector" | "GlowingOverscrollIndicator" | "GridPaper" | "GridTileBar" | "HeroMode" | "IgnoreBaseline" | "IndexedSemantics" | "InputDecorator" | "KeepAlive" | "KeyboardListener" | "LayoutId" | "LicensePage" | "LookupBoundary" | "Magnifier" | "MergeableMaterial" | "ModalBarrier" | "NavigatorPopHandler" | "PageStorage" | "PerformanceOverlay" | "PhysicalModel" | "PlatformMenuBar" | "PlatformSelectableRegionContextMenu" | "PlatformViewLink" | "PlatformViewSurface" | "RawGestureDetector" | "RawKeyboardListener" | "RawMagnifier" | "RawScrollbar" | "RenderObjectToWidgetAdapter" | "ReorderableDelayedDragStartListener" | "ReorderableDragStartListener" | "RootWidget" | "Router" | "ScrollConfiguration" | "ScrollNotificationObserver" | "SemanticsDebugger" | "ShortcutRegistrar" | "SizeChangedLayoutNotifier" | "SliverAnimatedOpacity" | "SliverConstrainedCrossAxis" | "SliverCrossAxisExpanded" | "SliverLayoutBuilder" | "SliverOverlapAbsorber" | "SliverOverlapInjector" | "SnapshotWidget" | "SpellCheckSuggestionsToolbar" | "StretchingOverscrollIndicator" | "TableCell" | "TableRowInkWell" | "TapRegion" | "TapRegionSurface" | "TextFieldTapRegion" | "TextMagnifier" | "TextSelectionGestureDetector" | "TextSelectionToolbar" | "TextSelectionToolbarTextButton" | "TickerMode" | "TooltipVisibility" | "TwoDimensionalScrollable" | "UndoHistory" | "View" | "ViewAnchor" | "ViewCollection" | "WidgetInspector" | "WidgetToRenderBoxAdapter" | "WidgetsApp" | "TreeSliver" | "ClipRSuperellipse" | "Expansible" | "RadioGroup" | "DeviceOrientationBuilder" | "RepeatingAnimationBuilder" | "CupertinoFocusHalo" | "SensitiveContent" => ("Column", "default"),
+        "Preview" | "MaterialUiCompatibilityBridge" | "FlViewRenderer" | "ActionListener" | "AdaptiveTextSelectionToolbar" | "AndroidViewSurface" | "AnimatedModalBarrier" | "AnimatedPhysicalModel" | "AnimatedPositionedDirectional" | "AnimatedRotation" | "AnimatedScale" | "AnimatedSlide" | "AnnotatedRegion" | "AppKitView" | "AutofillGroup" | "AutomaticKeepAlive" | "BackButtonListener" | "BlockSemantics" | "CompositedTransformFollower" | "CompositedTransformTarget" | "ConstraintsTransformBox" | "CupertinoAdaptiveTextSelectionToolbar" | "CupertinoDesktopTextSelectionToolbar" | "CupertinoDesktopTextSelectionToolbarButton" | "CupertinoListTileChevron" | "CupertinoMagnifier" | "CupertinoNavigationBarBackButton" | "CupertinoPickerDefaultSelectionOverlay" | "CupertinoSpellCheckSuggestionsToolbar" | "CupertinoTextMagnifier" | "CupertinoTextSelectionToolbar" | "CupertinoTextSelectionToolbarButton" | "CupertinoUserInterfaceLevel" | "DecoratedSliver" | "DefaultAssetBundle" | "DefaultTextEditingShortcuts" | "DefaultTextHeightBehavior" | "DesktopTextSelectionToolbar" | "DesktopTextSelectionToolbarButton" | "DisplayFeatureSubScreen" | "DraggableScrollableActuator" | "DraggableScrollableSheet" | "DualTransitionBuilder" | "ExcludeFocus" | "ExcludeFocusTraversal" | "FocusableActionDetector" | "GlowingOverscrollIndicator" | "GridPaper" | "GridTileBar" | "HeroMode" | "IgnoreBaseline" | "IndexedSemantics" | "InputDecorator" | "KeepAlive" | "KeyboardListener" | "LayoutId" | "LicensePage" | "LookupBoundary" | "Magnifier" | "MergeableMaterial" | "ModalBarrier" | "NavigatorPopHandler" | "PageStorage" | "PerformanceOverlay" | "PhysicalModel" | "PlatformMenuBar" | "PlatformSelectableRegionContextMenu" | "PlatformViewLink" | "PlatformViewSurface" | "RawGestureDetector" | "RawKeyboardListener" | "RawMagnifier" | "RenderObjectToWidgetAdapter" | "ReorderableDelayedDragStartListener" | "ReorderableDragStartListener" | "RootWidget" | "Router" | "ScrollConfiguration" | "ScrollNotificationObserver" | "SemanticsDebugger" | "ShortcutRegistrar" | "SizeChangedLayoutNotifier" | "SliverAnimatedOpacity" | "SliverConstrainedCrossAxis" | "SliverCrossAxisExpanded" | "SliverLayoutBuilder" | "SliverOverlapAbsorber" | "SliverOverlapInjector" | "SnapshotWidget" | "SpellCheckSuggestionsToolbar" | "StretchingOverscrollIndicator" | "TableCell" | "TableRowInkWell" | "TapRegion" | "TapRegionSurface" | "TextFieldTapRegion" | "TextMagnifier" | "TextSelectionGestureDetector" | "TextSelectionToolbar" | "TextSelectionToolbarTextButton" | "TickerMode" | "TooltipVisibility" | "TwoDimensionalScrollable" | "UndoHistory" | "View" | "ViewAnchor" | "ViewCollection" | "WidgetInspector" | "WidgetToRenderBoxAdapter" | "WidgetsApp" | "TreeSliver" | "ClipRSuperellipse" | "Expansible" | "RadioGroup" | "DeviceOrientationBuilder" | "RepeatingAnimationBuilder" | "CupertinoFocusHalo" | "SensitiveContent" => ("Column", "default"),
         "AnimatedFractionallySizedBox" => ("FractionallySizedBox", "default"),
         "ErrorWidget" | "MenuAcceleratorLabel" => ("Text", "default"),
         "FractionalTranslation" => ("Transform", "default"),
@@ -834,7 +902,12 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
         "Flex" => ("Column", "default"),
         "UnconstrainedBox" | "IntrinsicWidth" | "IntrinsicHeight" | "Flow" | "CustomSingleChildLayout" | "CustomMultiChildLayout" | "LayoutBuilder" | "OrientationBuilder" => ("Column", "default"),
         "SliverSafeArea" | "MediaQuery" | "Form" | "MaterialApp" | "Navigator" | "DecoratedBox" | "ColoredBox" | "Builder" | "StatefulBuilder" | "KeyedSubtree" | "Title" | "Placeholder" => ("Column", "default"),
-        "ClipRect" | "ClipRRect" | "ClipOval" | "ClipPath" | "BackdropFilter" | "ImageFilter" | "CustomPaint" | "ShaderMask" | "ColorFiltered" | "ImageFiltered" | "AnimatedCrossFade" => ("Column", "default"),
+        "ClipRect" | "ClipRRect" | "ClipOval" | "ClipPath" | "ImageFilter" | "CustomPaint" => ("Column", "default"),
+        // Paint effects: laid out as a Column, the renderer filters what the subtree paints.
+        "ColorFiltered" => ("Column", "colorFilter"),
+        "ImageFiltered" => ("Column", "imageFilter"),
+        "BackdropFilter" => ("Column", "backdropFilter"),
+        "ShaderMask" => ("Column", "shaderMask"),
         "RefreshIndicatorAdaptive" | "CupertinoSliverRefreshControl" | "ListBody" | "OverflowBar" | "ButtonBar" | "Viewport" | "ShrinkWrappingViewport" | "InteractiveViewer" => ("Column", "default"),
         "SelectableRegion" | "SelectionContainer" | "PreferredSize" | "SliverMainAxisGroup" | "SliverCrossAxisGroup" | "SliverOpacity" | "SliverOffstage" | "SliverVisibility" | "SliverIgnorePointer" => ("Column", "default"),
         "ListWheelScrollView" | "ReorderableListViewBuilder" | "ReorderableList" | "AnimatedList" | "SliverAnimatedList" | "SliverVariedExtentList" | "SliverReorderableList" => ("ListView", "default"),
@@ -877,7 +950,7 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
         "LongPressDraggable" => ("LongPressDraggable", "default"),
         "DragTarget" => ("DragTarget", "default"),
         // Cupertino widgets: drawn by the matching native renderer, in its Material styling for now.
-        "CupertinoApp" | "CupertinoTabScaffold" | "CupertinoTabView" | "CupertinoScrollbar" => ("Column", "default"),
+        "CupertinoApp" | "CupertinoTabView" => ("Column", "default"),
         "CupertinoListSection" | "CupertinoListSectionInsetGrouped" | "CupertinoFormSection" => ("Column", "default"),
         "CupertinoPageScaffold" => ("Scaffold", "default"),
         "CupertinoNavigationBar" | "CupertinoSliverNavigationBar" => ("AppBar", "default"),
@@ -907,6 +980,44 @@ pub fn material_alias(kind: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// The trailing control of a list tile that carries one: `(tile kind, control kind)`.
+/// A Cupertino list section: its `header` above and `footer` below a rounded group of its rows,
+/// with hairline dividers between rows. The inset-grouped style is inset from the sides.
+fn list_section(written: &str, id: &str, props: &mut BTreeMap<String, PropValue>, rows: Vec<UiNode>) -> Vec<UiNode> {
+    let inset = written.ends_with("InsetGrouped");
+    let caption = |text: String, at: &str| {
+        UiNode::new("Text")
+            .with_id(format!("{id}~{at}"))
+            .with_label(text)
+            .prop("style", PropValue::Str("bodySmall".into()))
+            .prop("padding", PropValue::Str(if inset { "0 20 0 20".into() } else { "0 16 0 16".into() }))
+    };
+    let text_of = |props: &BTreeMap<String, PropValue>, key: &str| match props.get(key) {
+        Some(PropValue::Str(s)) if !s.is_empty() => Some(s.clone()),
+        _ => None,
+    };
+    let (header, footer) = (text_of(props, "header"), text_of(props, "footer"));
+    let mut group = UiNode::new("Column").with_id(format!("{id}~group")).prop("gap", PropValue::Int(0));
+    let fill = props.remove("backgroundColor").or_else(|| props.remove("background"));
+    // Default fill: the native palette's raised surface (`palette::SURFACE_HIGH`).
+    group = group.prop("background", fill.unwrap_or(PropValue::Color(ColorValue { r: 46, g: 48, b: 58, a: 255 })));
+    if inset {
+        group = group.prop("borderRadius", PropValue::Int(10)).prop("margin", PropValue::Str("0 16 0 16".into())).prop("overflow", PropValue::Str("hidden".into()));
+    }
+    let count = rows.len();
+    for (i, row) in rows.into_iter().enumerate() {
+        group = group.child(row);
+        if i + 1 < count {
+            group = group.child(UiNode::new("Divider").with_id(format!("{id}~divider{i}")).prop("indent", PropValue::Int(16)));
+        }
+    }
+    let mut out = Vec::new();
+    out.extend(header.map(|h| caption(h, "header")));
+    out.push(group);
+    out.extend(footer.map(|f| caption(f, "footer")));
+    props.entry("gap".to_string()).or_insert(PropValue::Int(6));
+    out
+}
+
 fn list_tile_control(kind: &str) -> Option<&'static str> {
     match kind {
         "CheckboxListTile" => Some("Checkbox"),
@@ -1044,6 +1155,12 @@ mod flutter_lowering_tests {
         assert_eq!(bar.label, "Home");
         let chip = UiNode::from_lx_widget(&widget("ActionChip", "", &[("label", "Filter")], vec![]));
         assert_eq!(chip.label, "Filter");
+        let tile = UiNode::from_lx_widget(&widget("CupertinoListTile", "", &[("title", "Text('Wi-Fi')")], vec![widget("Text", "Connected", &[], vec![])]));
+        assert_eq!(tile.label, "Wi-Fi");
+        assert_eq!(tile.props.get("subtitle"), Some(&PropValue::Str("Connected".into())));
+        assert!(tile.children.is_empty());
+        let icon = UiNode::from_lx_widget(&widget("Icon", "Icons.star_outline", &[], vec![]));
+        assert_eq!((icon.label.as_str(), icon.props.get("icon")), ("", Some(&PropValue::Str("star_outline".into()))));
     }
 
     #[test]
@@ -1068,5 +1185,127 @@ mod flutter_lowering_tests {
     fn enabled_false_disables() {
         let b = UiNode::from_lx_widget(&widget("TextButton", "Go", &[("enabled", "false")], vec![]));
         assert_eq!(b.props.get("disabled"), Some(&PropValue::Bool(true)));
+    }
+}
+
+#[cfg(test)]
+mod flutter_widget_lowering_tests {
+    use super::*;
+
+    fn widget(kind: &str, label: &str, props: &[(&str, &str)], children: Vec<LxWidget>) -> LxWidget {
+        LxWidget { kind: kind.into(), label: label.into(), props: props.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), children }
+    }
+
+    #[test]
+    fn inline_widget_values_become_slotted_children() {
+        let node = UiNode::from_lx_widget(&widget(
+            "Scaffold",
+            "",
+            &[("appBar", "AppBar(title: Text('Home'))"), ("body", "Center(child: Column(children: [Text('a'), Text('b')]))"), ("floatingActionButton", "FloatingActionButton(onPressed: add, child: Icon(Icons.add))")],
+            vec![],
+        ));
+        let slot = |n: &UiNode| n.props.get("slot").cloned();
+        let bar = node.children.iter().find(|c| slot(c) == Some(PropValue::Str("appBar".into()))).expect("app bar");
+        assert_eq!((bar.kind.as_str(), bar.label.as_str()), ("AppBar", "Home"));
+        let body = node.children.iter().find(|c| slot(c) == Some(PropValue::Str("body".into()))).expect("body");
+        assert_eq!(body.children[0].children.len(), 2, "Center > Column > two texts");
+        let fab = node.children.iter().find(|c| slot(c) == Some(PropValue::Str("floatingActionButton".into()))).expect("fab");
+        assert_eq!(fab.props.get("icon"), Some(&PropValue::Str("add".into())));
+        assert!(fab.children.is_empty());
+        assert!(fab.events.contains_key("onPressed"));
+    }
+
+    #[test]
+    fn paint_effects_lower_to_variants_with_flat_props() {
+        let cf = UiNode::from_lx_widget(&widget("ColorFiltered", "", &[("colorFilter", "ColorFilter.mode(Colors.grey, BlendMode.saturation)")], vec![]));
+        assert_eq!((cf.kind.as_str(), cf.props.get("variant")), ("Column", Some(&PropValue::Str("colorFilter".into()))));
+        assert_eq!(cf.props.get("filterMode"), Some(&PropValue::Str("saturation".into())));
+        assert!(matches!(cf.props.get("filterColor"), Some(PropValue::Color(_))));
+        let matrix = ["0.2126, 0.7152, 0.0722, 0, 0"; 3].join(", ") + ", 0, 0, 0, 1, 0";
+        let gm = UiNode::from_lx_widget(&widget("ColorFiltered", "", &[("colorFilter", &format!("ColorFilter.matrix(<double>[{matrix}])"))], vec![]));
+        assert!(matches!(gm.props.get("colorMatrix"), Some(PropValue::List(l)) if l.len() == 20));
+        let blur = UiNode::from_lx_widget(&widget("BackdropFilter", "", &[("filter", "ImageFilter.blur(sigmaX: 6, sigmaY: 3)")], vec![]));
+        assert_eq!((blur.props.get("variant"), blur.props.get("blurX"), blur.props.get("blurY")), (Some(&PropValue::Str("backdropFilter".into())), Some(&PropValue::Float(6.0)), Some(&PropValue::Float(3.0))));
+        let mask = UiNode::from_lx_widget(&widget("ShaderMask", "", &[("shaderCallback", "(bounds) => LinearGradient(colors: [Colors.white, Colors.transparent], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(bounds)"), ("blendMode", "BlendMode.dstIn")], vec![]));
+        assert!(matches!(mask.props.get("maskGradient"), Some(PropValue::List(l)) if l.len() == 2));
+        assert_eq!(mask.props.get("maskBegin"), Some(&PropValue::Str("topCenter".into())));
+        assert_eq!(mask.props.get("blendMode"), Some(&PropValue::Str("dstIn".into())));
+    }
+
+    #[test]
+    fn a_container_transform_wraps_the_box_in_a_transform_that_keeps_its_margin() {
+        let node = UiNode::from_lx_widget(&widget("Container", "", &[("transform", "Matrix4.rotationZ(0.1)"), ("margin", "8"), ("color", "Colors.red")], vec![]));
+        assert_eq!(node.kind, "Transform");
+        assert_eq!(node.props.get("angle"), Some(&PropValue::Float(0.1)));
+        assert_eq!(node.props.get("alignment"), Some(&PropValue::Str("topLeft".into())));
+        assert!(node.props.contains_key("margin"));
+        let inner = &node.children[0];
+        assert_eq!(inner.kind, "Column");
+        assert!(inner.props.contains_key("background") && !inner.props.contains_key("margin"));
+    }
+
+    #[test]
+    fn transforms_and_transitions_lower_to_transform_props() {
+        let t = UiNode::from_lx_widget(&widget("Transform.translate", "", &[("offset", "Offset(4, -2)")], vec![]));
+        assert_eq!((t.kind.as_str(), t.props.get("translateX"), t.props.get("translateY")), ("Transform", Some(&PropValue::Float(4.0)), Some(&PropValue::Float(-2.0))));
+        let m = UiNode::from_lx_widget(&widget("Transform", "", &[("transform", "Matrix4.identity()..translate(5.0, 6.0)..scale(2.0)")], vec![]));
+        assert_eq!(m.props.get("translateX"), Some(&PropValue::Float(5.0)));
+        assert_eq!(m.props.get("scaleY"), Some(&PropValue::Float(2.0)));
+        let r = UiNode::from_lx_widget(&widget("RotationTransition", "", &[("turns", "AlwaysStoppedAnimation(0.5)")], vec![]));
+        assert_eq!((r.kind.as_str(), r.props.get("turns")), ("Transform", Some(&PropValue::Float(0.5))));
+        let slide = UiNode::from_lx_widget(&widget("SlideTransition", "", &[("position", "AlwaysStoppedAnimation(Offset(1, 0))")], vec![]));
+        assert_eq!(slide.props.get("translateFractionX"), Some(&PropValue::Float(1.0)));
+    }
+
+    #[test]
+    fn cupertino_scaffold_slots_take_the_material_names() {
+        let tabs = UiNode::from_lx_widget(&widget("CupertinoTabScaffold", "", &[], vec![widget("CupertinoTabBar", "", &[("slot", "tabBar")], vec![])]));
+        assert_eq!(tabs.kind, "Scaffold");
+        assert_eq!(tabs.children[0].props.get("slot"), Some(&PropValue::Str("bottomNavigationBar".into())));
+        let page = UiNode::from_lx_widget(&widget("CupertinoPageScaffold", "", &[], vec![widget("CupertinoNavigationBar", "", &[("slot", "navigationBar")], vec![]), widget("Column", "", &[("slot", "child")], vec![])]));
+        assert_eq!(page.children[0].props.get("slot"), Some(&PropValue::Str("appBar".into())));
+        assert_eq!(page.children[1].props.get("slot"), Some(&PropValue::Str("body".into())));
+    }
+
+    #[test]
+    fn a_list_section_groups_its_rows_between_header_and_footer() {
+        let rows = vec![widget("CupertinoListTile", "", &[("title", "A")], vec![]), widget("CupertinoListTile", "", &[("title", "B")], vec![])];
+        let section = UiNode::from_lx_widget(&widget("CupertinoListSectionInsetGrouped", "", &[("header", "Text('Settings')"), ("footer", "Footnote")], rows));
+        let kinds: Vec<&str> = section.children.iter().map(|c| c.kind.as_str()).collect();
+        assert_eq!(kinds, ["Text", "Column", "Text"]);
+        assert_eq!(section.children[0].label, "Settings");
+        let group = &section.children[1];
+        assert_eq!(group.children.iter().map(|c| c.kind.as_str()).filter(|k| *k == "Divider").count(), 1);
+        assert_eq!(group.props.get("borderRadius"), Some(&PropValue::Int(10)));
+    }
+
+    #[test]
+    fn behaviour_widgets_keep_a_column_layout_with_their_variant() {
+        for (kind, variant) in [("MouseRegion", "mouseRegion"), ("Listener", "listener"), ("CallbackShortcuts", "shortcuts"), ("Scrollbar", "scrollbar"), ("AnimatedCrossFade", "crossFade")] {
+            let node = UiNode::from_lx_widget(&widget(kind, "", &[], vec![]));
+            assert_eq!((node.kind.as_str(), node.props.get("variant")), ("Column", Some(&PropValue::Str(variant.into()))), "{kind}");
+        }
+    }
+
+    #[test]
+    fn shortcut_bindings_parse_flutter_activators_and_plain_combos() {
+        let node = UiNode::from_lx_widget(&widget("CallbackShortcuts", "", &[("bindings", "{SingleActivator(LogicalKeyboardKey.keyS, control: true): save, \"Esc\": close, CharacterActivator('?'): () => help()}")], vec![]));
+        let Some(PropValue::Map(map)) = node.props.get("bindings") else { panic!("bindings") };
+        assert_eq!(map.get("ctrl+s"), Some(&PropValue::Str("save".into())));
+        assert_eq!(map.get("escape"), Some(&PropValue::Str("close".into())));
+        assert_eq!(map.get("?"), Some(&PropValue::Str("help".into())));
+    }
+
+    #[test]
+    fn material_type_and_sliver_fill_remaining() {
+        let circle = UiNode::from_lx_widget(&widget("Material", "", &[("type", "MaterialType.circle"), ("color", "Colors.red")], vec![]));
+        assert_eq!(circle.props.get("borderRadius"), Some(&PropValue::Float(9999.0)));
+        assert!(circle.props.contains_key("background"));
+        let clear = UiNode::from_lx_widget(&widget("Material", "", &[("type", "MaterialType.transparency"), ("color", "Colors.red")], vec![]));
+        assert!(!clear.props.contains_key("background"));
+        let fill = UiNode::from_lx_widget(&widget("SliverFillRemaining", "", &[], vec![]));
+        assert_eq!(fill.props.get("expand"), Some(&PropValue::Bool(true)));
+        let fixed = UiNode::from_lx_widget(&widget("SliverFixedExtentList", "", &[("itemExtent", "30")], vec![widget("Text", "a", &[], vec![])]));
+        assert_eq!(fixed.children[0].props.get("height"), Some(&PropValue::Int(30)));
     }
 }

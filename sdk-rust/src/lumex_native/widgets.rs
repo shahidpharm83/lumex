@@ -188,12 +188,13 @@ pub fn measure(node: &UiNode, style: &Style, avail_w: f32) -> (f32, f32) {
         "Switch" => (SWITCH_W + gap(text_w), SWITCH_H.max(text_h)),
         "Radio" => (RADIO_D + gap(text_w), RADIO_D.max(text_h)),
         "Chip" => {
-            let icon_w = if text_of(node, "icon").is_some() { CHIP_ICON + ICON_GAP * 2.0 } else { 0.0 };
+            let checkmark = on(node, "selected") && text_prop(node.props.get("variant")) == Some("filter") && flag(node, "showCheckmark", true);
+            let icon_w = if text_of(node, "icon").is_some() || checkmark { CHIP_ICON + ICON_GAP * 2.0 } else { 0.0 };
             (text_w + icon_w + CHIP_PAD * 2.0, CHIP_H)
         }
         "Slider" => (SLIDER_W, SLIDER_H),
         "LinearProgressIndicator" => (LINEAR_W, LINEAR_H),
-        "ListTile" => (avail_w, if text_of(node, "subtitle").is_some() { TILE_SUBTITLE_H } else { TILE_H }),
+        "ListTile" => (avail_w, tile_height(node)),
         "AppBar" => (avail_w, APP_BAR_H),
         "IconButton" => (ICON_BUTTON, ICON_BUTTON),
         "Badge" => {
@@ -234,6 +235,17 @@ fn label(pixmap: &mut Pixmap, font: &fontdue::Font, text: &str, x: f32, cy: f32,
     }
     let font = kit::font_for(weight).unwrap_or(font);
     glyphs(pixmap, font, text, x, cy + size * 0.36, size, clip, color);
+}
+
+/// The first of `keys` that the node sets to a colour (Flutter's per-control colour props).
+/// ListTile height: Material 3 one/two/three-line heights, 8px shorter when `dense`.
+pub(crate) fn tile_height(node: &UiNode) -> f32 {
+    let base = if on(node, "isThreeLine") { 88.0 } else if text_of(node, "subtitle").is_some() { TILE_SUBTITLE_H } else { TILE_H };
+    if on(node, "dense") { base - 8.0 } else { base }
+}
+
+pub(crate) fn color_of(node: &UiNode, keys: &[&str]) -> Option<Rgb> {
+    keys.iter().find_map(|k| node.props.get(*k).and_then(rgb_of))
 }
 
 /// Greys a colour when its widget is disabled.
@@ -277,41 +289,69 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
         "Switch" => {
             let checked = on(node, "value");
             let track = Bounds { x: f.x, y: cy - SWITCH_H / 2.0, w: SWITCH_W, h: SWITCH_H };
-            let fill = if checked { palette::PRIMARY } else { palette::SURFACE_HIGH };
+            // Flutter's colours: `activeTrackColor`/`inactiveTrackColor` (or `trackColor`, or the older
+            // `activeColor`), `activeThumbColor`/`inactiveThumbColor` (or `thumbColor`), `trackOutlineColor`.
+            let fill = if checked {
+                color_of(node, &["activeTrackColor", "trackColor", "activeColor"]).unwrap_or(palette::PRIMARY)
+            } else {
+                color_of(node, &["inactiveTrackColor", "trackColor"]).unwrap_or(palette::SURFACE_HIGH)
+            };
             kit::fill_rounded(pixmap, track, SWITCH_H / 2.0, tone(fill, d), 255, clip);
             if !checked {
-                kit::stroke_rounded(pixmap, track, SWITCH_H / 2.0, 2.0, tone(palette::OUTLINE, d), clip);
+                let outline = color_of(node, &["trackOutlineColor"]).unwrap_or(palette::OUTLINE);
+                kit::stroke_rounded(pixmap, track, SWITCH_H / 2.0, 2.0, tone(outline, d), clip);
             }
+            let icon = text_of(node, "thumbIcon");
             let (thumb, thumb_color) = if checked {
-                (18.0, palette::ON_PRIMARY)
+                (18.0, color_of(node, &["activeThumbColor", "thumbColor"]).unwrap_or(palette::ON_PRIMARY))
             } else {
-                (14.0, palette::ON_SURFACE_MUTED)
+                // An off thumb with an icon is drawn full size, as Material 3 does.
+                (if icon.is_some() { 18.0 } else { 14.0 }, color_of(node, &["inactiveThumbColor", "thumbColor"]).unwrap_or(palette::ON_SURFACE_MUTED))
             };
             let cx = if checked { track.x + SWITCH_W - 10.0 } else { track.x + 10.0 };
             let dot = Bounds { x: cx - thumb / 2.0, y: cy - thumb / 2.0, w: thumb, h: thumb };
             kit::fill_rounded(pixmap, dot, thumb / 2.0, tone(thumb_color, d), 255, clip);
+            if let Some(icon) = icon {
+                let glyph = Frame { x: cx - 7.0, y: cy - 7.0, w: 14.0, h: 14.0, depth: f.depth };
+                draw_glyph(pixmap, icon, glyph, tone(fill, d), p.clip);
+            }
             label(pixmap, font, label_of(node), f.x + SWITCH_W + LABEL_GAP, cy, style.font_size, style.weight, p.clip, text_color);
         }
         "Radio" => {
             let selected = radio_selected(node);
             let ring = Bounds { x: f.x, y: cy - RADIO_D / 2.0, w: RADIO_D, h: RADIO_D };
-            let ring_color = if selected { palette::PRIMARY } else { palette::OUTLINE };
+            let active = color_of(node, &["activeColor", "fillColor"]).unwrap_or(palette::PRIMARY);
+            let ring_color = if selected { active } else { color_of(node, &["inactiveColor"]).unwrap_or(palette::OUTLINE) };
             kit::stroke_rounded(pixmap, ring, RADIO_D / 2.0, 2.0, tone(ring_color, d), clip);
             if selected {
                 let dot = Bounds { x: f.x + 5.0, y: cy - 5.0, w: 10.0, h: 10.0 };
-                kit::fill_rounded(pixmap, dot, 5.0, tone(palette::PRIMARY, d), 255, clip);
+                kit::fill_rounded(pixmap, dot, 5.0, tone(active, d), 255, clip);
             }
             label(pixmap, font, label_of(node), f.x + RADIO_D + LABEL_GAP, cy, style.font_size, style.weight, p.clip, text_color);
         }
         "Chip" => {
             let selected = on(node, "selected");
             let body = Bounds { x: f.x, y: f.y, w: f.w, h: f.h };
-            let fill = if selected { kit::mix(palette::PRIMARY, palette::SURFACE, 0.75) } else { palette::SURFACE_HIGH };
-            kit::fill_rounded(pixmap, body, f.h / 2.0, tone(fill, d), 255, clip);
-            if !selected {
-                kit::stroke_rounded(pixmap, body, f.h / 2.0, 1.0, tone(palette::OUTLINE, d), clip);
+            let fill = if d {
+                color_of(node, &["disabledColor"]).unwrap_or(palette::SURFACE_HIGH)
+            } else if selected {
+                color_of(node, &["selectedColor"]).unwrap_or_else(|| kit::mix(palette::PRIMARY, palette::SURFACE, 0.75))
+            } else {
+                style.background.unwrap_or(palette::SURFACE_HIGH)
+            };
+            let radius = length(node.props.get("borderRadius")).unwrap_or(f.h / 2.0);
+            kit::fill_rounded(pixmap, body, radius, tone(fill, d), 255, clip);
+            if !selected && style.border.is_none() {
+                kit::stroke_rounded(pixmap, body, radius, 1.0, tone(palette::OUTLINE, d), clip);
             }
             let mut x = f.x + CHIP_PAD;
+            // A selected filter chip shows a check mark before its label (`showCheckmark`, default on).
+            let checkmark = selected && style.variant == "filter" && flag(node, "showCheckmark", true) && text_of(node, "icon").is_none();
+            if checkmark {
+                let icon_frame = Frame { x, y: cy - CHIP_ICON / 2.0, w: CHIP_ICON, h: CHIP_ICON, depth: f.depth };
+                draw_glyph(pixmap, "check", icon_frame, color_of(node, &["checkmarkColor"]).unwrap_or(text_color), p.clip);
+                x += CHIP_ICON + ICON_GAP * 2.0;
+            }
             if let Some(icon) = text_of(node, "icon") {
                 let icon_frame = Frame { x, y: cy - CHIP_ICON / 2.0, w: CHIP_ICON, h: CHIP_ICON, depth: f.depth };
                 draw_glyph(pixmap, icon, icon_frame, text_color, p.clip);
@@ -325,15 +365,27 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
             let (x0, x1) = slider_span(f);
             let track_y = cy - SLIDER_TRACK / 2.0;
             let full = Bounds { x: x0, y: track_y, w: (x1 - x0).max(0.0), h: SLIDER_TRACK };
-            kit::fill_rounded(pixmap, full, SLIDER_TRACK / 2.0, tone(palette::SURFACE_HIGH, d), 255, clip);
+            let active_color = color_of(node, &["activeColor"]).or(style.color).unwrap_or(palette::PRIMARY);
+            let inactive = color_of(node, &["inactiveColor"]).unwrap_or(palette::SURFACE_HIGH);
+            kit::fill_rounded(pixmap, full, SLIDER_TRACK / 2.0, tone(inactive, d), 255, clip);
+            // `secondaryTrackValue` (a buffered amount, say) shows between the value and the end.
+            if let Some(secondary) = num(node.props.get("secondaryTrackValue")) {
+                let s = if max > min { ((secondary - min) / (max - min)).clamp(0.0, 1.0) } else { 0.0 };
+                let w = ((x1 - x0) * s).max(0.0);
+                if w > 0.0 {
+                    let color = color_of(node, &["secondaryActiveColor"]).unwrap_or_else(|| kit::mix(active_color, inactive, 0.6));
+                    kit::fill_rounded(pixmap, Bounds { x: x0, y: track_y, w, h: SLIDER_TRACK }, SLIDER_TRACK / 2.0, tone(color, d), 255, clip);
+                }
+            }
             let active_w = ((x1 - x0) * t).max(0.0);
             if active_w > 0.0 {
                 let active = Bounds { x: x0, y: track_y, w: active_w, h: SLIDER_TRACK };
-                kit::fill_rounded(pixmap, active, SLIDER_TRACK / 2.0, tone(style.color.unwrap_or(palette::PRIMARY), d), 255, clip);
+                kit::fill_rounded(pixmap, active, SLIDER_TRACK / 2.0, tone(active_color, d), 255, clip);
             }
             let cx = x0 + (x1 - x0) * t;
             let thumb = Bounds { x: cx - SLIDER_THUMB / 2.0, y: cy - SLIDER_THUMB / 2.0, w: SLIDER_THUMB, h: SLIDER_THUMB };
-            kit::fill_rounded(pixmap, thumb, SLIDER_THUMB / 2.0, tone(style.color.unwrap_or(palette::PRIMARY), d), 255, clip);
+            let thumb_color = color_of(node, &["thumbColor"]).unwrap_or(active_color);
+            kit::fill_rounded(pixmap, thumb, SLIDER_THUMB / 2.0, tone(thumb_color, d), 255, clip);
         }
         "LinearProgressIndicator" => {
             let track = Bounds { x: f.x, y: f.y, w: f.w, h: f.h };
@@ -344,30 +396,41 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
             let bar_w = (f.w * fraction).max(0.0);
             if bar_w > 0.0 {
                 let bar = Bounds { x: f.x, y: f.y, w: bar_w, h: f.h };
-                kit::fill_rounded(pixmap, bar, f.h / 2.0, tone(style.color.unwrap_or(palette::PRIMARY), d), 255, clip);
+                let color = color_of(node, &["valueColor"]).or(style.color).unwrap_or(palette::PRIMARY);
+                kit::fill_rounded(pixmap, bar, f.h / 2.0, tone(color, d), 255, clip);
             }
         }
         "ListTile" => {
-            if on(node, "selected") {
+            let selected = on(node, "selected");
+            let fill = if selected { color_of(node, &["selectedTileColor"]).or(Some(kit::mix(palette::PRIMARY, palette::SURFACE, 0.85))) } else { color_of(node, &["tileColor"]) };
+            if let Some(fill) = fill {
                 let body = Bounds { x: f.x, y: f.y, w: f.w, h: f.h };
-                kit::fill_rounded(pixmap, body, 0.0, kit::mix(palette::PRIMARY, palette::SURFACE, 0.85), 255, clip);
+                kit::fill_rounded(pixmap, body, 0.0, tone(fill, d), 255, clip);
             }
+            // Flutter: `selectedColor` wins while selected, then `textColor`/`iconColor`.
+            let selected_color = if selected { color_of(node, &["selectedColor"]) } else { None };
+            let text_color = selected_color.or(color_of(node, &["textColor"])).map(|c| tone(c, d)).unwrap_or(text_color);
+            let icon_color = selected_color.or(color_of(node, &["iconColor"])).map(|c| tone(c, d)).unwrap_or(text_color);
+            let dense = on(node, "dense");
+            let title_size = if dense { style.font_size.min(13.0) } else { style.font_size };
             let mut x = f.x + TILE_PAD;
             if let Some(icon) = text_of(node, "leading") {
                 let icon_frame = Frame { x, y: cy - TILE_ICON / 2.0, w: TILE_ICON, h: TILE_ICON, depth: f.depth };
-                draw_glyph(pixmap, icon, icon_frame, text_color, p.clip);
+                draw_glyph(pixmap, icon, icon_frame, icon_color, p.clip);
                 x += TILE_ICON + TILE_PAD;
             }
             match text_of(node, "subtitle") {
                 Some(subtitle) => {
-                    label(pixmap, font, label_of(node), x, cy - 9.0, style.font_size, style.weight, p.clip, text_color);
-                    label(pixmap, font, subtitle, x, cy + 11.0, 12.0, Weight::Regular, p.clip, tone(palette::ON_SURFACE_MUTED, d));
+                    let gap = if on(node, "isThreeLine") { 14.0 } else { 10.0 };
+                    let sub_color = color_of(node, &["textColor"]).map(|c| tone(c, d)).unwrap_or(tone(palette::ON_SURFACE_MUTED, d));
+                    label(pixmap, font, label_of(node), x, cy - gap + 1.0, title_size, style.weight, p.clip, text_color);
+                    label(pixmap, font, subtitle, x, cy + gap + 1.0, if dense { 11.0 } else { 12.0 }, Weight::Regular, p.clip, sub_color);
                 }
-                None => label(pixmap, font, label_of(node), x, cy, style.font_size, style.weight, p.clip, text_color),
+                None => label(pixmap, font, label_of(node), x, cy, title_size, style.weight, p.clip, text_color),
             }
             if let Some(icon) = text_of(node, "trailing") {
                 let icon_frame = Frame { x: f.x + f.w - TILE_PAD - TILE_ICON, y: cy - TILE_ICON / 2.0, w: TILE_ICON, h: TILE_ICON, depth: f.depth };
-                draw_glyph(pixmap, icon, icon_frame, text_color, p.clip);
+                draw_glyph(pixmap, icon, icon_frame, icon_color, p.clip);
             }
         }
         "AppBar" => {
@@ -405,7 +468,7 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
             let h = f.h.min(BADGE_MIN.max(text_size(&text, style.font_size).1));
             let body = Bounds { x: f.x, y: f.y + (f.h - h) / 2.0, w: f.w, h };
             kit::fill_rounded(pixmap, body, h / 2.0, tone(fill, d), 255, clip);
-            let text_color_badge = style.color.unwrap_or((255, 255, 255));
+            let text_color_badge = color_of(node, &["textColor"]).or(style.color).unwrap_or((255, 255, 255));
             let (tw, _) = text_size(&text, style.font_size);
             label(pixmap, font, &text, f.x + (f.w - tw) / 2.0, body.y + h / 2.0, style.font_size, style.weight, p.clip, tone(text_color_badge, d));
         }
@@ -422,7 +485,8 @@ pub fn paint(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
             let steps = (sweep / RING_STEP_DEG).ceil().max(1.0) as usize;
             let arc: Vec<(f32, f32)> = (0..=steps).map(|i| arc_point(cx, cy_ring, radius, (sweep * i as f32 / steps as f32).min(sweep))).collect();
             if sweep > 0.0 {
-                kit::stroke_polyline(pixmap, &arc, stroke, tone(style.color.unwrap_or(palette::PRIMARY), d), clip);
+                let color = color_of(node, &["valueColor"]).or(style.color).unwrap_or(palette::PRIMARY);
+                kit::stroke_polyline(pixmap, &arc, stroke, tone(color, d), clip);
             }
         }
         _ => {}
@@ -629,5 +693,19 @@ mod checkbox_tests {
         let (handler, payload) = value_event(&placed, f.x + 5.0, f.y + 5.0).expect("change");
         assert_eq!(handler, "setAgree");
         assert_eq!(payload["value"], "true");
+    }
+}
+
+#[cfg(test)]
+mod list_tile_tests {
+    use super::*;
+
+    #[test]
+    fn tile_heights_follow_lines_and_density() {
+        let one = UiNode::new("ListTile").with_label("a");
+        let two = UiNode::new("ListTile").with_label("a").prop("subtitle", PropValue::Str("b".into()));
+        let three = two.clone().prop("isThreeLine", PropValue::Bool(true));
+        let dense = one.clone().prop("dense", PropValue::Bool(true));
+        assert_eq!([tile_height(&one), tile_height(&two), tile_height(&three), tile_height(&dense)], [TILE_H, TILE_SUBTITLE_H, 88.0, TILE_H - 8.0]);
     }
 }

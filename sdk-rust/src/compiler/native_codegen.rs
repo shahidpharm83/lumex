@@ -4455,7 +4455,11 @@ fn emit_object(ir: &str, target_triple: &str) -> Result<Vec<u8>, String> {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let pid = std::process::id();
-    let dir = std::env::temp_dir().join(format!("lumex-llvm-{}-{}", pid, stamp));
+    // Compiles running at once (threads, tests) can read the same clock tick, so a counter keeps
+    // each one's folder apart; otherwise one removes the other's object before it is read.
+    static EMITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = EMITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("lumex-llvm-{}-{}-{}", pid, stamp, seq));
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create temp dir for LLVM emit: {e}"))?;
     let ll_path = dir.join("module.ll");
     let obj_path = dir.join("module.obj");

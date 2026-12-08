@@ -22,6 +22,7 @@ use crate::lumex_ir::{UiNode, UiTree};
 use crate::lumex_style::{self as kit, palette, Bounds, ClipRect, Rgb, Weight};
 use crate::lumex_ui_runtime::{ColorValue, PropValue};
 
+mod effects;
 mod widgets;
 
 const PAD: f32 = 8.0;
@@ -854,9 +855,9 @@ fn settle_scroll_x<'a>(node: &'a UiNode, key: &str, start: usize, out: &mut Vec<
         let thumb_x = content_left + (offset.min(max) / max) * (visible - thumb_w);
         let frame = Frame {
             x: thumb_x,
-            y: frame.y + frame.h - THUMB_W - 2.0,
+            y: frame.y + frame.h - thumb_thickness(node) - 2.0,
             w: thumb_w,
-            h: THUMB_W,
+            h: thumb_thickness(node),
             depth: frame.depth + 1,
         };
         out.push(Placed { node, frame, clip, thumb: true });
@@ -886,6 +887,138 @@ pub fn snap_page(placed: &[Placed<'_>], key: &str) -> Option<(String, BTreeMap<S
     Some((handler, BTreeMap::from([("value".to_string(), page.to_string())])))
 }
 
+thread_local! {
+    /// Ctrl, Alt, Shift and Meta, as last reported by the window.
+    static MODIFIERS: std::cell::Cell<(bool, bool, bool, bool)> = const { std::cell::Cell::new((false, false, false, false)) };
+    /// The `MouseRegion`s under the pointer, innermost first, by node id.
+    static HOVERED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Whether `node` is a Column standing in for a widget with this behaviour variant.
+fn is_variant(node: &UiNode, variant: &str) -> bool {
+    node.kind == "Column" && text_prop(node.props.get("variant")) == Some(variant)
+}
+
+fn has_variant(node: &UiNode, variant: &str) -> bool {
+    is_variant(node, variant) || node.children.iter().any(|c| has_variant(c, variant))
+}
+
+/// The pointer's position inside `p`, as the `x`/`y` payload of a pointer callback.
+fn local_position(p: &Placed<'_>, x: f32, y: f32) -> BTreeMap<String, String> {
+    BTreeMap::from([("x".to_string(), format!("{}", x - p.frame.x)), ("y".to_string(), format!("{}", y - p.frame.y))])
+}
+
+/// `onPointerDown`/`onPointerMove`/`onPointerUp` of every `Listener` under `(x, y)`, innermost
+/// first: as in Flutter, a Listener hears the pointer whether or not something inside it handles it.
+fn listener_events(placed: &[Placed<'_>], phase: &str, x: f32, y: f32) -> Vec<(String, BTreeMap<String, String>)> {
+    let key = format!("onPointer{phase}");
+    placed
+        .iter()
+        .rev()
+        .filter(|p| !p.thumb && is_variant(p.node, "listener") && inside(p.frame, p.clip, x, y))
+        .filter_map(|p| p.node.events.get(&key).map(|b| (b.handler.clone(), local_position(p, x, y))))
+        .collect()
+}
+
+/// `MouseRegion` callbacks for the pointer now at `at` (`None` when it left the window): `onExit`
+/// for regions it left, `onEnter` for regions it entered, `onHover` for the regions it is in; and
+/// the `cursor` the innermost region under it asks for.
+fn hover_events(placed: &[Placed<'_>], at: Option<(f32, f32)>) -> (Vec<(String, BTreeMap<String, String>)>, Option<String>) {
+    let under: Vec<&Placed<'_>> = match at {
+        Some((x, y)) => placed.iter().rev().filter(|p| !p.thumb && is_variant(p.node, "mouseRegion") && inside(p.frame, p.clip, x, y)).collect(),
+        None => Vec::new(),
+    };
+    let now: Vec<String> = under.iter().map(|p| p.node.id.clone()).collect();
+    let before = HOVERED.with(|h| h.replace(now.clone()));
+    let (x, y) = at.unwrap_or((-1.0, -1.0));
+    let mut events = Vec::new();
+    for id in before.iter().filter(|id| !now.contains(id)) {
+        if let Some(p) = placed.iter().find(|p| !p.thumb && &p.node.id == id) {
+            if let Some(b) = p.node.events.get("onExit") {
+                events.push((b.handler.clone(), local_position(p, x, y)));
+            }
+        }
+    }
+    for p in &under {
+        if !before.contains(&p.node.id) {
+            if let Some(b) = p.node.events.get("onEnter") {
+                events.push((b.handler.clone(), local_position(p, x, y)));
+            }
+        }
+        if let Some(b) = p.node.events.get("onHover") {
+            events.push((b.handler.clone(), local_position(p, x, y)));
+        }
+    }
+    let cursor = under.iter().find_map(|p| text_prop(p.node.props.get("cursor")).map(str::to_string));
+    (events, cursor)
+}
+
+/// The window cursor for a Flutter `SystemMouseCursors` name (`click`, `text`, `forbidden`, ...).
+fn cursor_icon(name: Option<&str>) -> winit::window::CursorIcon {
+    use winit::window::CursorIcon as C;
+    match name.map(|n| n.rsplit('.').next().unwrap_or(n)) {
+        Some("click") => C::Pointer,
+        Some("text") | Some("verticalText") => C::Text,
+        Some("forbidden") => C::NotAllowed,
+        Some("grab") => C::Grab,
+        Some("grabbing") => C::Grabbing,
+        Some("move") | Some("allScroll") => C::Move,
+        Some("precise") => C::Crosshair,
+        Some("help") => C::Help,
+        Some("wait") => C::Wait,
+        Some("progress") => C::Progress,
+        Some("zoomIn") => C::ZoomIn,
+        Some("zoomOut") => C::ZoomOut,
+        Some("resizeColumn") | Some("resizeLeftRight") | Some("resizeLeft") | Some("resizeRight") => C::ColResize,
+        Some("resizeRow") | Some("resizeUpDown") | Some("resizeUp") | Some("resizeDown") => C::RowResize,
+        Some("none") => C::Default,
+        _ => C::Default,
+    }
+}
+
+/// The combos a key press may match, most specific first: with its modifiers, and for a symbol
+/// typed with Shift (`?`), without Shift too.
+fn key_combos(key: &Key, (ctrl, alt, shift, meta): (bool, bool, bool, bool)) -> Vec<String> {
+    let name = match key {
+        Key::Character(c) => c.to_lowercase(),
+        Key::Named(NamedKey::Space) => "space".to_string(),
+        Key::Named(named) => format!("{named:?}").to_ascii_lowercase(),
+        _ => return Vec::new(),
+    };
+    let combo = |shift: bool| {
+        let mut out = String::new();
+        for (on, m) in [(ctrl, "ctrl+"), (alt, "alt+"), (shift, "shift+"), (meta, "meta+")] {
+            if on {
+                out.push_str(m);
+            }
+        }
+        out + &name
+    };
+    let mut combos = vec![combo(shift)];
+    if shift && !name.chars().all(|c| c.is_alphanumeric()) {
+        combos.push(combo(false));
+    }
+    combos
+}
+
+/// The handler the innermost `Shortcuts`/`CallbackShortcuts` on screen binds to `combo`.
+fn shortcut_handler(placed: &[Placed<'_>], combo: &str) -> Option<String> {
+    placed.iter().rev().filter(|p| !p.thumb && is_variant(p.node, "shortcuts")).find_map(|p| {
+        ["bindings", "shortcuts"].iter().find_map(|key| match p.node.props.get(*key) {
+            Some(PropValue::Map(map)) => match map.get(combo) {
+                Some(PropValue::Str(handler)) => Some(handler.clone()),
+                _ => None,
+            },
+            _ => None,
+        })
+    })
+}
+
+/// How thick a scroll container's thumb is: a wrapping `Scrollbar`'s `thickness`, else the default.
+fn thumb_thickness(node: &UiNode) -> f32 {
+    length(node.props.get("scrollbarThickness")).filter(|t| *t > 0.0).unwrap_or(THUMB_W)
+}
+
 /// Records how far a scrolling container's children reach, clamps its offset, and adds a
 /// thumb when they overflow. `start` is the index of the container itself in `out`.
 fn settle_scroll<'a>(node: &'a UiNode, id: &str, start: usize, out: &mut Vec<Placed<'a>>) {
@@ -906,9 +1039,9 @@ fn settle_scroll<'a>(node: &'a UiNode, id: &str, start: usize, out: &mut Vec<Pla
         let thumb_h = (visible * visible / content_h).clamp(THUMB_MIN.min(visible), visible);
         let thumb_y = content_top + (offset.min(max) / max) * (visible - thumb_h);
         let frame = Frame {
-            x: frame.x + frame.w - THUMB_W - 2.0,
+            x: frame.x + frame.w - thumb_thickness(node) - 2.0,
             y: thumb_y,
-            w: THUMB_W,
+            w: thumb_thickness(node),
             h: thumb_h,
             depth: frame.depth + 1,
         };
@@ -1452,13 +1585,15 @@ fn paint_text(pixmap: &mut Pixmap, font: &fontdue::Font, p: &Placed<'_>, style: 
     let color = text_color(style);
     // `decoration: TextDecoration.underline` (also `lineThrough`, `overline`) draws a rule along each line.
     let rule = text_prop(node.props.get("textDecoration")).map(|d| d.rsplit('.').next().unwrap_or(d).to_ascii_lowercase());
+    // There is no italic face, so `fontStyle: italic` slants the upright glyphs (a synthetic oblique).
+    let slant = if text_prop(node.props.get("fontStyle")).is_some_and(|s| s.to_ascii_lowercase().ends_with("italic")) { ITALIC_SLANT } else { 0.0 };
     let thickness = (size / 14.0).max(1.0);
     for (i, line) in lines.iter().enumerate() {
         let line_w = text_width(font, line, size) + extra_spacing(line, style);
         let spare = (inner_w - line_w).max(0.0);
         let x = f.x + style.padding.left + spare * share;
         let baseline = f.y + style.padding.top + ascent + line_h * i as f32;
-        glyphs_spaced(pixmap, font, line, x, baseline, size, clip, color, (style.letter_spacing, style.word_spacing));
+        glyphs_spaced(pixmap, font, line, x, baseline, size, clip, color, (style.letter_spacing, style.word_spacing), slant);
         let rule_y = match rule.as_deref() {
             Some("underline") => Some(baseline + thickness * 1.5),
             Some("linethrough") => Some(baseline - size * 0.3),
@@ -1532,12 +1667,16 @@ fn fill(pixmap: &mut Pixmap, rect: Option<Rect>, color: (u8, u8, u8), clip: Clip
 }
 
 fn glyphs(pixmap: &mut Pixmap, font: &fontdue::Font, text: &str, x: f32, baseline: f32, size: f32, clip: Clip, color: (u8, u8, u8)) {
-    glyphs_spaced(pixmap, font, text, x, baseline, size, clip, color, (0.0, 0.0));
+    glyphs_spaced(pixmap, font, text, x, baseline, size, clip, color, (0.0, 0.0), 0.0);
 }
 
-/// Draws `text` with `(letter, word)` px of extra space after every character and every space.
+/// How far an oblique glyph leans: px to the right per px above the baseline.
+const ITALIC_SLANT: f32 = 0.2;
+
+/// Draws `text` with `(letter, word)` px of extra space after every character and every space,
+/// each row of a glyph shifted right by `slant` px per px above the baseline.
 #[allow(clippy::too_many_arguments)]
-fn glyphs_spaced(pixmap: &mut Pixmap, font: &fontdue::Font, text: &str, x: f32, baseline: f32, size: f32, clip: Clip, color: (u8, u8, u8), spacing: (f32, f32)) {
+fn glyphs_spaced(pixmap: &mut Pixmap, font: &fontdue::Font, text: &str, x: f32, baseline: f32, size: f32, clip: Clip, color: (u8, u8, u8), spacing: (f32, f32), slant: f32) {
     let (pw, ph) = (pixmap.width() as i32, pixmap.height() as i32);
     let mut pen_x = x;
     for ch in text.chars() {
@@ -1550,8 +1689,8 @@ fn glyphs_spaced(pixmap: &mut Pixmap, font: &fontdue::Font, text: &str, x: f32, 
                 if alpha == 0 {
                     continue;
                 }
-                let fx = glyph_left + col as f32;
                 let fy = glyph_top + row as f32;
+                let fx = glyph_left + col as f32 + slant * (baseline - fy);
                 let (px, py) = (fx as i32, fy as i32);
                 if px < 0 || py < 0 || px >= pw || py >= ph || fx < clip.x0 || fx >= clip.x1 || fy < clip.y0 || fy >= clip.y1 {
                     continue;
@@ -1634,6 +1773,15 @@ fn paint_items(pixmap: &mut Pixmap, placed: &[Placed<'_>], state: &PaintState) {
             paint_switcher(pixmap, p, &placed[idx + 1..end], state);
             continue;
         }
+        if !p.thumb && effects::is_layer_effect(p.node) {
+            let end = subtree_end(placed, idx);
+            skip_until = end;
+            effects::paint_effect(pixmap, p, &placed[idx + 1..end], state);
+            continue;
+        }
+        if !p.thumb && is_variant(p.node, "backdropFilter") {
+            effects::filter_backdrop(pixmap, p);
+        }
         if !p.thumb && p.node.kind == "AnimatedOpacity" {
             let end = subtree_end(placed, idx);
             skip_until = end;
@@ -1642,7 +1790,13 @@ fn paint_items(pixmap: &mut Pixmap, placed: &[Placed<'_>], state: &PaintState) {
         }
         if p.thumb {
             let f = p.frame;
-            fill(pixmap, Rect::from_xywh(f.x, f.y, f.w, f.h), THUMB_COLOR, p.clip);
+            let color = rgb(p.node.props.get("scrollbarColor")).unwrap_or(THUMB_COLOR);
+            let radius = length(p.node.props.get("scrollbarRadius")).unwrap_or(0.0);
+            if radius > 0.0 {
+                kit::fill_rounded(pixmap, Bounds { x: f.x, y: f.y, w: f.w, h: f.h }, radius, color, 255, clip_rect(p.clip));
+            } else {
+                fill(pixmap, Rect::from_xywh(f.x, f.y, f.w, f.h), color, p.clip);
+            }
             continue;
         }
         let style = style_of(p.node);
@@ -1783,6 +1937,8 @@ fn text_color(style: &Style) -> Rgb {
 /// Icon colour when the node sets none.
 const ICON_DEFAULT_COLOR: (u8, u8, u8) = (0xE0, 0xE0, 0xE0);
 /// Side of a checkbox, in px.
+/// Outline and fill of a checkbox with `isError`.
+const CHECK_ERROR: Rgb = (242, 139, 130);
 const CHECK_SIZE: f32 = 16.0;
 /// Horizontal inset of text inside a text field, in px.
 const FIELD_PAD: f32 = 12.0;
@@ -1871,17 +2027,30 @@ fn paint_leaf_content(pixmap: &mut Pixmap, font: &fontdue::Font, p: &Placed<'_>)
         }
         "Text" => paint_text(pixmap, font, p, &style),
         "Checkbox" => {
-            let checked = matches!(p.node.props.get("checked"), Some(PropValue::Bool(true))) || matches!(p.node.props.get("value"), Some(PropValue::Bool(true)));
+            let node = p.node;
+            let checked = matches!(node.props.get("checked"), Some(PropValue::Bool(true))) || matches!(node.props.get("value"), Some(PropValue::Bool(true)));
+            // A `tristate` checkbox whose value is null shows a dash (indeterminate).
+            let mixed = flag(node, "tristate", false) && matches!(node.props.get("value"), None | Some(PropValue::Null));
             let bx = f.x + PAD;
             let by = f.y + (f.h - CHECK_SIZE) / 2.0;
             let bounds = Bounds { x: bx, y: by, w: CHECK_SIZE, h: CHECK_SIZE };
             let clip = clip_rect(p.clip);
-            if checked {
-                kit::fill_rounded(pixmap, bounds, 4.0, CHECK_ON, 255, clip);
-                let mark = [(bx + 3.6, by + 8.4), (bx + 6.8, by + 11.6), (bx + 12.4, by + 4.6)];
-                kit::stroke_polyline(pixmap, &mark, 2.0, palette::ON_PRIMARY, clip);
+            let error = flag(node, "isError", false);
+            let fill = if error { CHECK_ERROR } else { widgets::color_of(node, &["activeColor", "fillColor"]).unwrap_or(CHECK_ON) };
+            let mark_color = widgets::color_of(node, &["checkColor"]).unwrap_or(palette::ON_PRIMARY);
+            let shade = |c: Rgb| if style.disabled { kit::mix(c, palette::SURFACE, 0.5) } else { c };
+            if checked || mixed {
+                kit::fill_rounded(pixmap, bounds, 4.0, shade(fill), 255, clip);
+                if mixed {
+                    kit::stroke_polyline(pixmap, &[(bx + 4.0, by + CHECK_SIZE / 2.0), (bx + CHECK_SIZE - 4.0, by + CHECK_SIZE / 2.0)], 2.0, shade(mark_color), clip);
+                } else {
+                    let mark = [(bx + 3.6, by + 8.4), (bx + 6.8, by + 11.6), (bx + 12.4, by + 4.6)];
+                    kit::stroke_polyline(pixmap, &mark, 2.0, shade(mark_color), clip);
+                }
             } else {
-                kit::stroke_rounded(pixmap, bounds, 4.0, 2.0, CHECK_BOX, clip);
+                let outline = if error { CHECK_ERROR } else { style.border.map(|b| b.0).unwrap_or(CHECK_BOX) };
+                let width = style.border.map_or(2.0, |b| b.1);
+                kit::stroke_rounded(pixmap, bounds, 4.0, width, shade(outline), clip);
             }
             glyphs(pixmap, font, label_of(p.node), bx + CHECK_SIZE + 8.0, center_y, style.font_size, p.clip, text_color(&style));
         }
@@ -2088,6 +2257,68 @@ impl App {
     }
 
     /// The scrolling container under a window point on the given axis, from a fresh layout.
+    /// Lays the current screen out and runs `f` on it.
+    fn with_layout<R>(&mut self, f: impl FnOnce(&[Placed<'_>]) -> R) -> Option<R> {
+        let window = self.window.clone()?;
+        let size = window.inner_size();
+        let view = self.view(size.width as f32, size.height as f32, window.scale_factor());
+        let bound = prepare(&self.template, &self.store, &view);
+        let laid = layout_view(&bound, &view);
+        Some(f(&laid.placed))
+    }
+
+    /// Runs `Listener` callbacks for a pointer `phase` (`"Down"`, `"Move"`, `"Up"`) at `at`, and on
+    /// a move (or `None` when the pointer leaves the window) `MouseRegion` enter/hover/exit callbacks
+    /// and its cursor. Lays the screen out only when it has such widgets.
+    fn pointer(&mut self, phase: &str, at: Option<(f32, f32)>) {
+        let listeners = has_variant(&self.template, "listener");
+        let regions = phase == "Move" && has_variant(&self.template, "mouseRegion");
+        if !listeners && !regions {
+            return;
+        }
+        let Some((events, cursor)) = self.with_layout(|placed| {
+            let mut events = Vec::new();
+            if let (true, Some((x, y))) = (listeners, at) {
+                events.extend(listener_events(placed, phase, x, y));
+            }
+            let mut cursor = None;
+            if regions {
+                let (hover, icon) = hover_events(placed, at);
+                events.extend(hover);
+                cursor = Some(icon);
+            }
+            (events, cursor)
+        }) else {
+            return;
+        };
+        if let (Some(icon), Some(window)) = (cursor, self.window.as_ref()) {
+            window.set_cursor(cursor_icon(icon.as_deref()));
+        }
+        let fired = !events.is_empty();
+        for (handler, payload) in events {
+            self.dispatch(&handler, &payload);
+        }
+        if fired {
+            if let Some(window) = self.window.as_ref() {
+                window.request_redraw();
+            }
+        }
+    }
+
+    /// Runs the handler a `Shortcuts`/`CallbackShortcuts` binds to the pressed key, if any.
+    fn shortcut(&mut self, key: &Key) -> bool {
+        if !has_variant(&self.template, "shortcuts") {
+            return false;
+        }
+        let combos = key_combos(key, MODIFIERS.with(|m| m.get()));
+        let Some(Some(handler)) = self.with_layout(|placed| combos.iter().find_map(|c| shortcut_handler(placed, c))) else { return false };
+        self.dispatch(&handler, &BTreeMap::new());
+        if let Some(window) = self.window.as_ref() {
+            window.request_redraw();
+        }
+        true
+    }
+
     fn scroll_id_at(&self, at: (f32, f32), horizontal: bool) -> Option<String> {
         let window = self.window.as_ref()?;
         let size = window.inner_size();
@@ -2300,8 +2531,57 @@ pub fn prepare(template: &UiNode, store: &BTreeMap<String, String>, view: &View)
     apply_themes(&mut tree, &[]);
     prune_for_width(&mut tree, view.width / view.scale.max(0.01));
     apply_margins(&mut tree);
+    resolve_cross_fades(&mut tree);
+    apply_scrollbars(&mut tree, None);
     stage_switchers(&mut tree);
     tree
+}
+
+/// An `AnimatedCrossFade` shows the child its `crossFadeState` picks (`showFirst`, the default, or
+/// `showSecond`; the children in slots `firstChild`/`secondChild`, else the first two) and fades
+/// between them as an `AnimatedSwitcher` does.
+fn resolve_cross_fades(node: &mut UiNode) {
+    for child in &mut node.children {
+        resolve_cross_fades(child);
+    }
+    if node.kind != "Column" || text_prop(node.props.get("variant")) != Some("crossFade") {
+        return;
+    }
+    let second = text_prop(node.props.get("crossFadeState")).is_some_and(|s| s.to_ascii_lowercase().ends_with("second"));
+    let slot = |c: &UiNode, name: &str| text_prop(c.props.get("slot")) == Some(name);
+    let pick = if second {
+        node.children.iter().position(|c| slot(c, "secondChild")).or((node.children.len() > 1).then_some(1))
+    } else {
+        node.children.iter().position(|c| slot(c, "firstChild")).or((!node.children.is_empty()).then_some(0))
+    };
+    let chosen: Vec<UiNode> = pick.map(|i| node.children.swap_remove(i)).into_iter().collect();
+    node.children = chosen;
+    node.kind = "AnimatedSwitcher".to_string();
+}
+
+/// A `Scrollbar`'s look (`thickness`, `thumbColor`, `radius`) goes to the scroll views inside it,
+/// which draw the thumb.
+fn apply_scrollbars(node: &mut UiNode, look: Option<&BTreeMap<String, PropValue>>) {
+    let own: Option<BTreeMap<String, PropValue>> = (node.kind == "Column" && text_prop(node.props.get("variant")) == Some("scrollbar")).then(|| {
+        let mut look = BTreeMap::new();
+        for (from, to) in [("thickness", "scrollbarThickness"), ("thumbColor", "scrollbarColor"), ("color", "scrollbarColor"), ("radius", "scrollbarRadius")] {
+            if let Some(v) = node.props.get(from) {
+                look.entry(to.to_string()).or_insert_with(|| v.clone());
+            }
+        }
+        look
+    });
+    let look = own.as_ref().or(look);
+    if let Some(look) = look {
+        if overflows_y(node) || overflows_x(node) {
+            for (k, v) in look {
+                node.props.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
+    }
+    for child in &mut node.children {
+        apply_scrollbars(child, look);
+    }
 }
 
 /// The props a theme node supplies, and the kind they apply to (`None` for a bare `Theme`, which
@@ -2784,9 +3064,14 @@ impl ApplicationHandler<UserEvent> for App {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::ModifiersChanged(modifiers) => {
+                let m = modifiers.state();
+                MODIFIERS.with(|cell| cell.set((m.control_key(), m.alt_key(), m.shift_key(), m.super_key())));
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = (position.x as f32, position.y as f32);
                 self.hover = Some(self.cursor);
+                self.pointer("Move", Some(self.cursor));
                 if self.mouse_held {
                     if let Some(last) = self.mouse_last {
                         let (dx, dy) = (self.cursor.0 - last.0, self.cursor.1 - last.1);
@@ -2811,6 +3096,7 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::CursorLeft { .. } => {
                 self.hover = None;
+                self.pointer("Move", None);
                 if let Some(window) = self.window.as_ref() {
                     window.request_redraw();
                 }
@@ -2821,10 +3107,12 @@ impl ApplicationHandler<UserEvent> for App {
                 self.mouse_travel = 0.0;
                 self.mouse_scroll = self.scroll_id_at(self.cursor, false);
                 self.mouse_scroll_x = self.scroll_id_at(self.cursor, true);
+                self.pointer("Down", Some(self.cursor));
                 self.press();
             }
             WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
                 self.mouse_held = false;
+                self.pointer("Up", Some(self.cursor));
                 self.mouse_last = None;
                 let key = self.mouse_scroll_x.take();
                 for (handler, payload) in release_drag(self.cursor) {
@@ -2871,6 +3159,7 @@ impl ApplicationHandler<UserEvent> for App {
                 let at = (touch.location.x as f32, touch.location.y as f32);
                 match touch.phase {
                     TouchPhase::Started => {
+                        self.pointer("Down", Some(at));
                         self.touch_last = Some(at);
                         self.touch_travel = 0.0;
                         self.touch_scroll = self.scroll_id_at(at, false);
@@ -2882,6 +3171,7 @@ impl ApplicationHandler<UserEvent> for App {
                         }
                     }
                     TouchPhase::Moved => {
+                        self.pointer("Move", Some(at));
                         if let Some(last) = self.touch_last {
                             let (dx, dy) = (at.0 - last.0, at.1 - last.1);
                             self.touch_travel += dx.abs() + dy.abs();
@@ -2898,6 +3188,7 @@ impl ApplicationHandler<UserEvent> for App {
                         self.touch_last = Some(at);
                     }
                     TouchPhase::Ended => {
+                        self.pointer("Up", Some(at));
                         if self.touch_travel >= TAP_SLOP {
                             let key = self.touch_scroll_x.clone();
                             self.settle_pages(key);
@@ -2934,6 +3225,10 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+                // A bound shortcut takes the key before a focused field types it.
+                if self.shortcut(&event.logical_key) {
+                    return;
+                }
                 let Some(focus) = self.focus.clone() else { return };
                 let current = self.store.get(&focus.key).cloned().unwrap_or_default();
                 // Enter on a single-line field submits it.
@@ -5006,12 +5301,7 @@ fn transform_for(placed: &[Placed<'_>], idx: usize) -> Option<Transform> {
     let node = &placed[idx];
     let f = node.frame;
     match node.node.kind.as_str() {
-        "Transform" => {
-            let degrees = number(node.node.props.get("rotate")).unwrap_or(0.0);
-            let scale = number(node.node.props.get("scale")).unwrap_or(1.0);
-            let (cx, cy) = (f.x + f.w / 2.0, f.y + f.h / 2.0);
-            Some(Transform::from_translate(cx, cy).pre_concat(Transform::from_rotate(degrees)).pre_concat(Transform::from_scale(scale, scale)).pre_concat(Transform::from_translate(-cx, -cy)))
-        }
+        "Transform" => Some(transform_matrix(node.node, f)),
         "RotatedBox" => {
             let turns = quarter_turns(node.node);
             if turns == 0 {
@@ -5040,6 +5330,30 @@ fn transform_for(placed: &[Placed<'_>], idx: usize) -> Option<Transform> {
         }
         _ => None,
     }
+}
+
+/// A `Transform` node's matrix for its frame, as Flutter composes one: about the origin its
+/// `alignment` names (centre by default), translate, then rotate, then scale.
+/// - rotation: `rotate` (degrees), `angle` (radians, `Transform.rotate`) and `turns`
+///   (`RotationTransition`) add up;
+/// - scale: `scale`, or `scaleX`/`scaleY`; `flipX`/`flipY` mirror;
+/// - translation: `translateX`/`translateY` in px, `translateFractionX`/`translateFractionY` as
+///   fractions of the box (`SlideTransition`, `FractionalTranslation`).
+fn transform_matrix(node: &UiNode, f: Frame) -> Transform {
+    let get = |key: &str| length(node.props.get(key));
+    let degrees = get("rotate").unwrap_or(0.0) + get("angle").unwrap_or(0.0).to_degrees() + get("turns").unwrap_or(0.0) * 360.0;
+    let scale = get("scale").unwrap_or(1.0);
+    let flip = |key: &str| if flag(node, key, false) { -1.0 } else { 1.0 };
+    let sx = get("scaleX").unwrap_or(scale) * flip("flipX");
+    let sy = get("scaleY").unwrap_or(scale) * flip("flipY");
+    let tx = get("translateX").unwrap_or(0.0) + get("translateFractionX").unwrap_or(0.0) * f.w;
+    let ty = get("translateY").unwrap_or(0.0) + get("translateFractionY").unwrap_or(0.0) * f.h;
+    let (ax, ay) = alignment_of(node);
+    let (ox, oy) = (f.x + ax * f.w, f.y + ay * f.h);
+    Transform::from_translate(ox + tx, oy + ty)
+        .pre_concat(Transform::from_rotate(degrees))
+        .pre_concat(Transform::from_scale(sx, sy))
+        .pre_concat(Transform::from_translate(-ox, -oy))
 }
 
 /// Paints a subtree into a transparent layer and blends the layer through `matrix`.
@@ -5775,5 +6089,112 @@ mod flutter_gap_tests {
         assert_eq!(m.cols, 4);
         assert_eq!(m.cell_h, 40.0);
         assert!((m.cell_w - 87.5).abs() < 0.01);
+    }
+}
+
+#[cfg(test)]
+mod interaction_and_transform_tests {
+    use super::*;
+
+    fn variant(kind_variant: &str) -> UiNode {
+        UiNode::new("Column").prop("variant", PropValue::Str(kind_variant.into()))
+    }
+
+    #[test]
+    fn a_transform_composes_translate_rotate_and_scale_about_its_alignment() {
+        let f = Frame { x: 0.0, y: 0.0, w: 100.0, h: 50.0, depth: 0 };
+        let moved = UiNode::new("Transform").prop("translateX", PropValue::Int(10)).prop("translateFractionY", PropValue::Float(0.5));
+        let m = transform_matrix(&moved, f);
+        assert_eq!((m.tx, m.ty), (10.0, 25.0));
+        // A quarter turn about the top-left corner sends (100, 0) to (0, 100).
+        let turned = UiNode::new("Transform").prop("turns", PropValue::Float(0.25)).prop("alignment", PropValue::Str("topLeft".into()));
+        let mut p = [tiny_skia::Point::from_xy(100.0, 0.0)];
+        transform_matrix(&turned, f).map_points(&mut p);
+        assert!((p[0].x).abs() < 0.01 && (p[0].y - 100.0).abs() < 0.01, "{:?}", p[0]);
+        let flipped = UiNode::new("Transform").prop("flipX", PropValue::Bool(true));
+        assert_eq!(transform_matrix(&flipped, f).sx, -1.0);
+    }
+
+    #[test]
+    fn a_cross_fade_shows_the_child_its_state_picks() {
+        let fade = |state: &str| {
+            let mut root = variant("crossFade")
+                .prop("crossFadeState", PropValue::Str(state.into()))
+                .child(UiNode::new("Text").with_label("one").prop("slot", PropValue::Str("firstChild".into())))
+                .child(UiNode::new("Text").with_label("two").prop("slot", PropValue::Str("secondChild".into())));
+            resolve_cross_fades(&mut root);
+            root
+        };
+        let first = fade("showFirst");
+        assert_eq!(first.kind, "AnimatedSwitcher");
+        assert_eq!(first.children.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["one"]);
+        assert_eq!(fade("CrossFadeState.showSecond").children[0].label, "two");
+    }
+
+    #[test]
+    fn a_scrollbar_sets_the_thumb_of_the_scroll_view_inside_it() {
+        let mut root = variant("scrollbar")
+            .prop("thickness", PropValue::Int(10))
+            .child(UiNode::new("ListView").prop("widgetId", PropValue::Str("list".into())).prop("height", PropValue::Int(100)).child(UiNode::new("Column").prop("height", PropValue::Int(400))));
+        apply_scrollbars(&mut root, None);
+        let list = &root.children[0];
+        assert_eq!(thumb_thickness(list), 10.0);
+        let placed = layout(&root, 200.0, 100.0);
+        let thumb = placed.iter().find(|p| p.thumb).expect("thumb");
+        assert_eq!(thumb.frame.w, 10.0);
+    }
+
+    #[test]
+    fn listeners_hear_the_pointer_innermost_first_with_local_positions() {
+        let root = variant("listener")
+            .with_id("outer")
+            .event("onPointerDown", "outerDown")
+            .prop("padding", PropValue::Int(20))
+            .child(variant("listener").with_id("inner").event("onPointerDown", "innerDown").prop("height", PropValue::Int(40)));
+        let placed = layout(&root, 200.0, 200.0);
+        let events = listener_events(&placed, "Down", 30.0, 30.0);
+        let handlers: Vec<&str> = events.iter().map(|(h, _)| h.as_str()).collect();
+        assert_eq!(handlers, ["innerDown", "outerDown"]);
+        assert_eq!(events[0].1.get("x").map(String::as_str), Some("10"));
+        assert!(listener_events(&placed, "Up", 30.0, 30.0).is_empty());
+    }
+
+    #[test]
+    fn mouse_regions_report_enter_hover_and_exit_and_their_cursor() {
+        HOVERED.with(|h| h.borrow_mut().clear());
+        let root = UiNode::new("Column").child(
+            variant("mouseRegion")
+                .with_id("region")
+                .prop("height", PropValue::Int(50))
+                .prop("cursor", PropValue::Str("click".into()))
+                .event("onEnter", "enter")
+                .event("onHover", "hover")
+                .event("onExit", "exit"),
+        );
+        let placed = layout(&root, 200.0, 200.0);
+        let names = |events: Vec<(String, BTreeMap<String, String>)>| events.into_iter().map(|(h, _)| h).collect::<Vec<_>>();
+        let (inside, cursor) = hover_events(&placed, Some((10.0, 10.0)));
+        assert_eq!(names(inside), ["enter", "hover"]);
+        assert_eq!(cursor.as_deref(), Some("click"));
+        assert_eq!(names(hover_events(&placed, Some((12.0, 10.0))).0), ["hover"]);
+        let (left, cursor) = hover_events(&placed, Some((10.0, 150.0)));
+        assert_eq!(names(left), ["exit"]);
+        assert!(cursor.is_none());
+        assert!(matches!(cursor_icon(Some("SystemMouseCursors.click")), winit::window::CursorIcon::Pointer));
+    }
+
+    #[test]
+    fn shortcuts_match_the_key_and_its_modifiers() {
+        let mut map = HashMap::new();
+        map.insert("ctrl+s".to_string(), PropValue::Str("save".into()));
+        map.insert("?".to_string(), PropValue::Str("help".into()));
+        let root = variant("shortcuts").prop("bindings", PropValue::Map(map)).child(UiNode::new("Text").with_label("x"));
+        let placed = layout(&root, 200.0, 200.0);
+        let find = |key: Key, mods| key_combos(&key, mods).iter().find_map(|c| shortcut_handler(&placed, c));
+        assert_eq!(find(Key::Character("S".into()), (true, false, false, false)).as_deref(), Some("save"));
+        assert_eq!(find(Key::Character("s".into()), (false, false, false, false)), None);
+        // `?` is typed with Shift; the binding names the character alone.
+        assert_eq!(find(Key::Character("?".into()), (false, false, true, false)).as_deref(), Some("help"));
+        assert_eq!(key_combos(&Key::Named(NamedKey::Escape), (false, false, false, false)), ["escape"]);
     }
 }

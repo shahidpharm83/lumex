@@ -299,6 +299,72 @@ fn text_widget(raw: &str) -> Option<String> {
     (inner.len() != first.trim().len()).then(|| inner.to_string())
 }
 
+/// Props whose Flutter value is a widget placed in a scaffold-style slot.
+const SLOT_KEYS: &[&str] = &["appBar", "body", "bottomNavigationBar", "floatingActionButton", "drawer", "endDrawer", "bottomSheet", "navigationBar", "tabBar"];
+
+/// A widget written inline as a Flutter constructor, such as `AppBar(title: Text('Home'))` or
+/// `Center(child: Text('Hi'))`, as the block form's widget: `child:`/`children:` become children, a
+/// leading quoted string (or an `Icon`'s glyph) the label, and the other arguments its props.
+pub(super) fn inline_widget(raw: &str) -> Option<LxWidget> {
+    let c = call(raw)?;
+    let mut w = LxWidget { kind: c.name.clone(), label: String::new(), props: Default::default(), children: Vec::new() };
+    if let Some(first) = c.positional.first() {
+        let inner = unquote(first);
+        if inner.len() != first.trim().len() || c.name == "Icon" {
+            w.label = inner.to_string();
+        }
+    }
+    for (key, value) in &c.named {
+        match key.as_str() {
+            "child" => w.children.extend(inline_widget(value)),
+            "children" => {
+                let list = value.trim();
+                let inner = list.strip_prefix('[').and_then(|l| l.strip_suffix(']')).unwrap_or(list);
+                w.children.extend(split_top_level(inner).iter().filter_map(|item| inline_widget(item)));
+            }
+            _ => {
+                w.props.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    Some(w)
+}
+
+/// Moves inline widget values of slot props (`appBar: AppBar(...)`) and of `child:`/`children:`
+/// into `w`'s children, each slot child tagged with its `slot`. None when there is nothing to move.
+pub(super) fn inline_slots(w: &LxWidget) -> Option<LxWidget> {
+    let movable = |key: &str| SLOT_KEYS.contains(&key) || key == "child" || key == "children";
+    if !w.props.iter().any(|(k, v)| movable(k) && call(v).is_some()) {
+        return None;
+    }
+    let mut out = w.clone();
+    let mut moved = Vec::new();
+    for key in SLOT_KEYS.iter().chain(["child", "children"].iter()) {
+        let Some(raw) = w.props.get(*key) else { continue };
+        let items: Vec<LxWidget> = if *key == "children" {
+            let list = raw.trim();
+            let inner = list.strip_prefix('[').and_then(|l| l.strip_suffix(']')).unwrap_or(list);
+            split_top_level(inner).iter().filter_map(|item| inline_widget(item)).collect()
+        } else {
+            inline_widget(raw).into_iter().collect()
+        };
+        if items.is_empty() {
+            continue;
+        }
+        out.props.remove(*key);
+        for mut item in items {
+            // A Cupertino page's `child:` is its body slot; elsewhere `child:` is a plain child.
+            if SLOT_KEYS.contains(key) || (*key == "child" && w.kind == "CupertinoPageScaffold") {
+                item.props.insert("slot".to_string(), key.to_string());
+            }
+            moved.push(item);
+        }
+    }
+    moved.extend(out.children);
+    out.children = moved;
+    Some(out)
+}
+
 /// `Duration(milliseconds: 300)` or `Duration(seconds: 1)` in milliseconds.
 fn duration_ms(raw: &str) -> Option<i64> {
     let c = call(raw)?;
@@ -322,6 +388,170 @@ fn size(raw: &str) -> Option<(Option<f64>, Option<f64>)> {
     }
 }
 
+/// `Offset(dx, dy)` (or `Offset.zero`) as its two components.
+fn offset(raw: &str) -> Option<(f64, f64)> {
+    let s = raw.trim();
+    if s == "Offset.zero" {
+        return Some((0.0, 0.0));
+    }
+    let c = call(s)?;
+    (c.name == "Offset").then_some((c.pos_num(0)?, c.pos_num(1)?))
+}
+
+/// The value inside `AlwaysStoppedAnimation(x)` (a transition driven by a fixed value), else `raw`.
+fn stopped(raw: &str) -> &str {
+    let s = raw.trim();
+    for prefix in ["AlwaysStoppedAnimation<double>(", "AlwaysStoppedAnimation<Offset>(", "AlwaysStoppedAnimation("] {
+        if let Some(rest) = s.strip_prefix(prefix) {
+            return rest.strip_suffix(')').unwrap_or(rest).trim();
+        }
+    }
+    s
+}
+
+/// A `Matrix4` written as `Matrix4.rotationZ(a)`, `Matrix4.translationValues(x, y, z)`,
+/// `Matrix4.diagonal3Values(sx, sy, sz)` or `Matrix4.identity()` (with `..rotateZ(a)`,
+/// `..translate(x, y)` and `..scale(s)` cascades), as the props the native `Transform` reads.
+fn matrix(raw: &str) -> Option<Vec<(&'static str, f64)>> {
+    let s = raw.trim();
+    let mut parts = s.split("..");
+    let head = parts.next()?.trim();
+    let mut out: Vec<(&'static str, f64)> = Vec::new();
+    let mut apply = |c: &Call, out: &mut Vec<(&'static str, f64)>| -> bool {
+        match c.name.as_str() {
+            "Matrix4.identity" => {}
+            "Matrix4.rotationZ" | "rotateZ" => out.push(("angle", c.pos_num(0).unwrap_or(0.0))),
+            "Matrix4.translationValues" | "translate" | "Matrix4.translation" => {
+                out.push(("translateX", c.pos_num(0).unwrap_or(0.0)));
+                out.push(("translateY", c.pos_num(1).unwrap_or(0.0)));
+            }
+            "Matrix4.diagonal3Values" | "scale" | "Matrix4.diagonal3" => {
+                let sx = c.pos_num(0).unwrap_or(1.0);
+                out.push(("scaleX", sx));
+                out.push(("scaleY", c.pos_num(1).unwrap_or(sx)));
+            }
+            _ => return false,
+        }
+        true
+    };
+    let first = call(head)?;
+    if !apply(&first, &mut out) {
+        return None;
+    }
+    for cascade in parts {
+        // Cascade methods start lower-case, so parse them with a capitalised stand-in name.
+        let cascade = cascade.trim();
+        let open = cascade.find('(')?;
+        let stand_in = format!("X{}", &cascade[open..]);
+        let mut c = call(&stand_in)?;
+        c.name = cascade[..open].trim().to_string();
+        if !apply(&c, &mut out) {
+            return None;
+        }
+    }
+    Some(out)
+}
+
+/// A key combination as Lumex matches it: modifiers in the order `ctrl+alt+shift+meta`, then the
+/// key in lower case (`"ctrl+s"`, `"escape"`, `"f5"`). Accepts `"Ctrl+S"`-style strings,
+/// `SingleActivator(LogicalKeyboardKey.keyS, control: true)` and `CharacterActivator('?')`.
+pub(super) fn key_combo(raw: &str) -> Option<String> {
+    let s = unquote(raw);
+    let (mut ctrl, mut alt, mut shift, mut meta) = (false, false, false, false);
+    let key: String;
+    if let Some(c) = call(s) {
+        let flag = |k: &str| c.arg(k).is_some_and(|v| v.trim() == "true");
+        match c.name.as_str() {
+            "SingleActivator" | "LogicalKeySet" => {
+                ctrl = flag("control");
+                alt = flag("alt");
+                shift = flag("shift");
+                meta = flag("meta");
+                let mut keys = Vec::new();
+                for p in &c.positional {
+                    let name = p.trim().strip_prefix("LogicalKeyboardKey.").unwrap_or(p.trim());
+                    match name {
+                        "control" | "controlLeft" | "controlRight" => ctrl = true,
+                        "alt" | "altLeft" | "altRight" => alt = true,
+                        "shift" | "shiftLeft" | "shiftRight" => shift = true,
+                        "meta" | "metaLeft" | "metaRight" => meta = true,
+                        other => keys.push(other.to_string()),
+                    }
+                }
+                let name = keys.pop()?;
+                // `keyS` is the S key, `digit1` the 1 key.
+                key = name.strip_prefix("key").or_else(|| name.strip_prefix("digit")).filter(|k| k.len() == 1).map_or(name.clone(), str::to_string);
+            }
+            "CharacterActivator" => key = unquote(c.positional.first()?).to_string(),
+            _ => return None,
+        }
+    } else {
+        let mut last = None;
+        for part in s.split('+') {
+            match part.trim().to_ascii_lowercase().as_str() {
+                "ctrl" | "control" => ctrl = true,
+                "alt" | "option" => alt = true,
+                "shift" => shift = true,
+                "meta" | "cmd" | "command" | "super" | "win" => meta = true,
+                "" => {}
+                other => last = Some(other.to_string()),
+            }
+        }
+        key = last?;
+    }
+    let key = match key.to_ascii_lowercase().as_str() {
+        "esc" => "escape".to_string(),
+        "return" => "enter".to_string(),
+        "space" | " " => "space".to_string(),
+        "del" => "delete".to_string(),
+        other => other.to_string(),
+    };
+    let mut combo = String::new();
+    for (on, name) in [(ctrl, "ctrl+"), (alt, "alt+"), (shift, "shift+"), (meta, "meta+")] {
+        if on {
+            combo.push_str(name);
+        }
+    }
+    combo.push_str(&key);
+    Some(combo)
+}
+
+/// A `bindings`/`shortcuts` map (`{SingleActivator(...): save, "ctrl+o": open}`) as combo → handler.
+pub(super) fn shortcut_map(raw: &str) -> Option<PropValue> {
+    let s = raw.trim();
+    let inner = s.strip_prefix('{')?.strip_suffix('}')?;
+    let mut map = std::collections::HashMap::new();
+    for part in split_top_level(inner) {
+        // The colon between key and handler is the last one outside brackets and quotes.
+        let mut depth = 0i32;
+        let mut quote: Option<char> = None;
+        let mut at = None;
+        for (i, c) in part.char_indices() {
+            match quote {
+                Some(q) if c == q => quote = None,
+                Some(_) => {}
+                None => match c {
+                    '"' | '\'' => quote = Some(c),
+                    '(' | '[' | '{' => depth += 1,
+                    ')' | ']' | '}' => depth -= 1,
+                    ':' if depth == 0 => at = Some(i),
+                    _ => {}
+                },
+            }
+        }
+        let Some(at) = at else { continue };
+        let Some(combo) = key_combo(&part[..at]) else { continue };
+        let handler = part[at + 1..].trim();
+        // `() => save()` and `save` both name the handler `save`.
+        let handler = handler.rsplit("=>").next().unwrap_or(handler).trim().trim_end_matches("()").trim();
+        let handler = unquote(handler);
+        if !handler.is_empty() {
+            map.insert(combo, PropValue::Str(handler.to_string()));
+        }
+    }
+    Some(PropValue::Map(map))
+}
+
 /// Enum values written with their type, such as `MainAxisAlignment.center` or `FontWeight.w600`:
 /// the member name, which is what Lumex's own props take. Colours and icons are not enums.
 fn enum_member(raw: &str) -> Option<&str> {
@@ -337,10 +567,10 @@ fn enum_member(raw: &str) -> Option<&str> {
 const TEXT_KEYS: &[&str] = &["text", "value", "hintText", "helperText", "errorText", "semanticsLabel", "message", "placeholder", "tooltip"];
 
 /// Props that hold a widget or text in Flutter; a `Text('...')` written there becomes the string.
-const LABEL_KEYS: &[&str] = &["title", "label", "subtitle", "content", "hint", "labelText", "prefix", "suffix", "counter"];
+const LABEL_KEYS: &[&str] = &["title", "label", "subtitle", "content", "hint", "labelText", "prefix", "suffix", "counter", "header", "footer"];
 
 /// Props that hold an icon in Flutter; `Icon(Icons.x)` written there becomes the name `"x"`.
-const ICON_KEYS: &[&str] = &["icon", "selectedIcon", "leading", "trailing", "prefixIcon", "suffixIcon", "avatar", "deleteIcon", "activeIcon", "secondary"];
+const ICON_KEYS: &[&str] = &["icon", "selectedIcon", "leading", "trailing", "prefixIcon", "suffixIcon", "avatar", "deleteIcon", "activeIcon", "secondary", "thumbIcon"];
 
 const EDGE_KEYS: &[&str] = &[
     "padding",
@@ -407,7 +637,20 @@ pub(super) fn normalize(kind: &str, props: &mut BTreeMap<String, PropValue>) {
     let keys: Vec<String> = props.keys().cloned().collect();
     for key in keys {
         let Some(PropValue::Str(raw)) = props.get(&key).cloned() else { continue };
-        let raw = raw.trim().to_string();
+        // A transition driven by a fixed value (`AlwaysStoppedAnimation(0.25)`) takes that value.
+        let written = raw.trim().to_string();
+        let raw = stopped(&written).to_string();
+        if raw != written {
+            match number(&raw) {
+                Some(v) => {
+                    props.insert(key.clone(), PropValue::Float(v));
+                    continue;
+                }
+                None => {
+                    props.insert(key.clone(), PropValue::Str(raw.clone()));
+                }
+            }
+        }
         if TEXT_KEYS.contains(&key.as_str()) {
             continue;
         }
@@ -420,6 +663,21 @@ pub(super) fn normalize(kind: &str, props: &mut BTreeMap<String, PropValue>) {
                     if key == "decoration" && decoration(kind, &c, props) {
                         props.remove(&key);
                     }
+                }
+            }
+            "colorFilter" => {
+                if color_filter(&raw, props) {
+                    props.remove(&key);
+                }
+            }
+            "imageFilter" | "filter" => {
+                if image_filter(&raw, props) {
+                    props.remove(&key);
+                }
+            }
+            "shaderCallback" => {
+                if shader_gradient(&raw, props) {
+                    props.remove(&key);
                 }
             }
             "constraints" => {
@@ -448,7 +706,7 @@ pub(super) fn normalize(kind: &str, props: &mut BTreeMap<String, PropValue>) {
                     set_border(props, side);
                 }
             }
-            "borderRadius" => {
+            "borderRadius" | "radius" => {
                 if let Some(r) = radius(&raw) {
                     replace(props, PropValue::Float(r));
                 }
@@ -500,6 +758,57 @@ pub(super) fn normalize(kind: &str, props: &mut BTreeMap<String, PropValue>) {
                     replace(props, PropValue::Str(edges));
                 }
             }
+            "transform" => {
+                if let Some(parts) = matrix(&raw) {
+                    props.remove(&key);
+                    for (k, v) in parts {
+                        if k == "angle" {
+                            // Several rotations add up.
+                            let before = match props.get("angle") {
+                                Some(PropValue::Float(a)) => *a,
+                                _ => 0.0,
+                            };
+                            props.insert("angle".to_string(), PropValue::Float(before + v));
+                        } else {
+                            props.insert(k.to_string(), PropValue::Float(v));
+                        }
+                    }
+                    // `Transform(transform: ...)` and a Container's transform turn about the top-left
+                    // corner unless an alignment says otherwise.
+                    let origin_key = if kind == "Transform" { "alignment" } else { "transformAlignment" };
+                    set(props, origin_key, PropValue::Str("topLeft".into()));
+                }
+            }
+            "transformAlignment" => {
+                if let Some(member) = enum_member(&raw) {
+                    replace(props, PropValue::Str(member.to_string()));
+                }
+            }
+            "offset" | "position" | "translation" => {
+                if let Some((dx, dy)) = offset(&raw) {
+                    props.remove(&key);
+                    // `Transform.translate(offset:)` moves by px; a SlideTransition's `position` and a
+                    // FractionalTranslation's `translation` move by fractions of the child's size.
+                    let (kx, ky) = if key == "offset" { ("translateX", "translateY") } else { ("translateFractionX", "translateFractionY") };
+                    set_num(props, kx, dx);
+                    set_num(props, ky, dy);
+                }
+            }
+            "type" if kind == "Material" => {
+                let member = enum_member(&raw).unwrap_or(&raw).to_string();
+                match member.as_str() {
+                    "circle" => set_num(props, "borderRadius", FULL_ROUND),
+                    "card" => set_num(props, "borderRadius", 12.0),
+                    "button" => set_num(props, "borderRadius", 4.0),
+                    "transparency" => {
+                        props.remove("background");
+                        props.remove("color");
+                        set_num(props, "elevation", 0.0);
+                    }
+                    _ => {}
+                }
+                replace(props, PropValue::Str(member));
+            }
             "textScaler" => {
                 // `TextScaler.linear(1.3)`; `TextScaler.noScaling` is 1.
                 let factor = call(&raw).filter(|c| c.name == "TextScaler.linear").and_then(|c| c.pos_num(0)).or_else(|| (raw == "TextScaler.noScaling").then_some(1.0));
@@ -513,7 +822,8 @@ pub(super) fn normalize(kind: &str, props: &mut BTreeMap<String, PropValue>) {
                 }
             }
             k if ICON_KEYS.contains(&k) => {
-                if let Some(name) = icon_name(&raw) {
+                // A `WidgetStatePropertyAll(Icon(...))` holds the same icon in every state.
+                if let Some(name) = icon_name(state_value(&raw)) {
                     replace(props, PropValue::Str(name));
                 } else if let Some(text) = text_widget(&raw) {
                     replace(props, PropValue::Str(text));
@@ -525,7 +835,7 @@ pub(super) fn normalize(kind: &str, props: &mut BTreeMap<String, PropValue>) {
                 }
             }
             k if is_color_key(k) => {
-                if let Some(c) = color(&raw) {
+                if let Some(c) = color(state_value(&raw)) {
                     replace(props, PropValue::Color(c));
                 }
             }
@@ -631,6 +941,79 @@ fn decoration(kind: &str, c: &Call, props: &mut BTreeMap<String, PropValue>) -> 
         }
         _ => false,
     }
+}
+
+/// `ColorFilter.mode(color, BlendMode.srcIn)` as `filterColor` and `filterMode`;
+/// `ColorFilter.matrix([20 numbers])` as `colorMatrix`.
+fn color_filter(raw: &str, props: &mut BTreeMap<String, PropValue>) -> bool {
+    let Some(c) = call(raw) else { return false };
+    match c.name.as_str() {
+        "ColorFilter.mode" => {
+            let Some(tint) = c.positional.first().and_then(|v| color(v)) else { return false };
+            let mode = c.positional.get(1).and_then(|m| enum_member(m)).unwrap_or("srcIn");
+            set(props, "filterColor", PropValue::Color(tint));
+            set(props, "filterMode", PropValue::Str(mode.to_string()));
+            true
+        }
+        "ColorFilter.matrix" => {
+            let Some(list) = c.positional.first() else { return false };
+            let inner = list.trim().trim_start_matches(|ch: char| ch == '<' || ch == '>' || ch == '[' || ch.is_ascii_alphabetic()).trim_end_matches(']');
+            let values: Vec<PropValue> = split_top_level(inner).iter().filter_map(|v| number(v)).map(PropValue::Float).collect();
+            if values.len() != 20 {
+                return false;
+            }
+            set(props, "colorMatrix", PropValue::List(values));
+            true
+        }
+        _ => false,
+    }
+}
+
+/// `ImageFilter.blur(sigmaX: 4, sigmaY: 4)` as `blurX` and `blurY`.
+fn image_filter(raw: &str, props: &mut BTreeMap<String, PropValue>) -> bool {
+    let Some(c) = call(raw) else { return false };
+    if c.name != "ImageFilter.blur" {
+        return false;
+    }
+    let x = c.num("sigmaX").unwrap_or(0.0);
+    let y = c.num("sigmaY").unwrap_or(x);
+    set(props, "blurX", PropValue::Float(x));
+    set(props, "blurY", PropValue::Float(y));
+    true
+}
+
+/// A `ShaderMask` callback such as `(bounds) => LinearGradient(...).createShader(bounds)`: the
+/// gradient's colours and direction as `maskGradient`, `maskBegin` and `maskEnd`.
+fn shader_gradient(raw: &str, props: &mut BTreeMap<String, PropValue>) -> bool {
+    let Some(at) = raw.find("Gradient(") else { return false };
+    let start = raw[..at].rfind(|c: char| !c.is_ascii_alphanumeric()).map_or(0, |i| i + 1);
+    let open = at + "Gradient".len();
+    let mut depth = 0i32;
+    let mut end = None;
+    for (i, ch) in raw[open..].char_indices() {
+        match ch {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(open + i + 1);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(g) = end.and_then(|end| call(&raw[start..end])) else { return false };
+    let mut found = BTreeMap::new();
+    gradient(&g, &mut found);
+    let Some(colors) = found.remove("gradient") else { return false };
+    set(props, "maskGradient", colors);
+    for (from, to) in [("gradientBegin", "maskBegin"), ("gradientEnd", "maskEnd")] {
+        if let Some(v) = found.remove(from) {
+            set(props, to, v);
+        }
+    }
+    true
 }
 
 /// `LinearGradient(colors: [...], begin: Alignment.topLeft, end: ...)`: the colours and direction
@@ -853,7 +1236,7 @@ pub(super) fn constructor_kind(kind: &str, props: &mut BTreeMap<String, PropValu
 /// Native kinds whose text comes from the node's label, and the Flutter props that hold it.
 fn label_source(native: &str) -> Option<&'static [&'static str]> {
     Some(match native {
-        "AppBar" => &["title"],
+        "AppBar" | "ListTile" => &["title"],
         "Chip" | "Button" | "Tab" => &["label", "text"],
         "Switch" | "Radio" | "Checkbox" => &["label"],
         _ => return None,
@@ -864,6 +1247,12 @@ fn label_source(native: &str) -> Option<&'static [&'static str]> {
 /// `AppBar(title: Text('Home'))`) or as text props (`label:`, `title:`) become the node's label and
 /// icon, which is where the native widgets draw them from.
 pub(super) fn lift_label(native: &str, label: &mut String, props: &mut BTreeMap<String, PropValue>, children: &mut Vec<LxWidget>) {
+    // `Icon "star"` (or `Icon "Icons.star"`) names its glyph in the label.
+    if native == "Icon" && !label.is_empty() && !props.contains_key("icon") {
+        let name = icon_name(label).unwrap_or_else(|| label.clone());
+        props.insert("icon".to_string(), PropValue::Str(name));
+        label.clear();
+    }
     let Some(sources) = label_source(native) else { return };
     if label.is_empty() {
         for key in sources {
@@ -891,6 +1280,15 @@ pub(super) fn lift_label(native: &str, label: &mut String, props: &mut BTreeMap<
                 if let Some(v) = text.props.get(key) {
                     props.entry(key.to_string()).or_insert_with(|| super::parse_prop_value(v));
                 }
+            }
+        }
+    }
+    // A ListTile has no free child: with a title, a lone text child is its subtitle.
+    if native == "ListTile" && !label.is_empty() && !props.contains_key("subtitle") {
+        if let [only] = children.as_slice() {
+            if only.kind == "Text" && only.children.is_empty() && matches!(slot_of(only).as_str(), "" | "subtitle") {
+                props.insert("subtitle".to_string(), PropValue::Str(only.label.clone()));
+                children.clear();
             }
         }
     }

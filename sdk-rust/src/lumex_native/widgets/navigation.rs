@@ -61,15 +61,27 @@ pub fn paint_tabs(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue::Font) {
     for (i, text) in labels.iter().enumerate() {
         let cx = f.x + cell * i as f32;
         let (tw, _) = text_size(text, style.font_size);
-        let color = if i == selected { palette::PRIMARY } else { palette::ON_SURFACE_MUTED };
+        let color = if i == selected {
+            color_of(p.node, &["labelColor"]).unwrap_or(palette::PRIMARY)
+        } else {
+            color_of(p.node, &["unselectedLabelColor"]).unwrap_or(palette::ON_SURFACE_MUTED)
+        };
         label(pixmap, font, text, cx + (cell - tw) / 2.0, cy, style.font_size, Weight::Medium, p.clip, color);
         if i == selected {
-            let bar = Bounds { x: cx + TAB_INDICATOR_INSET, y: f.y + f.h - TAB_INDICATOR_H, w: cell - 2.0 * TAB_INDICATOR_INSET, h: TAB_INDICATOR_H };
-            kit::fill_rounded(pixmap, bar, TAB_INDICATOR_H / 2.0, palette::PRIMARY, 255, clip);
+            // `indicatorSize: label` makes the bar as wide as the label; `tab` (default) the whole tab.
+            let by_label = text_of(p.node, "indicatorSize") == Some("label");
+            let (bx, bw) = if by_label { (cx + (cell - tw) / 2.0, tw) } else { (cx + TAB_INDICATOR_INSET, cell - 2.0 * TAB_INDICATOR_INSET) };
+            let weight = num(p.node.props.get("indicatorWeight")).filter(|w| *w > 0.0).unwrap_or(TAB_INDICATOR_H);
+            let bar = Bounds { x: bx, y: f.y + f.h - weight, w: bw, h: weight };
+            let indicator = color_of(p.node, &["indicatorColor"]).unwrap_or(palette::PRIMARY);
+            kit::fill_rounded(pixmap, bar, weight / 2.0, indicator, 255, clip);
         }
     }
-    let divider = Bounds { x: f.x, y: f.y + f.h - 1.0, w: f.w, h: 1.0 };
-    kit::fill_rounded(pixmap, divider, 0.0, palette::OUTLINE, 255, clip);
+    let divider_h = num(p.node.props.get("dividerHeight")).unwrap_or(1.0);
+    if divider_h > 0.0 {
+        let divider = Bounds { x: f.x, y: f.y + f.h - divider_h, w: f.w, h: divider_h };
+        kit::fill_rounded(pixmap, divider, 0.0, color_of(p.node, &["dividerColor"]).unwrap_or(palette::OUTLINE), 255, clip);
+    }
 }
 
 pub fn snack_measure(avail_w: f32) -> (f32, f32) {
@@ -205,7 +217,8 @@ pub fn paint_navigation_bar(pixmap: &mut Pixmap, p: &Placed<'_>, font: &fontdue:
         let icon_cy = f.y + 28.0;
         if is_selected {
             let pill = Bounds { x: cx - NAV_PILL_W / 2.0, y: icon_cy - NAV_PILL_H / 2.0, w: NAV_PILL_W, h: NAV_PILL_H };
-            kit::fill_rounded(pixmap, pill, NAV_PILL_H / 2.0, kit::mix(palette::PRIMARY, fill, 0.75), 255, clip);
+            let indicator = color_of(p.node, &["indicatorColor"]).unwrap_or_else(|| kit::mix(palette::PRIMARY, fill, 0.75));
+            kit::fill_rounded(pixmap, pill, NAV_PILL_H / 2.0, indicator, 255, clip);
         }
         let color = if is_selected { palette::ON_PRIMARY } else { palette::ON_SURFACE_MUTED };
         let glyph = Frame { x: cx - NAV_ICON / 2.0, y: icon_cy - NAV_ICON / 2.0, w: NAV_ICON, h: NAV_ICON, depth: f.depth };
